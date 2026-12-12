@@ -1,0 +1,49 @@
+# Architecture Decision Records
+
+## ADR-001: Directory `ravartar` & Cargo Workspace Layout
+Status: accepted (2026-12-13)
+Context: Extracting the Live2D-style web viewer into a standalone Rust desktop application without modifying `../virtuber`. The parent directory `/Users/suapapa/ws_suapapa/ravartar` already existed as the target directory.
+Decision: Use `/Users/suapapa/ws_suapapa/ravartar` as the project root with workspace crates `crates/ravartar-rig`, `crates/ravartar-core`, and `crates/ravartar-app` (binary `ravartar`). Keep `rust/units/rig-core-rs` outside `[workspace].members` as the `rust-anything` verification scaffold.
+Consequences: `../virtuber` stays clean and read-only; acyclic dependency chain `ravartar-rig` <- `ravartar-core` <- `ravartar-app` enforces clean separation between math, IO/API, and GPU/OS UI.
+
+## ADR-002: Cropped WebP + `model.json` Runtime Asset Format
+Status: accepted (2026-12-13)
+Context: `../virtuber/characters/rs-homin-bob` contains ~150+ MB of generation/export artifacts (`layers/locked/*.png` ~41 MB, `cubism/`, `inochi2d/`), whereas the runtime viewer only renders 13 cropped WebP parts (~407 KB) plus landmarks/rig metadata.
+Decision: Extract the 13 cropped WebP parts from `dist/index.html` into `assets/characters/rs-homin-bob/parts/<id>.webp`, rewrite `part.src` to relative paths in `assets/characters/rs-homin-bob/model.json` (zero inline base64), and transfer `rig.json` and `master.png` as calibration/preview references.
+Consequences: Lightweight runtime footprint (~5.7 MB total including `master.png`), fast startup decoding via `image`, and clean multi-character directory layout under `assets/characters/<slug>/`.
+
+## ADR-003: Pure Rust Native Stack (`wgpu` + `winit` + `egui`), Zero WebView/Tauri
+Status: accepted (2026-12-13)
+Context: Running WebGL inside an embedded WebView adds Chromium/WebKit memory overhead and complicates transparent click-through hit-testing and frame-accurate API synchronization.
+Decision: Implement rendering directly in `wgpu` (WGSL shaders matching `runtime.js` 1:1), windowing in `winit`, and the secondary control panel in `egui` (`egui-wgpu` + `egui-winit`) sharing the same `wgpu::Device`. Do not use Tauri, wry, or Electron.
+Consequences: Single small binary, low memory/CPU idle footprint, native Metal acceleration on macOS, and direct programmatic control over every parameter and render pass.
+
+## ADR-004: macOS-First Transparent Overlay, Shadow Removal, Click-Through, Tray & Global Cursor
+Status: accepted (2026-12-13)
+Context: The user requires an avatar overlay where everything except the character is transparent, controllable from the system tray, and still responsive while interacting with other apps.
+Decision: Configure the avatar `winit::Window` as borderless + transparent (`CompositeAlphaMode::PostMultiplied`/`PreMultiplied`, `Color::TRANSPARENT` clear), use `objc2-app-kit` on macOS to call `NSWindow::setOpaque(false)` and `NSWindow::setHasShadow(false)`, toggle `set_cursor_hittest` (`setIgnoresMouseEvents`) for click-through, keep `tray-icon` + `muda` on the main thread, and poll `NSEvent::mouseLocation()` for global eye/head cursor following.
+Consequences: Clean floating character silhouette with zero rectangular desktop shadow; non-blocking overlay usage with tray recovery if click-through is enabled.
+
+## ADR-005: `axum` Local REST API & Tokio-to-Winit Channel Bridge
+Status: accepted (2026-12-13)
+Context: External scripts, TTS lip-sync engines, and automation tools need programmatic read/write control over the avatar without stalling the 60 FPS render loop or introducing executor conflicts.
+Decision: `ravartar-core` runs an `axum` HTTP server (`127.0.0.1:7780` default) on a dedicated Tokio runtime, validates JSON requests, dispatches `RigCommand`s over an async/crossbeam channel, wakes the `winit` event loop via `EventLoopProxy<AppEvent>`, and serves reads from `Arc<RwLock<RigSnapshot>>`. Optional Bearer auth is enabled via `RAVARTAR_API_TOKEN`.
+Consequences: Sub-millisecond API response times, lock-free rendering frames, and live external TTS mouth-open streaming (`POST /api/v1/talk` with `ttl_ms` auto-decay).
+
+## ADR-006: `rust-anything` Hybrid Verification Scope (`--float-tolerance 1e-6`)
+Status: accepted (2026-12-13)
+Context: Floating-point trig (`sin`/`cos`/`exp`) and FMA rounding between V8/JS and Rust `f64` may differ by ~1e-15 ULPs, and `runtime.js` mixes pure math with DOM/WebGL side effects.
+Decision: Isolate all 17 pure mathematical/preset functions in `ref/rig-js/rig_core.mjs` with `rig_core.d.ts` (using inline object types and `Record` contracts so all 17/17 exports are bridgeable), and verify the Rust port in `rust/units/rig-core-rs` using `rust-anything` with `--float-tolerance 1e-6` and `--from-tests -- node test_smoke.mjs` before lifting into `crates/ravartar-rig`.
+Consequences: Deterministic, machine-checked equivalence against the original web viewer formulas without brittle bit-identical float assertions.
+
+## ADR-007: Local Atomic Config Persistence & `--headless` Test Mode
+Status: accepted (2026-12-13)
+Context: Overlay position/flags and API settings must survive restarts safely, and CI/automated tests need to verify the REST API and simulation without requiring a macOS GUI session.
+Decision: Store `config.json` under `directories::ProjectDirs::from("io", "ravartar", "ravartar")` using atomic temp-file + rename writes. Add a `--headless` CLI flag that runs `RigSimulation` and the `axum` REST server in a fixed-timestep loop without opening `winit` or `tray-icon`.
+Consequences: Crash-safe settings persistence and fast, reliable integration testing of all REST endpoints.
+
+## ADR-008: i18n (`ko`/`en`/`ja`/`zh`), Terminology Rule & Wave 0–5 Verification Bar
+Status: accepted (2026-12-13)
+Context: The original viewer supports `zh`/`en`/`ja`; Korean (`ko`) is the user's primary language, and the `nano-banana-live2d` skill enforces strict non-Cubism attribution.
+Decision: Support `ko` (default), `en`, `ja`, and `zh` in the Control Panel and Tray labels, always describe the model as a Live2D-style rig using Nano Banana 3 separated layers (never official Live2D/Cubism `.moc3`), and require `rust-anything gate`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and visual/overlay checks before declaring completion.
+Consequences: Consistent localization, compliant terminology, and an enforceable definition of done.

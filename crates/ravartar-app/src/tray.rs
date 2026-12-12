@@ -1,0 +1,353 @@
+use std::sync::Arc;
+
+use anyhow::{Context, Result};
+use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+use ravartar_core::{RigCommand, RigSnapshot, WindowPatch};
+use ravartar_rig::{BackgroundMode, ExpressionId, MotionId};
+use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use winit::event_loop::EventLoopProxy;
+
+use crate::AppEvent;
+use crate::i18n::{Lang, bg_label, expr_label, motion_label, tr};
+
+/// Actions emitted when the user interacts with a menu bar tray item.
+#[derive(Clone, Debug)]
+pub enum TrayAction {
+    Command(RigCommand),
+    OpenControlPanel,
+    CopyApiUrl,
+}
+
+/// Main-thread macOS/desktop system tray icon and synchronized menu.
+pub struct RavatarTray {
+    _tray_icon: TrayIcon,
+    show_item: CheckMenuItem,
+    transparent_item: CheckMenuItem,
+    click_through_item: CheckMenuItem,
+    always_on_top_item: CheckMenuItem,
+    global_cursor_item: CheckMenuItem,
+    open_panel_item: MenuItem,
+    expr_submenu: Submenu,
+    motion_submenu: Submenu,
+    bg_submenu: Submenu,
+    expr_items: Vec<(ExpressionId, MenuItem, MenuId)>,
+    motion_items: Vec<(MotionId, MenuItem, MenuId)>,
+    bg_items: Vec<(BackgroundMode, MenuItem, MenuId)>,
+    reset_view_item: MenuItem,
+    reset_all_item: MenuItem,
+    copy_api_item: MenuItem,
+    quit_item: MenuItem,
+    show_id: MenuId,
+    transparent_id: MenuId,
+    click_through_id: MenuId,
+    always_on_top_id: MenuId,
+    global_cursor_id: MenuId,
+    open_panel_id: MenuId,
+    reset_view_id: MenuId,
+    reset_all_id: MenuId,
+    copy_api_id: MenuId,
+    quit_id: MenuId,
+    last_lang: Lang,
+}
+
+impl RavatarTray {
+    /// Creates the system tray icon and wires `muda` / `tray-icon` events to `proxy`.
+    pub fn new(
+        proxy: EventLoopProxy<AppEvent>,
+        icon_rgba: (u32, u32, Vec<u8>),
+        char_name: &str,
+        api_url: Option<&str>,
+        snap: &RigSnapshot,
+        lang: Lang,
+    ) -> Result<Self> {
+        let menu_proxy = proxy.clone();
+        MenuEvent::set_event_handler(Some(Arc::new(move |ev| {
+            let _ = menu_proxy.send_event(AppEvent::Menu(ev));
+        })));
+        let tray_proxy = proxy;
+        TrayIconEvent::set_event_handler(Some(move |ev| {
+            let _ = tray_proxy.send_event(AppEvent::Tray(ev));
+        }));
+
+        let menu = Menu::new();
+
+        let title_text = format!("Ravatar — {char_name}");
+        let header_item = MenuItem::new(title_text, false, None);
+        let status_text = api_url.map_or_else(
+            || tr(lang, "api_disabled").to_owned(),
+            |u| format!("API: {u}"),
+        );
+        let status_item = MenuItem::new(status_text, false, None);
+
+        let show_item =
+            CheckMenuItem::new(tr(lang, "ov_show_avatar"), true, snap.window.visible, None);
+        let transparent_item = CheckMenuItem::new(
+            tr(lang, "ov_transparent"),
+            true,
+            snap.window.transparent_overlay,
+            None,
+        );
+        let click_through_item = CheckMenuItem::new(
+            tr(lang, "ov_click_through"),
+            true,
+            snap.window.click_through,
+            None,
+        );
+        let always_on_top_item = CheckMenuItem::new(
+            tr(lang, "ov_always_on_top"),
+            true,
+            snap.window.always_on_top,
+            None,
+        );
+        let global_cursor_item = CheckMenuItem::new(
+            tr(lang, "ov_global_cursor"),
+            true,
+            snap.window.global_cursor,
+            None,
+        );
+
+        let open_panel_item = MenuItem::new(tr(lang, "tray_open_panel"), true, None);
+
+        let mut expr_items = Vec::with_capacity(ExpressionId::ALL.len());
+        let expr_submenu = Submenu::new(tr(lang, "sec_expr"), true);
+        for expr in ExpressionId::ALL {
+            let item = MenuItem::new(expr_label(lang, expr), true, None);
+            let id = item.id().clone();
+            expr_submenu
+                .append(&item)
+                .context("append expression tray item")?;
+            expr_items.push((expr, item, id));
+        }
+
+        let mut motion_items = Vec::with_capacity(MotionId::ALL.len());
+        let motion_submenu = Submenu::new(tr(lang, "sec_motion"), true);
+        for motion in MotionId::ALL {
+            let item = MenuItem::new(motion_label(lang, motion), true, None);
+            let id = item.id().clone();
+            motion_submenu
+                .append(&item)
+                .context("append motion tray item")?;
+            motion_items.push((motion, item, id));
+        }
+
+        let mut bg_items = Vec::with_capacity(BackgroundMode::ALL.len());
+        let bg_submenu = Submenu::new(tr(lang, "tb_bg"), true);
+        for bg in BackgroundMode::ALL {
+            let item = MenuItem::new(bg_label(lang, bg), true, None);
+            let id = item.id().clone();
+            bg_submenu.append(&item).context("append bg tray item")?;
+            bg_items.push((bg, item, id));
+        }
+
+        let reset_view_item = MenuItem::new(tr(lang, "tb_view"), true, None);
+        let reset_all_item = MenuItem::new(tr(lang, "reset_all"), true, None);
+        let copy_api_item = MenuItem::new(tr(lang, "tray_copy_api"), api_url.is_some(), None);
+        let quit_item = MenuItem::new(tr(lang, "tray_quit"), true, None);
+
+        let show_id = show_item.id().clone();
+        let transparent_id = transparent_item.id().clone();
+        let click_through_id = click_through_item.id().clone();
+        let always_on_top_id = always_on_top_item.id().clone();
+        let global_cursor_id = global_cursor_item.id().clone();
+        let open_panel_id = open_panel_item.id().clone();
+        let reset_view_id = reset_view_item.id().clone();
+        let reset_all_id = reset_all_item.id().clone();
+        let copy_api_id = copy_api_item.id().clone();
+        let quit_id = quit_item.id().clone();
+
+        menu.append_items(&[
+            &header_item,
+            &status_item,
+            &PredefinedMenuItem::separator(),
+            &show_item,
+            &transparent_item,
+            &click_through_item,
+            &always_on_top_item,
+            &global_cursor_item,
+            &PredefinedMenuItem::separator(),
+            &open_panel_item,
+            &expr_submenu,
+            &motion_submenu,
+            &bg_submenu,
+            &reset_view_item,
+            &reset_all_item,
+            &PredefinedMenuItem::separator(),
+            &copy_api_item,
+            &quit_item,
+        ])
+        .context("populate tray menu")?;
+
+        let (icon_w, icon_h, icon_bytes) = icon_rgba;
+        let icon = Icon::from_rgba(icon_bytes, icon_w, icon_h).context("create tray icon")?;
+        let tray_icon = TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_tooltip(format!("Ravatar — {char_name}"))
+            .with_icon(icon)
+            .build()
+            .context("build system tray icon")?;
+
+        Ok(Self {
+            _tray_icon: tray_icon,
+            show_item,
+            transparent_item,
+            click_through_item,
+            always_on_top_item,
+            global_cursor_item,
+            open_panel_item,
+            expr_submenu,
+            motion_submenu,
+            bg_submenu,
+            expr_items,
+            motion_items,
+            bg_items,
+            reset_view_item,
+            reset_all_item,
+            copy_api_item,
+            quit_item,
+            show_id,
+            transparent_id,
+            click_through_id,
+            always_on_top_id,
+            global_cursor_id,
+            open_panel_id,
+            reset_view_id,
+            reset_all_id,
+            copy_api_id,
+            quit_id,
+            last_lang: lang,
+        })
+    }
+
+    /// Synchronizes checkmarks and localized labels with the latest `RigSnapshot`.
+    pub fn sync_state(&mut self, snap: &RigSnapshot, lang: Lang) {
+        self.show_item.set_checked(snap.window.visible);
+        self.transparent_item
+            .set_checked(snap.window.transparent_overlay);
+        self.click_through_item
+            .set_checked(snap.window.click_through);
+        self.always_on_top_item
+            .set_checked(snap.window.always_on_top);
+        self.global_cursor_item
+            .set_checked(snap.window.global_cursor);
+
+        if lang != self.last_lang {
+            self.last_lang = lang;
+            self.show_item.set_text(tr(lang, "ov_show_avatar"));
+            self.transparent_item.set_text(tr(lang, "ov_transparent"));
+            self.click_through_item
+                .set_text(tr(lang, "ov_click_through"));
+            self.always_on_top_item
+                .set_text(tr(lang, "ov_always_on_top"));
+            self.global_cursor_item
+                .set_text(tr(lang, "ov_global_cursor"));
+            self.open_panel_item.set_text(tr(lang, "tray_open_panel"));
+            self.expr_submenu.set_text(tr(lang, "sec_expr"));
+            self.motion_submenu.set_text(tr(lang, "sec_motion"));
+            self.bg_submenu.set_text(tr(lang, "tb_bg"));
+            self.reset_view_item.set_text(tr(lang, "tb_view"));
+            self.reset_all_item.set_text(tr(lang, "reset_all"));
+            self.copy_api_item.set_text(tr(lang, "tray_copy_api"));
+            self.quit_item.set_text(tr(lang, "tray_quit"));
+
+            for (expr, item, _) in &self.expr_items {
+                item.set_text(expr_label(lang, *expr));
+            }
+            for (motion, item, _) in &self.motion_items {
+                item.set_text(motion_label(lang, *motion));
+            }
+            for (bg, item, _) in &self.bg_items {
+                item.set_text(bg_label(lang, *bg));
+            }
+        }
+    }
+
+    /// Maps a `muda::MenuEvent` to a `TrayAction` using the current snapshot for toggle items.
+    #[must_use]
+    pub fn handle_menu_event(&self, ev: &MenuEvent, snap: &RigSnapshot) -> Option<TrayAction> {
+        let id = &ev.id;
+        if *id == self.show_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                visible: Some(!snap.window.visible),
+                ..Default::default()
+            })));
+        }
+        if *id == self.transparent_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                transparent_overlay: Some(!snap.window.transparent_overlay),
+                ..Default::default()
+            })));
+        }
+        if *id == self.click_through_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                click_through: Some(!snap.window.click_through),
+                ..Default::default()
+            })));
+        }
+        if *id == self.always_on_top_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                always_on_top: Some(!snap.window.always_on_top),
+                ..Default::default()
+            })));
+        }
+        if *id == self.global_cursor_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                global_cursor: Some(!snap.window.global_cursor),
+                ..Default::default()
+            })));
+        }
+        if *id == self.open_panel_id {
+            return Some(TrayAction::OpenControlPanel);
+        }
+        if *id == self.reset_view_id {
+            return Some(TrayAction::Command(RigCommand::Reset {
+                view: true,
+                params: false,
+            }));
+        }
+        if *id == self.reset_all_id {
+            return Some(TrayAction::Command(RigCommand::Reset {
+                view: true,
+                params: true,
+            }));
+        }
+        if *id == self.copy_api_id {
+            return Some(TrayAction::CopyApiUrl);
+        }
+        if *id == self.quit_id {
+            return Some(TrayAction::Command(RigCommand::Quit));
+        }
+
+        for (expr, _, item_id) in &self.expr_items {
+            if id == item_id {
+                return Some(TrayAction::Command(RigCommand::SetExpression {
+                    expr: *expr,
+                    duration_ms: None,
+                }));
+            }
+        }
+        for (motion, _, item_id) in &self.motion_items {
+            if id == item_id {
+                return Some(TrayAction::Command(RigCommand::PlayMotion {
+                    motion: *motion,
+                }));
+            }
+        }
+        for (bg, _, item_id) in &self.bg_items {
+            if id == item_id {
+                return Some(TrayAction::Command(RigCommand::PatchToggles {
+                    mode: None,
+                    blink: None,
+                    breath: None,
+                    physics: None,
+                    idle: None,
+                    wire: None,
+                    layers: None,
+                    bg: Some(*bg),
+                    global_cursor: None,
+                }));
+            }
+        }
+
+        None
+    }
+}
