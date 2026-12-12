@@ -38,7 +38,7 @@ cargo build --release -p ravartar-app
 - `--headless` — Run rig simulation and REST API without GUI or system tray
 - `--control-panel` — Open the native `egui` control panel immediately on startup
 - `--transparent` / `--opaque` — Start in transparent character-only overlay or opaque window mode
-- `--render-snapshot <PATH>` — Render a single offscreen PNG snapshot and exit (`--snapshot-expr`, `--snapshot-bg`, `--snapshot-wire`, `--snapshot-layers`, `--snapshot-width`, `--snapshot-height`)
+- `--render-snapshot <PATH>` — Render a single offscreen PNG snapshot and exit (`--snapshot-expr`, `--snapshot-params`, `--snapshot-bg`, `--snapshot-wire`, `--snapshot-layers`, `--snapshot-width`, `--snapshot-height`)
 
 ## Avatar Interactions & Shortcuts
 
@@ -74,6 +74,20 @@ curl -s -X PATCH http://127.0.0.1:7780/api/v1/window -H 'Content-Type: applicati
 ```
 
 See [`docs/API.md`](docs/API.md) for the full Korean REST API reference (parameters, validation rules, error codes, and Python/shell/JS integration examples) and [`DESIGN.md`](DESIGN.md) for the architecture and shader specification.
+
+## Creating Custom Characters (Agent Skill)
+
+Ravatar ships with a dedicated agent skill at [`skills/ravartar-character`](skills/ravartar-character/SKILL.md) (auto-discovered in this repository via [`.agents/skills.json`](.agents/skills.json)) for turning a character idea or illustration into a Ravatar character package using Nano Banana 3 separated layers.
+
+- **Install globally or in another workspace**:
+  ```sh
+  npx skills add <owner>/ravartar --skill ravartar-character
+  ```
+- **Pipeline overview**:
+  1. Set `EVOLINK_API_KEY` (EvoLink) or `GEMINI_API_KEY` (Google Gemini API) and install `sharp` (`cd skills/ravartar-character/scripts && npm install`).
+  2. Run `ravartar_pipeline.mjs` (`generate` / `prepare` -> `plan` -> `layers` -> `clean` -> `lock` -> `calibrate` -> `audit` -> `sheet` -> `build` -> `validate`) to output `model.json`, cropped `parts/*.webp`, `master.png`, and `rig.json` into `assets/characters/<slug>/`.
+  3. Run `qa_ravartar.mjs` to verify `R1`–`R5` native WebGPU snapshots (including transparent silhouette bounds) and `--headless` REST API endpoints.
+  4. Launch directly with `./target/release/ravartar --character assets/characters/<slug>`.
 
 ## Verification
 

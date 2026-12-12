@@ -19,6 +19,14 @@ ravartar/
 ├── Cargo.toml                         # Workspace root (excludes rust/units/rig-core-rs)
 ├── DESIGN.md                          # Architecture, WGSL shaders, Tray/Overlay, Control UI & REST API spec
 ├── AGENTS.md                          # Repository guardrails and conventions
+├── .agents/
+│   └── skills.json                    # Auto-discovers local workspace skills under skills/
+├── skills/
+│   └── ravartar-character/            # Shareable skill: Nano Banana 3 (EvoLink/Gemini) -> Ravatar package + QA
+│       ├── SKILL.md
+│       ├── .env.example
+│       ├── references/                # layer-prompts.md, qa.md, runtime.md, evals.md
+│       └── scripts/                   # ravartar_pipeline.mjs & qa_ravartar.mjs (sharp only)
 ├── assets/
 │   └── characters/
 │       └── rs-homin-bob/              # Transferred runtime character assets

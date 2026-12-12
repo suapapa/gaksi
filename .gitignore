@@ -1,0 +1,9 @@
+/target
+.DS_Store
+dist/
+rust/units/*/target
+rust/units/*/node_modules
+skills/*/scripts/node_modules/
+*.swp
+.env
+_ref/

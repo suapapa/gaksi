@@ -1,0 +1,181 @@
+---
+name: ravartar-character
+description: >-
+  Turns one character image or a one-line idea into a Ravatar desktop avatar
+  character package (model.json + cropped RGBA WebP parts + master.png + rig.json)
+  ready for `ravartar --character <dir>`. Nano Banana 3 (through EvoLink or direct
+  Google Gemini API) splits the character into pixel-registered transparent part
+  layers, scripts calibrate, audit, and package them, and `ravartar` runs native
+  WebGPU snapshot + headless REST API QA. Use when the user asks to create a new
+  Ravatar character or avatar, turn an illustration or idea into a Ravatar Live2D-style
+  desktop character, split a character into Ravatar layers, or validate/QA a Ravatar
+  character directory. Not for official Cubism .moc3 projects, and not for single-file
+  HTML web viewers.
+homepage: https://github.com/suapapa/ravartar
+license: Apache-2.0
+metadata:
+  based_on: EvoLinkAI/Awesome-Nano-Banana-3-prompt-library (nano-banana-live2d)
+  target: ravatar
+  version: "1.0.0"
+  models: gemini-nano-banana-3 via EvoLink or Google Gemini API
+---
+
+# Ravatar Character Pipeline
+
+Input: one character image or one-line idea. Output: a lightweight Ravatar character package
+(`model.json` + cropped RGBA `parts/*.webp` + `master.png` + `rig.json`) ready to run on the
+native Rust WebGPU transparent desktop overlay:
+
+```bash
+./target/release/ravartar --character assets/characters/<slug>
+```
+
+- **Not Live2D Cubism.** No `.moc3`, no Cubism SDK. Always describe the output as a
+  **Live2D-style desktop avatar built from Nano Banana 3 separated layers** (never "official Live2D"
+  or "a Cubism model").
+- **Division of labour.** Nano Banana 3 *draws*: every part, hidden amodal regions behind overlapping
+  parts, closed-eye and open-mouth states. Deterministic scripts *measure, clip, calibrate, and package*:
+  silhouette clipping, registration checks, landmark calibration, WebP cropping, contract validation,
+  and native WebGPU / REST API QA.
+- Measured Nano Banana 3 baseline & Ravatar verification checks: [references/evals.md](references/evals.md).
+
+## Setup
+
+```bash
+cd <skill-root>/scripts && npm install          # sharp only (zero Playwright / browser needed)
+```
+
+- **API key (choose either provider)**:
+  - **EvoLink API** (default when both keys exist): set `EVOLINK_API_KEY` (or `--provider evolink`)
+  - **Google Gemini API**: set `GEMINI_API_KEY` or `GOOGLE_API_KEY` (or `--provider gemini`)
+  - Pass via `node --env-file=<.env> ...`; see `.env.example`.
+- **Ravatar binary** (needed for native WebGPU QA in step 5 and launching):
+  - Build once from the Ravatar workspace root: `cargo build --release -p ravartar-app`
+  - `qa_ravartar.mjs` auto-discovers `target/release/ravartar` (or pass `--ravartar <path>` / `RAVARTAR_BIN`).
+- Below, `P=<skill-root>/scripts/ravartar_pipeline.mjs` and `Q=<skill-root>/scripts/qa_ravartar.mjs`.
+  Use one working folder per character (outside `assets/characters/`) and run the commands inside it;
+  `build` writes only the lightweight runtime package into `assets/characters/<slug>/` (or `dist/<slug>/`).
+
+## Cost and time (2K, 3:4, EvoLink measured baseline)
+
+| Tier | Calls | Billed (EvoLink) | Layer generation (4 in parallel) |
+| --- | --- | --- | --- |
+| standard (default) | master 1 + cutout 1 + 10 parts + 0 to 2 extras = 12 to 14 | $0.72 to $0.85 | about 100 s |
+| lite | master 1 + cutout 1 + 7 parts = 9 | about $0.49 | about 55 s |
+| uploaded image | plus 1 normalize pass | +$0.06 | +35 s |
+
+Each call takes ~24 to 56 s (~$0.05 to $0.076 on EvoLink; Google Gemini API bills directly to your
+Google AI / Cloud project). `layers` stops at `--budget` (use `1.2` per character). Check
+`generation-tasks.jsonl` before re-generating anything.
+
+## Workflow
+
+### 0. Pick a tier & extras
+- **standard** (default): closed eyes, brows, and an open mouth, so Ravatar supports full expressions,
+  procedural `talk`, and live TTS lip-sync (`POST /api/v1/talk`).
+- **lite**: looks around and blinks only; no open-mouth layer.
+- **Ravatar-specific & expressive extras**:
+  - `nose` (`role: "nose"`, `z: 48`, `depth: 0.62`): recommended whenever the master has a distinct
+    nose line or shading so the nose gets foreground parallax during head turns.
+  - `hair_tail`, `side_lock`, `accessory_head`, `accessory_body`, `arm`: add to `profile.json`
+    `extras` as needed; see [references/layer-prompts.md](references/layer-prompts.md#profilejson).
+
+### 1. Get `master.png` (1752×2336)
+- **From an idea**: write an English master prompt from the user's idea (any language) using the
+  master template in [references/layer-prompts.md](references/layer-prompts.md), then:
+  ```bash
+  node --env-file=.env $P generate --out master.png --background opaque --prompt "..."
+  ```
+- **From an image**:
+  ```bash
+  node $P prepare --input <image> --out input/prepared.png
+  ```
+  If `prepare` reports `flatBackground: false`, or the character is not front-facing, a hand covers
+  the face, or it holds something, run the normalize template:
+  ```bash
+  node --env-file=.env $P generate --ref input/prepared.png --out master.png --background opaque --prompt "..."
+  ```
+  A front-facing image on a flat background can be used as `master.png` directly.
+- **Inspect the master before continuing**: front-facing, both eyes open and not covered by bangs,
+  no hands near the face, flat background. If flawed, regenerate `master.png`; do not split a flawed master.
+
+### 2. Write `profile.json`
+Fill it in after inspecting `master.png`; fields are documented in
+[references/layer-prompts.md](references/layer-prompts.md#profilejson).
+- `name` / `intro`: localized `{ ko, en, ja, zh }` strings for Ravatar's Control Panel and Tray
+  (`ko` is Ravatar's default UI language).
+- `faceBox`: `{ cx, cy, w }` normalized to the master, framing the whole head (hair top, headwear, chin),
+  usually `w` 0.45 to 0.55. **Required**: face layers (`head_base`, `eye_white`, `iris`, `eyes_closed`,
+  `brows`, `nose`, `mouth_closed`, `mouth_open`) are generated on this zoomed crop and pasted back.
+- `extras`: swinging parts (`hair_tail`, `side_lock`, `accessory_head`, `accessory_body`, `arm`)
+  plus optional `nose`.
+- `baseline`: `skin` and `jaw` notes to prevent color drift and heavy jawlines on `head_base`.
+- `tuning`: `{ headTurn, hairSwing, breath }` runtime multipliers (default `1`).
+
+### 3. Plan and generate the layers
+```bash
+node $P plan --profile profile.json --out plan.json           # writes reports/face-crop-preview.jpg: verify the red box covers the head
+node --env-file=.env $P layers --plan plan.json --concurrency 4 --budget 1.2
+```
+Pass `--provider gemini` or `--provider evolink` if both API keys are present and you want to override
+auto-detection.
+
+### 4. Post-process, audit, contact sheets
+```bash
+node $P clean --plan plan.json && node $P lock --plan plan.json
+node $P calibrate --plan plan.json --profile profile.json
+node $P audit --dir . ; node $P sheet --plan plan.json
+```
+- Do not continue past a **FATAL**. Use the "failure → fix" table in [references/qa.md](references/qa.md);
+  usually only one layer needs regenerating: move the bad file to `layers/rejected/`, run
+  `layers --plan plan.json --only <id> --force`, then rerun from `clean`.
+- Inspect every **WARN**, plus `sheets/layers-breakdown.jpg` and `sheets/recomposite-vs-master.jpg`
+  (a healthy re-composite mean diff is 1 to 2.5 out of 255).
+
+### 5. Build Ravatar package, validate, and run native WebGPU QA
+Package the character into `assets/characters/<slug>/` (or `dist/<slug>/`) at native resolution (`2336`)
+so `master.png` matches `landmarks.head` for Ravatar's macOS tray icon cropper:
+
+```bash
+node $P build --dir . --out <ravartar-repo>/assets/characters/<slug>
+node $P validate --dir <ravartar-repo>/assets/characters/<slug>
+node $Q --character <ravartar-repo>/assets/characters/<slug> --out qa
+```
+
+Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
+- `qa/R1-neutral-transparent.png` & `qa/R1-neutral-dark.png` (clean alpha outside silhouette)
+- `qa/R2-turn-matrix.jpg` & `qa/R2b-tilt.jpg` (head turns, parallax, natural hair hang)
+- `qa/R3-gaze.jpg` (iris masking inside `eye_white` without flat tops or escaping lashes)
+- `qa/R4-eyes-mouth.jpg` & `qa/R4b-expressions.jpg` (blink, mouth open, cheek blush, all 8 expressions)
+- `qa/R5-layers-exploded.png`, `qa/R5-layers-exploded-wire.png`, `qa/R5-wireframe.png`
+- Headless REST API smoke test (`health`, `model`, `state`, `expression`) recorded in `qa/qa.json`
+
+### 6. Launch in Ravatar & hand-off
+```bash
+./target/release/ravartar --character assets/characters/<slug>
+# Or open the native egui Control Panel immediately:
+./target/release/ravartar --character assets/characters/<slug> --control-panel
+```
+Include a concise hand-off note: character package path, tier, provider, call count & cost
+(`node $P cost --dir .`), audit & validate results, remaining WARNs, native QA verdict, and known limits.
+
+## Rules
+- Every layer is generated with `master.png` as reference at `1752×2336`. Never hand-edit files in
+  `layers/raw/`; fix by regenerating or adjusting deterministic script settings.
+- Colour lock (`lock --color-lock`) is off by default: copying master pixels onto lower layers prints
+  ghost outlines of upper layers onto lower ones.
+- An extra's `removeHint` goes to part layers only, never to `cutout` or `edit-cut` layers (`eyes_closed`,
+  `mouth_open`).
+- Keep Ravatar character packages light: `assets/characters/<slug>/` should contain only `model.json`,
+  `parts/*.webp`, `master.png`, and `rig.json` — keep `layers/`, `reports/`, `sheets/`, and `qa/` in the
+  separate working folder.
+- Never call the result "official Live2D" or "a Cubism model"; say "Live2D-style desktop avatar" and
+  "split into layers by Nano Banana 3".
+
+## Known limits
+- Nano Banana 3 does not follow framing ratios strictly (asking for face width 1/3 often yields 22–30%).
+- When the master has half-closed eyes, iris tops can look flat (audit A4 WARN), mostly visible when
+  looking fully down.
+- An accessory layer draws at one `z` depth, so hair strands crossing in front of headphones/hats would
+  require splitting the accessory into front and back layers.
+- The 2.5D head turns about ±20 degrees; no side-profile views or full body rotation.

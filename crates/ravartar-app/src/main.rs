@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -9,7 +10,7 @@ use ravartar_app::renderer::AvatarRenderer;
 use ravartar_core::{
     ApiContext, AppConfig, CharacterModel, HeadlessConfig, default_config_path, run_headless,
 };
-use ravartar_rig::{BackgroundMode, ExpressionId, RigSimulation};
+use ravartar_rig::{BackgroundMode, ExpressionId, ParamKey, RigMode, RigSimulation};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -58,6 +59,10 @@ struct Cli {
     /// Expression preset for --render-snapshot (default: normal)
     #[arg(long, default_value = "normal")]
     snapshot_expr: String,
+
+    /// Optional JSON object of manual rig parameter overrides for --render-snapshot (e.g. '{"ax":1,"ay":0}')
+    #[arg(long, value_name = "JSON")]
+    snapshot_params: Option<String>,
 
     /// Background mode for --render-snapshot (transparent, dark, studio, green)
     #[arg(long, default_value = "transparent")]
@@ -124,8 +129,21 @@ fn main() -> Result<()> {
         sim.wire = cli.snapshot_wire;
         sim.explode_target = if cli.snapshot_layers { 1.0 } else { 0.0 };
         sim.set_expression(expr);
+        let settle_secs = if let Some(raw_params) = cli.snapshot_params.as_deref() {
+            let overrides = parse_snapshot_params(raw_params)?;
+            sim.auto.breath = false;
+            sim.mode = RigMode::Manual;
+            expr.apply_to(&mut sim.params);
+            for (key, val) in overrides {
+                sim.manual.insert(key, val);
+                sim.params.set(key, val);
+            }
+            1.2
+        } else {
+            1.0
+        };
         sim.settle(
-            1.0,
+            settle_secs,
             [
                 f64::from(cli.snapshot_width),
                 f64::from(cli.snapshot_height),
@@ -192,4 +210,56 @@ fn main() -> Result<()> {
         open_control_panel: cli.control_panel,
         version,
     })
+}
+
+fn parse_snapshot_params(raw: &str) -> Result<Vec<(ParamKey, f64)>> {
+    let map: BTreeMap<String, f64> =
+        serde_json::from_str(raw).context("invalid JSON for --snapshot-params")?;
+    let mut parsed = Vec::with_capacity(map.len());
+    for (name, value) in map {
+        let Some(key) = ParamKey::parse(&name) else {
+            bail!("unknown snapshot parameter `{name}`");
+        };
+        if !value.is_finite() {
+            bail!("non-finite snapshot parameter `{name}`");
+        }
+        let (lo, hi) = key.range();
+        if !(lo..=hi).contains(&value) {
+            bail!("snapshot parameter `{name}` value {value} out of range [{lo}, {hi}]");
+        }
+        parsed.push((key, value));
+    }
+    Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_snapshot_params_accepts_empty_and_valid_values() {
+        let empty = parse_snapshot_params("{}").expect("empty object parses");
+        assert!(empty.is_empty());
+
+        let valid = parse_snapshot_params(r#"{"ax": 0.5, "az": -12, "eyeL": 0.0, "mOpen": 0.8}"#)
+            .expect("valid params parse");
+        assert_eq!(
+            valid,
+            vec![
+                (ParamKey::Ax, 0.5),
+                (ParamKey::Az, -12.0),
+                (ParamKey::EyeL, 0.0),
+                (ParamKey::MOpen, 0.8),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_snapshot_params_rejects_unknown_out_of_range_and_invalid_json() {
+        assert!(parse_snapshot_params(r#"{"bogus": 0.5}"#).is_err());
+        assert!(parse_snapshot_params(r#"{"ax": 1.5}"#).is_err());
+        assert!(parse_snapshot_params(r#"{"eyeL": 1.3}"#).is_err());
+        assert!(parse_snapshot_params(r#"{"az": -20.0}"#).is_err());
+        assert!(parse_snapshot_params("not json").is_err());
+    }
 }
