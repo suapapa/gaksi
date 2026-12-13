@@ -272,11 +272,15 @@ async fn grpc_covers_rest_surface_and_streams() {
             zoom: Some(1.1),
             pan_x: None,
             pan_y: None,
+            ignore_keyboard: Some(true),
+            ignore_mouse_follow: Some(true),
         })
         .await
         .expect("window")
         .into_inner();
     assert!(window.click_through);
+    assert!(window.ignore_keyboard);
+    assert!(window.ignore_mouse_follow);
     assert!((window.zoom - 1.1).abs() < 1e-6);
 
     let pointer = client

@@ -33,6 +33,8 @@ pub struct WindowState {
     pub always_on_top: bool,
     pub visible: bool,
     pub global_cursor: bool,
+    pub ignore_keyboard: bool,
+    pub ignore_mouse_follow: bool,
     pub control_panel_open: bool,
     pub window_drag_mode: WindowDragMode,
     pub x: i32,
@@ -56,6 +58,8 @@ impl WindowState {
             always_on_top: cfg.always_on_top,
             visible: cfg.visible,
             global_cursor: cfg.global_cursor,
+            ignore_keyboard: cfg.ignore_keyboard,
+            ignore_mouse_follow: cfg.ignore_mouse_follow,
             control_panel_open: false,
             window_drag_mode: cfg.window_drag_mode,
             x: cfg.x.unwrap_or(0),
@@ -82,6 +86,8 @@ impl WindowState {
             always_on_top: self.always_on_top,
             visible: self.visible,
             global_cursor: self.global_cursor,
+            ignore_keyboard: self.ignore_keyboard,
+            ignore_mouse_follow: self.ignore_mouse_follow,
             bg,
             window_drag_mode: self.window_drag_mode,
         }
@@ -97,6 +103,8 @@ pub struct WindowPatch {
     pub always_on_top: Option<bool>,
     pub visible: Option<bool>,
     pub global_cursor: Option<bool>,
+    pub ignore_keyboard: Option<bool>,
+    pub ignore_mouse_follow: Option<bool>,
     pub control_panel_open: Option<bool>,
     pub x: Option<i32>,
     pub y: Option<i32>,
@@ -431,6 +439,19 @@ pub fn apply_command(
             }
             if let Some(v) = patch.global_cursor {
                 window.global_cursor = v;
+                outcome.window_changed = true;
+                outcome.config_dirty = true;
+            }
+            if let Some(v) = patch.ignore_keyboard {
+                window.ignore_keyboard = v;
+                outcome.window_changed = true;
+                outcome.config_dirty = true;
+            }
+            if let Some(v) = patch.ignore_mouse_follow {
+                window.ignore_mouse_follow = v;
+                if v && !window.api_pointer_override {
+                    sim.pointer = None;
+                }
                 outcome.window_changed = true;
                 outcome.config_dirty = true;
             }

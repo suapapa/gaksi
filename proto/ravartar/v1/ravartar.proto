@@ -118,6 +118,8 @@ message WindowState {
   double zoom = 12;
   double pan_x = 13;
   double pan_y = 14;
+  bool ignore_keyboard = 15;
+  bool ignore_mouse_follow = 16;
 }
 
 message Pointer {
@@ -356,6 +358,8 @@ message PatchWindowRequest {
   optional double zoom = 11;
   optional double pan_x = 12;
   optional double pan_y = 13;
+  optional bool ignore_keyboard = 14;
+  optional bool ignore_mouse_follow = 15;
 }
 
 message SetPointerRequest {

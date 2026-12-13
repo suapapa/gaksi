@@ -308,11 +308,40 @@ impl ControlPanelWindow {
                             }
                             let mut global_cursor = win_state.global_cursor;
                             if ui
-                                .checkbox(&mut global_cursor, tr(lang, "ov_global_cursor"))
+                                .add_enabled(
+                                    !win_state.ignore_mouse_follow,
+                                    egui::Checkbox::new(
+                                        &mut global_cursor,
+                                        tr(lang, "ov_global_cursor"),
+                                    ),
+                                )
                                 .changed()
                             {
                                 out.commands.push(RigCommand::PatchWindow(WindowPatch {
                                     global_cursor: Some(global_cursor),
+                                    ..Default::default()
+                                }));
+                            }
+                            let mut ignore_mouse_follow = win_state.ignore_mouse_follow;
+                            if ui
+                                .checkbox(
+                                    &mut ignore_mouse_follow,
+                                    tr(lang, "ov_ignore_mouse_follow"),
+                                )
+                                .changed()
+                            {
+                                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                                    ignore_mouse_follow: Some(ignore_mouse_follow),
+                                    ..Default::default()
+                                }));
+                            }
+                            let mut ignore_keyboard = win_state.ignore_keyboard;
+                            if ui
+                                .checkbox(&mut ignore_keyboard, tr(lang, "ov_ignore_keyboard"))
+                                .changed()
+                            {
+                                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                                    ignore_keyboard: Some(ignore_keyboard),
                                     ..Default::default()
                                 }));
                             }

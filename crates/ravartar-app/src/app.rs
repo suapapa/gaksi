@@ -704,7 +704,7 @@ impl RavatarApp {
                     return;
                 }
 
-                if !self.win_state.api_pointer_override {
+                if !self.win_state.ignore_mouse_follow && !self.win_state.api_pointer_override {
                     self.sim.pointer = Some(PointerInput::Screen([lx, ly]));
                 }
             }
@@ -782,7 +782,9 @@ impl RavatarApp {
                 self.win_state.zoom = self.sim.zoom;
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                self.handle_shortcut(event_loop, &event.logical_key);
+                if !self.win_state.ignore_keyboard {
+                    self.handle_shortcut(event_loop, &event.logical_key);
+                }
             }
             WindowEvent::RedrawRequested => {
                 self.render_avatar();
@@ -990,7 +992,7 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                     .panel
                     .as_mut()
                     .is_some_and(|p| p.on_window_event(&event));
-                if !consumed {
+                if !consumed && !self.win_state.ignore_keyboard {
                     self.handle_shortcut(event_loop, &key_ev.logical_key);
                 }
             }
@@ -1044,7 +1046,8 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
             return;
         }
 
-        if self.win_state.global_cursor
+        if !self.win_state.ignore_mouse_follow
+            && self.win_state.global_cursor
             && self.sim.mode == RigMode::Follow
             && !self.win_state.api_pointer_override
             && let Some(av) = &self.avatar

@@ -203,6 +203,8 @@ curl -s http://127.0.0.1:7780/api/v1/state | jq
     "always_on_top": true,
     "visible": true,
     "global_cursor": true,
+    "ignore_keyboard": false,
+    "ignore_mouse_follow": false,
     "control_panel_open": false,
     "window_drag_mode": "window",
     "x": 1176,
@@ -459,6 +461,8 @@ curl -s -X POST http://127.0.0.1:7780/api/v1/talk \
   - `always_on_top` (`boolean`): 항상 위 레벨 전환
   - `visible` (`boolean`): 아바타 창 표시/숨김
   - `global_cursor` (`boolean`): 화면 전체 커서 추적 여부
+  - `ignore_keyboard` (`boolean`): 키보드 단축키 입력 무시 여부
+  - `ignore_mouse_follow` (`boolean`): 마우스 포인터 따라가기(전역·창 내부) 무시 여부
   - `control_panel_open` (`boolean`): `egui` 컨트롤 패널 창 열기/닫기
   - `x`, `y` (`integer`): 논리 픽셀 기준 창 좌상단 위치
   - `width`, `height` (`integer`, `160 ..= 4096`): 논리 픽셀 기준 창 크기

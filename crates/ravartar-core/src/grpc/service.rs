@@ -202,6 +202,8 @@ fn window_state(value: &crate::state::WindowState) -> WindowState {
         zoom: value.zoom,
         pan_x: value.pan_x,
         pan_y: value.pan_y,
+        ignore_keyboard: value.ignore_keyboard,
+        ignore_mouse_follow: value.ignore_mouse_follow,
     }
 }
 
@@ -749,6 +751,8 @@ impl Ravatar for RavatarGrpc {
             zoom: req.zoom,
             pan_x: req.pan_x,
             pan_y: req.pan_y,
+            ignore_keyboard: req.ignore_keyboard,
+            ignore_mouse_follow: req.ignore_mouse_follow,
         };
         let snap = self
             .ctx

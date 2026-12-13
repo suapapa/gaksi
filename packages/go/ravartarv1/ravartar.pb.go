@@ -773,6 +773,8 @@ type WindowState struct {
 	Zoom               float64                `protobuf:"fixed64,12,opt,name=zoom,proto3" json:"zoom,omitempty"`
 	PanX               float64                `protobuf:"fixed64,13,opt,name=pan_x,json=panX,proto3" json:"pan_x,omitempty"`
 	PanY               float64                `protobuf:"fixed64,14,opt,name=pan_y,json=panY,proto3" json:"pan_y,omitempty"`
+	IgnoreKeyboard     bool                   `protobuf:"varint,15,opt,name=ignore_keyboard,json=ignoreKeyboard,proto3" json:"ignore_keyboard,omitempty"`
+	IgnoreMouseFollow  bool                   `protobuf:"varint,16,opt,name=ignore_mouse_follow,json=ignoreMouseFollow,proto3" json:"ignore_mouse_follow,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -903,6 +905,20 @@ func (x *WindowState) GetPanY() float64 {
 		return x.PanY
 	}
 	return 0
+}
+
+func (x *WindowState) GetIgnoreKeyboard() bool {
+	if x != nil {
+		return x.IgnoreKeyboard
+	}
+	return false
+}
+
+func (x *WindowState) GetIgnoreMouseFollow() bool {
+	if x != nil {
+		return x.IgnoreMouseFollow
+	}
+	return false
 }
 
 type Pointer struct {
@@ -3042,6 +3058,8 @@ type PatchWindowRequest struct {
 	Zoom               *float64               `protobuf:"fixed64,11,opt,name=zoom,proto3,oneof" json:"zoom,omitempty"`
 	PanX               *float64               `protobuf:"fixed64,12,opt,name=pan_x,json=panX,proto3,oneof" json:"pan_x,omitempty"`
 	PanY               *float64               `protobuf:"fixed64,13,opt,name=pan_y,json=panY,proto3,oneof" json:"pan_y,omitempty"`
+	IgnoreKeyboard     *bool                  `protobuf:"varint,14,opt,name=ignore_keyboard,json=ignoreKeyboard,proto3,oneof" json:"ignore_keyboard,omitempty"`
+	IgnoreMouseFollow  *bool                  `protobuf:"varint,15,opt,name=ignore_mouse_follow,json=ignoreMouseFollow,proto3,oneof" json:"ignore_mouse_follow,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -3165,6 +3183,20 @@ func (x *PatchWindowRequest) GetPanY() float64 {
 		return *x.PanY
 	}
 	return 0
+}
+
+func (x *PatchWindowRequest) GetIgnoreKeyboard() bool {
+	if x != nil && x.IgnoreKeyboard != nil {
+		return *x.IgnoreKeyboard
+	}
+	return false
+}
+
+func (x *PatchWindowRequest) GetIgnoreMouseFollow() bool {
+	if x != nil && x.IgnoreMouseFollow != nil {
+		return *x.IgnoreMouseFollow
+	}
+	return false
 }
 
 type SetPointerRequest struct {
@@ -3443,7 +3475,7 @@ const file_ravartar_v1_ravartar_proto_rawDesc = "" +
 	"\x05blink\x18\x01 \x01(\bR\x05blink\x12\x16\n" +
 	"\x06breath\x18\x02 \x01(\bR\x06breath\x12\x12\n" +
 	"\x04idle\x18\x03 \x01(\bR\x04idle\x12\x18\n" +
-	"\aphysics\x18\x04 \x01(\bR\aphysics\"\xa6\x03\n" +
+	"\aphysics\x18\x04 \x01(\bR\aphysics\"\xff\x03\n" +
 	"\vWindowState\x12/\n" +
 	"\x13transparent_overlay\x18\x01 \x01(\bR\x12transparentOverlay\x12#\n" +
 	"\rclick_through\x18\x02 \x01(\bR\fclickThrough\x12\"\n" +
@@ -3459,7 +3491,9 @@ const file_ravartar_v1_ravartar_proto_rawDesc = "" +
 	"\x06height\x18\v \x01(\rR\x06height\x12\x12\n" +
 	"\x04zoom\x18\f \x01(\x01R\x04zoom\x12\x13\n" +
 	"\x05pan_x\x18\r \x01(\x01R\x04panX\x12\x13\n" +
-	"\x05pan_y\x18\x0e \x01(\x01R\x04panY\"Y\n" +
+	"\x05pan_y\x18\x0e \x01(\x01R\x04panY\x12'\n" +
+	"\x0fignore_keyboard\x18\x0f \x01(\bR\x0eignoreKeyboard\x12.\n" +
+	"\x13ignore_mouse_follow\x18\x10 \x01(\bR\x11ignoreMouseFollow\"Y\n" +
 	"\aPointer\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
@@ -3674,7 +3708,7 @@ const file_ravartar_v1_ravartar_proto_rawDesc = "" +
 	"\x04form\x18\x02 \x01(\x01H\x00R\x04form\x88\x01\x01\x12\x1a\n" +
 	"\x06ttl_ms\x18\x03 \x01(\x04H\x01R\x05ttlMs\x88\x01\x01B\a\n" +
 	"\x05_formB\t\n" +
-	"\a_ttl_ms\"\xf3\x04\n" +
+	"\a_ttl_ms\"\x82\x06\n" +
 	"\x12PatchWindowRequest\x124\n" +
 	"\x13transparent_overlay\x18\x01 \x01(\bH\x00R\x12transparentOverlay\x88\x01\x01\x12(\n" +
 	"\rclick_through\x18\x02 \x01(\bH\x01R\fclickThrough\x88\x01\x01\x12'\n" +
@@ -3690,7 +3724,9 @@ const file_ravartar_v1_ravartar_proto_rawDesc = "" +
 	"\x04zoom\x18\v \x01(\x01H\n" +
 	"R\x04zoom\x88\x01\x01\x12\x18\n" +
 	"\x05pan_x\x18\f \x01(\x01H\vR\x04panX\x88\x01\x01\x12\x18\n" +
-	"\x05pan_y\x18\r \x01(\x01H\fR\x04panY\x88\x01\x01B\x16\n" +
+	"\x05pan_y\x18\r \x01(\x01H\fR\x04panY\x88\x01\x01\x12,\n" +
+	"\x0fignore_keyboard\x18\x0e \x01(\bH\rR\x0eignoreKeyboard\x88\x01\x01\x123\n" +
+	"\x13ignore_mouse_follow\x18\x0f \x01(\bH\x0eR\x11ignoreMouseFollow\x88\x01\x01B\x16\n" +
 	"\x14_transparent_overlayB\x10\n" +
 	"\x0e_click_throughB\x10\n" +
 	"\x0e_always_on_topB\n" +
@@ -3704,7 +3740,9 @@ const file_ravartar_v1_ravartar_proto_rawDesc = "" +
 	"\a_heightB\a\n" +
 	"\x05_zoomB\b\n" +
 	"\x06_pan_xB\b\n" +
-	"\x06_pan_y\"\x93\x01\n" +
+	"\x06_pan_yB\x12\n" +
+	"\x10_ignore_keyboardB\x16\n" +
+	"\x14_ignore_mouse_follow\"\x93\x01\n" +
 	"\x11SetPointerRequest\x12\x13\n" +
 	"\x02nx\x18\x01 \x01(\x01H\x00R\x02nx\x88\x01\x01\x12\x13\n" +
 	"\x02ny\x18\x02 \x01(\x01H\x01R\x02ny\x88\x01\x01\x12\x11\n" +

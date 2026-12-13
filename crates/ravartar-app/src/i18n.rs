@@ -150,6 +150,16 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "ov_global_cursor") => "グローバルカーソル追従",
         (Lang::Zh, "ov_global_cursor") => "全局光标跟随",
 
+        (Lang::Ko, "ov_ignore_mouse_follow") => "마우스 따라가기 무시",
+        (Lang::En, "ov_ignore_mouse_follow") => "Ignore Mouse Follow",
+        (Lang::Ja, "ov_ignore_mouse_follow") => "マウス追従を無視",
+        (Lang::Zh, "ov_ignore_mouse_follow") => "忽略鼠标跟随",
+
+        (Lang::Ko, "ov_ignore_keyboard") => "키 입력 무시",
+        (Lang::En, "ov_ignore_keyboard") => "Ignore Keyboard Input",
+        (Lang::Ja, "ov_ignore_keyboard") => "キー入力を無視",
+        (Lang::Zh, "ov_ignore_keyboard") => "忽略键盘输入",
+
         (Lang::Ko, "ov_show_avatar") => "아바타 창 표시",
         (Lang::En, "ov_show_avatar") => "Show Avatar Window",
         (Lang::Ja, "ov_show_avatar") => "アバター表示",

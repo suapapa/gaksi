@@ -119,6 +119,8 @@ fn atomic_config_roundtrip() {
     let mut cfg = missing;
     cfg.language = "en".to_owned();
     cfg.window.click_through = true;
+    cfg.window.ignore_keyboard = true;
+    cfg.window.ignore_mouse_follow = true;
     cfg.window.x = Some(123);
     cfg.save_atomic(&tmp).expect("atomic save");
 
@@ -335,12 +337,20 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
         &router,
         Method::PATCH,
         "/api/v1/window",
-        Some(json!({ "click_through": true, "x": 1200, "zoom": 1.25 })),
+        Some(json!({
+            "click_through": true,
+            "ignore_keyboard": true,
+            "ignore_mouse_follow": true,
+            "x": 1200,
+            "zoom": 1.25
+        })),
         None,
     )
     .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(win_resp["click_through"], true);
+    assert_eq!(win_resp["ignore_keyboard"], true);
+    assert_eq!(win_resp["ignore_mouse_follow"], true);
     assert_eq!(win_resp["x"], 1200);
 
     let (st, ptr_resp) = send_req(

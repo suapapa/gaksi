@@ -27,6 +27,8 @@ pub struct RavatarTray {
     click_through_item: CheckMenuItem,
     always_on_top_item: CheckMenuItem,
     global_cursor_item: CheckMenuItem,
+    ignore_mouse_follow_item: CheckMenuItem,
+    ignore_keyboard_item: CheckMenuItem,
     open_panel_item: MenuItem,
     character_submenu: Submenu,
     character_items: Vec<(CharacterEntry, CheckMenuItem, MenuId)>,
@@ -45,6 +47,8 @@ pub struct RavatarTray {
     click_through_id: MenuId,
     always_on_top_id: MenuId,
     global_cursor_id: MenuId,
+    ignore_mouse_follow_id: MenuId,
+    ignore_keyboard_id: MenuId,
     open_panel_id: MenuId,
     reset_view_id: MenuId,
     reset_all_id: MenuId,
@@ -110,8 +114,20 @@ impl RavatarTray {
         );
         let global_cursor_item = CheckMenuItem::new(
             tr(lang, "ov_global_cursor"),
-            true,
+            !snap.window.ignore_mouse_follow,
             snap.window.global_cursor,
+            None,
+        );
+        let ignore_mouse_follow_item = CheckMenuItem::new(
+            tr(lang, "ov_ignore_mouse_follow"),
+            true,
+            snap.window.ignore_mouse_follow,
+            None,
+        );
+        let ignore_keyboard_item = CheckMenuItem::new(
+            tr(lang, "ov_ignore_keyboard"),
+            true,
+            snap.window.ignore_keyboard,
             None,
         );
 
@@ -162,6 +178,8 @@ impl RavatarTray {
         let click_through_id = click_through_item.id().clone();
         let always_on_top_id = always_on_top_item.id().clone();
         let global_cursor_id = global_cursor_item.id().clone();
+        let ignore_mouse_follow_id = ignore_mouse_follow_item.id().clone();
+        let ignore_keyboard_id = ignore_keyboard_item.id().clone();
         let open_panel_id = open_panel_item.id().clone();
         let reset_view_id = reset_view_item.id().clone();
         let reset_all_id = reset_all_item.id().clone();
@@ -177,6 +195,8 @@ impl RavatarTray {
             &click_through_item,
             &always_on_top_item,
             &global_cursor_item,
+            &ignore_mouse_follow_item,
+            &ignore_keyboard_item,
             &PredefinedMenuItem::separator(),
             &open_panel_item,
             &character_submenu,
@@ -208,6 +228,8 @@ impl RavatarTray {
             click_through_item,
             always_on_top_item,
             global_cursor_item,
+            ignore_mouse_follow_item,
+            ignore_keyboard_item,
             open_panel_item,
             character_submenu,
             character_items,
@@ -226,6 +248,8 @@ impl RavatarTray {
             click_through_id,
             always_on_top_id,
             global_cursor_id,
+            ignore_mouse_follow_id,
+            ignore_keyboard_id,
             open_panel_id,
             reset_view_id,
             reset_all_id,
@@ -290,6 +314,12 @@ impl RavatarTray {
             .set_checked(snap.window.always_on_top);
         self.global_cursor_item
             .set_checked(snap.window.global_cursor);
+        self.global_cursor_item
+            .set_enabled(!snap.window.ignore_mouse_follow);
+        self.ignore_mouse_follow_item
+            .set_checked(snap.window.ignore_mouse_follow);
+        self.ignore_keyboard_item
+            .set_checked(snap.window.ignore_keyboard);
 
         if lang != self.last_lang {
             self.last_lang = lang;
@@ -301,6 +331,10 @@ impl RavatarTray {
                 .set_text(tr(lang, "ov_always_on_top"));
             self.global_cursor_item
                 .set_text(tr(lang, "ov_global_cursor"));
+            self.ignore_mouse_follow_item
+                .set_text(tr(lang, "ov_ignore_mouse_follow"));
+            self.ignore_keyboard_item
+                .set_text(tr(lang, "ov_ignore_keyboard"));
             self.open_panel_item.set_text(tr(lang, "tray_open_panel"));
             self.character_submenu.set_text(tr(lang, "tray_characters"));
             self.expr_submenu.set_text(tr(lang, "sec_expr"));
@@ -372,6 +406,18 @@ impl RavatarTray {
         if *id == self.global_cursor_id {
             return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
                 global_cursor: Some(!snap.window.global_cursor),
+                ..Default::default()
+            })));
+        }
+        if *id == self.ignore_mouse_follow_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                ignore_mouse_follow: Some(!snap.window.ignore_mouse_follow),
+                ..Default::default()
+            })));
+        }
+        if *id == self.ignore_keyboard_id {
+            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
+                ignore_keyboard: Some(!snap.window.ignore_keyboard),
                 ..Default::default()
             })));
         }
