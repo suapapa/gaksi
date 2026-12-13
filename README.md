@@ -7,7 +7,7 @@ Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application b
 ## Architecture
 
 - [`crates/ravartar-rig`](crates/ravartar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
-- [`crates/ravartar-core`](crates/ravartar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, and localhost `axum` REST API (`127.0.0.1:7780`).
+- [`crates/ravartar-core`](crates/ravartar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
 - [`crates/ravartar-app`](crates/ravartar-app): Native `ravartar` binary using `wgpu`, `winit`, `egui`, `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
 
 ## Quick Start
@@ -34,7 +34,9 @@ cargo build --release -p ravartar-app
 - `--character <SLUG_OR_DIR>` — Character slug or directory containing `model.json` (default: `assets/characters/rs-homin-bob`). Switch later from the control panel, tray menu, or `POST /api/v1/character`.
 - `--list-characters` — Print discovered character slugs and paths, then exit
 - `--api-bind <ADDR>` — REST API bind address (default: `127.0.0.1:7780`)
-- `--no-api` — Disable the REST API server
+- `--no-api` — Disable the REST API server. gRPC is disabled too unless `--grpc-bind` is set
+- `--grpc-bind <ADDR>` — gRPC API bind address (default: `127.0.0.1:7781`)
+- `--no-grpc` — Disable the gRPC API server
 - `--api-cors` — Enable permissive CORS headers
 - `--headless` — Run rig simulation and REST API without GUI or system tray
 - `--control-panel` — Open the native `egui` control panel immediately on startup
@@ -75,6 +77,15 @@ curl -s -X PATCH http://127.0.0.1:7780/api/v1/window -H 'Content-Type: applicati
 ```
 
 See [`docs/API.md`](docs/API.md) for the full Korean REST API reference (parameters, validation rules, error codes, and Python/shell/JS integration examples) and [`DESIGN.md`](DESIGN.md) for the architecture and shader specification.
+
+## gRPC API (`127.0.0.1:7781`)
+
+The same controls are available over gRPC. See [`docs/GRPC.md`](docs/GRPC.md) and the Go client in [`packages/go`](packages/go).
+
+```sh
+cd packages/go
+go test ./...
+```
 
 ## Creating Custom Characters (Agent Skill)
 

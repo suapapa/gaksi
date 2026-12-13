@@ -171,7 +171,11 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
     .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(switched["character"], "go-gopher");
-    assert_eq!(switched["model"]["parts"].as_array().map(Vec::len), Some(8));
+    // 8 base parts + santa_hat (accessory_head) + scarf (accessory_body)
+    assert_eq!(
+        switched["model"]["parts"].as_array().map(Vec::len),
+        Some(10)
+    );
 
     let (st, switched_back) = send_req(
         &router,

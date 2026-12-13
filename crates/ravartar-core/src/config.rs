@@ -61,6 +61,8 @@ pub struct ApiConfig {
     pub cors_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_token: Option<String>,
+    pub grpc_enabled: bool,
+    pub grpc_bind_addr: String,
 }
 
 impl Default for ApiConfig {
@@ -70,6 +72,8 @@ impl Default for ApiConfig {
             bind_addr: "127.0.0.1:7780".to_owned(),
             cors_enabled: false,
             api_token: None,
+            grpc_enabled: true,
+            grpc_bind_addr: "127.0.0.1:7781".to_owned(),
         }
     }
 }

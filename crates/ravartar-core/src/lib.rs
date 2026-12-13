@@ -6,6 +6,7 @@
 pub mod api;
 pub mod config;
 pub mod error;
+pub mod grpc;
 pub mod headless;
 pub mod model;
 pub mod state;
@@ -13,6 +14,7 @@ pub mod state;
 pub use api::{ApiContext, ApiServer, build_router};
 pub use config::{ApiConfig, AppConfig, WindowConfig, WindowDragMode, default_config_path};
 pub use error::CoreError;
+pub use grpc::GrpcServer;
 pub use headless::{HeadlessConfig, run_headless};
 pub use model::{
     CharacterEntry, CharacterModel, DecodedTexture, LoadedPart, default_character_search_roots,

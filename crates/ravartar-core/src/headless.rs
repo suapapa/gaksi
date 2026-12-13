@@ -10,6 +10,7 @@ use ravartar_rig::RigSimulation;
 use crate::api::{ApiContext, ApiServer};
 use crate::config::AppConfig;
 use crate::error::CoreError;
+use crate::grpc::GrpcServer;
 use crate::model::{
     CharacterEntry, CharacterModel, default_character_search_roots,
     discover_characters_with_active, resolve_character_dir,
@@ -23,6 +24,7 @@ use crate::state::{
 #[derive(Clone, Debug)]
 pub struct HeadlessConfig {
     pub bind_addr: Option<SocketAddr>,
+    pub grpc_bind_addr: Option<SocketAddr>,
     pub cors_enabled: bool,
     pub auth_token: Option<String>,
     pub version: String,
@@ -48,21 +50,30 @@ pub fn run_headless(
     let model_summary = Arc::new(RwLock::new(ModelSummary::from_model(model)));
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<CommandEnvelope>();
 
+    let api_context = |headless: bool| ApiContext {
+        version: opts.version.clone(),
+        headless,
+        model_summary: Arc::clone(&model_summary),
+        characters: Arc::clone(&characters),
+        search_roots: search_roots.clone(),
+        snapshot: Arc::clone(&snapshot),
+        cmd_tx: cmd_tx.clone(),
+        notifier: Arc::new(NoopNotifier),
+        auth_token: opts.auth_token.clone(),
+        cors_enabled: opts.cors_enabled,
+    };
+
     let _api_server = if let Some(bind_addr) = opts.bind_addr {
-        let ctx = ApiContext {
-            version: opts.version.clone(),
-            headless: true,
-            model_summary: Arc::clone(&model_summary),
-            characters: Arc::clone(&characters),
-            search_roots: search_roots.clone(),
-            snapshot: Arc::clone(&snapshot),
-            cmd_tx: cmd_tx.clone(),
-            notifier: Arc::new(NoopNotifier),
-            auth_token: opts.auth_token.clone(),
-            cors_enabled: opts.cors_enabled,
-        };
-        let server = ApiServer::start(bind_addr, ctx)?;
+        let server = ApiServer::start(bind_addr, api_context(true))?;
         tracing::info!(addr = %server.local_addr, "headless REST API listening");
+        Some(server)
+    } else {
+        None
+    };
+
+    let _grpc_server = if let Some(bind_addr) = opts.grpc_bind_addr {
+        let server = GrpcServer::start(bind_addr, api_context(true))?;
+        tracing::info!(addr = %server.local_addr, "headless gRPC API listening");
         Some(server)
     } else {
         None

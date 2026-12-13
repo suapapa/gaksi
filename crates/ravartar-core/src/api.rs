@@ -48,12 +48,12 @@ impl ApiContext {
             .or_else(|| config_token.filter(|s| !s.is_empty()).map(str::to_owned))
     }
 
-    async fn dispatch(&self, cmd: RigCommand) -> Result<RigSnapshot, ApiError> {
+    pub(crate) async fn dispatch(&self, cmd: RigCommand) -> Result<RigSnapshot, ApiError> {
         self.dispatch_with_timeout(cmd, Duration::from_millis(750))
             .await
     }
 
-    async fn dispatch_with_timeout(
+    pub(crate) async fn dispatch_with_timeout(
         &self,
         cmd: RigCommand,
         timeout: Duration,
@@ -198,14 +198,26 @@ struct ErrorBody {
 }
 
 #[derive(Debug)]
-struct ApiError {
+pub(crate) struct ApiError {
     status: StatusCode,
     code: &'static str,
     message: String,
 }
 
 impl ApiError {
-    fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn status_code(&self) -> StatusCode {
+        self.status
+    }
+
+    pub(crate) fn code(&self) -> &'static str {
+        self.code
+    }
+
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub(crate) fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
             code,
@@ -213,7 +225,7 @@ impl ApiError {
         }
     }
 
-    fn not_found(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn not_found(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::NOT_FOUND,
             code,
@@ -221,7 +233,7 @@ impl ApiError {
         }
     }
 
-    fn unauthorized(message: impl Into<String>) -> Self {
+    pub(crate) fn unauthorized(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::UNAUTHORIZED,
             code: "unauthorized",
@@ -229,7 +241,7 @@ impl ApiError {
         }
     }
 
-    fn internal(message: impl Into<String>) -> Self {
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
             code: "internal_error",
@@ -365,9 +377,7 @@ struct CharactersResponse {
     characters: Vec<CharacterEntry>,
 }
 
-async fn get_characters(
-    State(ctx): State<ApiContext>,
-) -> Result<Json<CharactersResponse>, ApiError> {
+pub(crate) fn list_characters(ctx: &ApiContext) -> Result<(String, Vec<CharacterEntry>), ApiError> {
     let active = ctx
         .snapshot
         .read()
@@ -397,10 +407,14 @@ async fn get_characters(
         *guard = discovered.clone();
     }
 
-    Ok(Json(CharactersResponse {
-        active,
-        characters: discovered,
-    }))
+    Ok((active, discovered))
+}
+
+async fn get_characters(
+    State(ctx): State<ApiContext>,
+) -> Result<Json<CharactersResponse>, ApiError> {
+    let (active, characters) = list_characters(&ctx)?;
+    Ok(Json(CharactersResponse { active, characters }))
 }
 
 #[derive(Deserialize)]

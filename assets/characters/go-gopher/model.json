@@ -51,13 +51,13 @@
       "h": 253.12
     },
     "irisL": {
-      "x": 683.58,
+      "x": 643.58,
       "y": 1043.59,
       "w": 53.76,
       "h": 54.32
     },
     "irisR": {
-      "x": 1015.66,
+      "x": 1055.66,
       "y": 1043.59,
       "w": 53.76,
       "h": 54.32
@@ -149,9 +149,9 @@
       "z": 41,
       "rest": true,
       "crop": {
-        "x": 680,
+        "x": 632,
         "y": 1040,
-        "w": 393,
+        "w": 489,
         "h": 62
       },
       "src": "parts/iris.webp"
@@ -215,6 +215,44 @@
         "h": 260
       },
       "src": "parts/mouth_open.webp"
+    },
+    {
+      "id": "scarf",
+      "role": "accessory_body",
+      "z": 25,
+      "rest": true,
+      "label": {
+        "ko": "크리스마스 스카프",
+        "en": "Christmas scarf",
+        "ja": "クリスマススカーフ",
+        "zh": "圣诞围巾"
+      },
+      "crop": {
+        "x": 472,
+        "y": 1223,
+        "w": 808,
+        "h": 542
+      },
+      "src": "parts/scarf.webp"
+    },
+    {
+      "id": "santa_hat",
+      "role": "accessory_head",
+      "z": 65,
+      "rest": true,
+      "label": {
+        "ko": "산타 모자",
+        "en": "Santa hat",
+        "ja": "サンタ帽",
+        "zh": "圣诞帽"
+      },
+      "crop": {
+        "x": 539,
+        "y": 491,
+        "w": 836,
+        "h": 592
+      },
+      "src": "parts/santa_hat.webp"
     }
   ],
   "tuning": {

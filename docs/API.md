@@ -1,6 +1,6 @@
 # Ravatar REST API 사용 가이드
 
-Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON REST API를 제공합니다.
+Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON REST API를 제공합니다. 같은 기능은 gRPC(`127.0.0.1:7781` 기본)로도 제공되며, 자세한 내용은 [`GRPC.md`](GRPC.md)를 참고하세요.
 외부 스크립트, TTS 립싱크 파이프라인, LLM 에이전트, Stream Deck 등에서 아바타의 표정·모션·시선·입 벌림·오버레이 창 상태를 실시간으로 조회하고 제어할 수 있습니다.
 
 > **참고**: Ravatar는 Nano Banana 3 분리 레이어(`model.json` + 크롭 WebP) 기반의 자체 WebGPU Live2D 스타일 리그이며, Live2D Inc. 또는 Cubism `.moc3` SDK와 무관합니다.

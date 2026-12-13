@@ -7,9 +7,9 @@ use anyhow::{Context, Result};
 use crossbeam_channel::{Receiver, Sender};
 use ravartar_core::{
     ApiContext, ApiServer, AppConfig, CharacterEntry, CharacterModel, CommandEnvelope, CoreError,
-    ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode, WindowPatch, WindowState,
-    apply_command, build_snapshot, default_character_search_roots, discover_characters_with_active,
-    reset_sim_for_new_model, resolve_character_dir,
+    GrpcServer, ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode, WindowPatch,
+    WindowState, apply_command, build_snapshot, default_character_search_roots,
+    discover_characters_with_active, reset_sim_for_new_model, resolve_character_dir,
 };
 use ravartar_rig::{MotionId, PointerInput, RigMode, RigSimulation};
 use tray_icon::TrayIconEvent;
@@ -33,6 +33,7 @@ pub struct GuiOptions {
     pub config: AppConfig,
     pub config_path: Option<PathBuf>,
     pub api_bind: Option<SocketAddr>,
+    pub grpc_bind: Option<SocketAddr>,
     pub api_cors: bool,
     pub api_token: Option<String>,
     pub open_control_panel: bool,
@@ -86,6 +87,7 @@ struct RavatarApp {
     cmd_tx: Sender<CommandEnvelope>,
     cmd_rx: Receiver<CommandEnvelope>,
     api_server: Option<ApiServer>,
+    grpc_server: Option<GrpcServer>,
     api_url: Option<String>,
     gpu: Option<GpuContext>,
     avatar: Option<AvatarSurface>,
@@ -143,6 +145,7 @@ impl RavatarApp {
             cmd_tx,
             cmd_rx,
             api_server: None,
+            grpc_server: None,
             api_url: None,
             gpu: None,
             avatar: None,
@@ -275,26 +278,35 @@ impl RavatarApp {
             renderer,
         });
 
+        let make_ctx = || ApiContext {
+            version: self.opts.version.clone(),
+            headless: false,
+            model_summary: Arc::clone(&self.model_summary),
+            characters: Arc::clone(&self.characters),
+            search_roots: self.search_roots.clone(),
+            snapshot: Arc::clone(&self.snapshot),
+            cmd_tx: self.cmd_tx.clone(),
+            notifier: Arc::new(EventLoopWakeNotifier {
+                proxy: self.proxy.clone(),
+            }),
+            auth_token: self.opts.api_token.clone(),
+            cors_enabled: self.opts.api_cors,
+        };
+
         if let Some(bind_addr) = self.opts.api_bind {
-            let ctx = ApiContext {
-                version: self.opts.version.clone(),
-                headless: false,
-                model_summary: Arc::clone(&self.model_summary),
-                characters: Arc::clone(&self.characters),
-                search_roots: self.search_roots.clone(),
-                snapshot: Arc::clone(&self.snapshot),
-                cmd_tx: self.cmd_tx.clone(),
-                notifier: Arc::new(EventLoopWakeNotifier {
-                    proxy: self.proxy.clone(),
-                }),
-                auth_token: self.opts.api_token.clone(),
-                cors_enabled: self.opts.api_cors,
-            };
-            let server = ApiServer::start(bind_addr, ctx).context("start local REST API server")?;
+            let server =
+                ApiServer::start(bind_addr, make_ctx()).context("start local REST API server")?;
             let url = format!("http://{}", server.local_addr);
             tracing::info!(%url, "REST API listening");
             self.api_url = Some(url);
             self.api_server = Some(server);
+        }
+
+        if let Some(bind_addr) = self.opts.grpc_bind {
+            let server =
+                GrpcServer::start(bind_addr, make_ctx()).context("start local gRPC API server")?;
+            tracing::info!(addr = %server.local_addr, "gRPC API listening");
+            self.grpc_server = Some(server);
         }
 
         let lang = Lang::from_code(&self.language);

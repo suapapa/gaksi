@@ -37,6 +37,14 @@ struct Cli {
     #[arg(long)]
     no_api: bool,
 
+    /// gRPC API bind address
+    #[arg(long)]
+    grpc_bind: Option<SocketAddr>,
+
+    /// Disable the local gRPC API server
+    #[arg(long)]
+    no_grpc: bool,
+
     /// Enable permissive CORS headers on the REST API
     #[arg(long)]
     api_cors: bool,
@@ -222,15 +230,33 @@ fn main() -> Result<()> {
         Some(parsed)
     };
 
+    let api_disabled = cli.no_api || (!config.api.enabled && cli.api_bind.is_none());
+    let grpc_bind = if cli.no_grpc || (!config.api.grpc_enabled && cli.grpc_bind.is_none()) {
+        None
+    } else if let Some(addr) = cli.grpc_bind {
+        Some(addr)
+    } else if api_disabled {
+        None
+    } else {
+        let parsed: SocketAddr = config.api.grpc_bind_addr.parse().with_context(|| {
+            format!(
+                "invalid configured api.grpc_bind_addr `{}`",
+                config.api.grpc_bind_addr
+            )
+        })?;
+        Some(parsed)
+    };
+
     let auth_token = ApiContext::resolve_token(config.api.api_token.as_deref());
     let version = env!("CARGO_PKG_VERSION").to_owned();
 
     if cli.headless {
-        if bind_addr.is_none() {
-            bail!("--headless requires the REST API to be enabled (omit --no-api)");
+        if bind_addr.is_none() && grpc_bind.is_none() {
+            bail!("--headless requires the REST API or gRPC API to be enabled");
         }
         let headless_opts = HeadlessConfig {
             bind_addr,
+            grpc_bind_addr: grpc_bind,
             cors_enabled: config.api.cors_enabled,
             auth_token,
             version,
@@ -244,6 +270,7 @@ fn main() -> Result<()> {
         config: config.clone(),
         config_path,
         api_bind: bind_addr,
+        grpc_bind,
         api_cors: config.api.cors_enabled,
         api_token: auth_token,
         open_control_panel: cli.control_panel,

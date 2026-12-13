@@ -12,14 +12,23 @@ axum.workspace = true
 crossbeam-channel.workspace = true
 directories.workspace = true
 image.workspace = true
+prost = "0.14.6"
 ravartar-rig = { path = "../ravartar-rig" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tonic = "0.14.10"
+tonic-prost = "0.14.10"
 tower-http.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 http-body-util.workspace = true
+tonic = "0.14.10"
 tower.workspace = true
+
+[build-dependencies]
+protox = "0.10.0"
+tonic-prost-build = "0.14.10"
