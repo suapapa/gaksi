@@ -23,7 +23,7 @@ import {
 } from './rig_core.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const modelPath = path.resolve(__dirname, '../../assets/characters/rs-homin-bob/model.json');
+const modelPath = path.resolve(__dirname, '../../assets/characters/go-gopher/model.json');
 const model = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
 
 function approxEqual(a, b, eps = 1e-9, msg = '') {
@@ -146,11 +146,16 @@ const [hX, hY] = headXform(
 );
 assert.ok(Number.isFinite(hX) && Number.isFinite(hY));
 
+const frontHairBox = L.frontHair ?? { x: L.head.x, y: L.head.y, w: L.head.w, h: L.head.h };
+const backHairBox = L.backHair ?? { x: L.head.x, y: L.head.y, w: L.head.w, h: L.head.h };
+const browLBox = L.browL ?? { x: L.eyeL.x, y: L.eyeL.y - 30, w: L.eyeL.w, h: 30 };
+const browRBox = L.browR ?? { x: L.eyeR.x, y: L.eyeR.y - 30, w: L.eyeR.w, h: 30 };
+
 const [hsX, hsY] = hairSwing(
   600,
   700,
-  L.frontHair.y + L.head.h * 0.32,
-  L.frontHair.h,
+  frontHairBox.y + L.head.h * 0.32,
+  frontHairBox.h,
   1,
   0.2,
   0.1,
@@ -200,9 +205,9 @@ assert.ok(viewPortrait.base > 0);
 const [exDx, exDy] = explodeOffset(0, model.parts.length, model.width, model.height, 1);
 assert.ok(exDx < 0 && exDy > 0);
 
-// 8. deformVertex across all 13 parts of rs-homin-bob + optional extended roles
+// 8. deformVertex across all 10 parts of go-gopher + optional extended roles
 const eyeWhitePart = model.parts.find((p) => p.role === 'eye_white');
-const frontTop = L.frontHair.y;
+const frontTop = frontHairBox.y;
 const frontHairRoot = frontTop + L.head.h * 0.32;
 const backHairRoot = L.headCenter.y - L.face.ry * 0.2;
 
@@ -221,9 +226,9 @@ const metrics = {
   breathTuning: model.tuning.breath,
   hairSwingTuning: model.tuning.hairSwing,
   frontHairRoot,
-  frontHairLen: L.frontHair.y + L.frontHair.h - frontHairRoot,
+  frontHairLen: frontHairBox.y + frontHairBox.h - frontHairRoot,
   backHairRoot,
-  backHairLen: L.backHair.y + L.backHair.h - backHairRoot,
+  backHairLen: backHairBox.y + backHairBox.h - backHairRoot,
   eyeLX: L.eyeL.x,
   eyeLY: L.eyeL.y,
   eyeLW: L.eyeL.w,
@@ -237,14 +242,14 @@ const metrics = {
   eyeWhiteCropW: eyeWhitePart.crop.w,
   eyeWhiteCropH: eyeWhitePart.crop.h,
   eyeWhiteDepth: eyeWhitePart.depth ?? 0.55,
-  browLX: L.browL.x,
-  browLY: L.browL.y,
-  browLW: L.browL.w,
-  browLH: L.browL.h,
-  browRX: L.browR.x,
-  browRY: L.browR.y,
-  browRW: L.browR.w,
-  browRH: L.browR.h,
+  browLX: browLBox.x,
+  browLY: browLBox.y,
+  browLW: browLBox.w,
+  browLH: browLBox.h,
+  browRX: browRBox.x,
+  browRY: browRBox.y,
+  browRW: browRBox.w,
+  browRH: browRBox.h,
   mouthCX: L.mouth.x + L.mouth.w / 2,
   mouthCY: L.mouth.y + L.mouth.h / 2,
   mouthW: L.mouth.w,
@@ -295,7 +300,7 @@ const flags = {
   explode: 0,
 };
 
-assert.equal(model.parts.length, 13);
+assert.equal(model.parts.length, 10);
 for (const p of model.parts) {
   const cx = p.crop.x + p.crop.w * 0.5;
   const cy = p.crop.y + p.crop.h * 0.5;
@@ -401,4 +406,4 @@ const [nhx, nhy] = headXform(
 approxEqual(noseRes.x, nhx, 1e-12, 'nose depth=0.62 X');
 approxEqual(noseRes.y, nhy, 1e-12, 'nose depth=0.62 Y');
 
-console.log('test_smoke.mjs: ALL PASS (13 parts, round-trip blink, nose depth 0.62, iris mask UV)');
+console.log('test_smoke.mjs: ALL PASS (10 parts, round-trip blink, nose depth 0.62, iris mask UV)');

@@ -134,7 +134,7 @@ fn main() -> Result<()> {
                 let configured_slug = Path::new(&configured).file_name().and_then(|s| s.to_str());
                 let fallback = configured_slug
                     .and_then(|slug| discovered.iter().find(|c| c.slug == slug))
-                    .or_else(|| discovered.iter().find(|c| c.slug == "rs-homin-bob"))
+                    .or_else(|| discovered.iter().find(|c| c.slug == "go-gopher"))
                     .or_else(|| discovered.first());
                 if let Some(entry) = fallback {
                     if configured_slug != Some(entry.slug.as_str()) {

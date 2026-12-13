@@ -6,23 +6,23 @@ use ravartar_rig::{
     inv_blink_xform, role_defaults,
 };
 
-fn load_bob_model() -> ModelSpec {
+fn load_gopher_model() -> ModelSpec {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let model_path = manifest_dir.join("../../assets/characters/rs-homin-bob/model.json");
+    let model_path = manifest_dir.join("../../assets/characters/go-gopher/model.json");
     let raw = std::fs::read_to_string(&model_path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", model_path.display()));
     serde_json::from_str(&raw).expect("valid model.json")
 }
 
 #[test]
-fn bob_model_metrics_and_mesh_counts() {
-    let model = load_bob_model();
-    assert_eq!(model.parts.len(), 13);
+fn gopher_model_metrics_and_mesh_counts() {
+    let model = load_gopher_model();
+    assert_eq!(model.parts.len(), 10);
     assert_eq!(model.width, 1752.0);
     assert_eq!(model.height, 2336.0);
 
     let sim = RigSimulation::from_model(&model);
-    assert_eq!(sim.parts.len(), 13);
+    assert_eq!(sim.parts.len(), 10);
     assert!(sim.metrics.has_eye_white);
     assert!(sim.metrics.has_closed);
     assert!(sim.metrics.has_open);
@@ -44,7 +44,7 @@ fn bob_model_metrics_and_mesh_counts() {
 
 #[test]
 fn blink_round_trip_and_iris_gaze_disk() {
-    let model = load_bob_model();
+    let model = load_gopher_model();
     let eye_l = model.landmarks.eye_l.expect("eyeL landmark");
     let pt_x = eye_l.x + eye_l.w * 0.42;
     let pt_y = eye_l.y + eye_l.h * 0.31;
@@ -64,7 +64,7 @@ fn blink_round_trip_and_iris_gaze_disk() {
 
 #[test]
 fn nose_depth_and_iris_mask_uv_match_contract() {
-    let model = load_bob_model();
+    let model = load_gopher_model();
     let metrics = model.metrics();
     let mut params = RigParams::zero();
     params.ax = 0.4;
@@ -119,7 +119,7 @@ fn nose_depth_and_iris_mask_uv_match_contract() {
 
 #[test]
 fn pin_overrides_expression_and_live_talk_decays_after_ttl() {
-    let model = load_bob_model();
+    let model = load_gopher_model();
     let mut sim = RigSimulation::from_model(&model);
     sim.auto.blink = false;
     sim.set_expression(ExpressionId::Smile);
@@ -147,7 +147,7 @@ fn spring_converges_and_motions_run_cleanly() {
     assert!((sp.x - 1.0).abs() < 1e-3);
     assert!(sp.v.abs() < 1e-3);
 
-    let model = load_bob_model();
+    let model = load_gopher_model();
     let mut sim = RigSimulation::from_model(&model);
     sim.set_mode(RigMode::Idle);
     sim.play_motion(MotionId::Hop);

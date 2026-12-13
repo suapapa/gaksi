@@ -4,12 +4,12 @@ use ravartar_app::renderer::AvatarRenderer;
 use ravartar_core::CharacterModel;
 use ravartar_rig::{BackgroundMode, ExpressionId, RigSimulation};
 
-fn bob_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/rs-homin-bob")
+fn gopher_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/go-gopher")
 }
 
 fn render_expr(expr: ExpressionId, bg: BackgroundMode) -> Vec<u8> {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let mut sim = RigSimulation::from_model(&model.spec);
     sim.auto.blink = false;
     sim.bg = bg;

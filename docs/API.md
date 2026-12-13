@@ -34,7 +34,7 @@ macOS에서는 기본 설정 파일이 `~/Library/Application Support/io.ravarta
 
 ```json
 {
-  "character_dir": "assets/characters/rs-homin-bob",
+  "character_dir": "assets/characters/go-gopher",
   "language": "ko",
   "api": {
     "enabled": true,
@@ -147,7 +147,7 @@ curl -s http://127.0.0.1:7780/api/v1/health | jq
 {
   "status": "ok",
   "version": "0.1.0",
-  "character": "rs-homin-bob",
+  "character": "go-gopher",
   "headless": false
 }
 ```
@@ -164,7 +164,7 @@ curl -s http://127.0.0.1:7780/api/v1/state | jq
 
 ```json
 {
-  "character": "rs-homin-bob",
+  "character": "go-gopher",
   "language": "ko",
   "mode": "follow",
   "expr": "normal",
@@ -405,18 +405,18 @@ curl -s -X PATCH http://127.0.0.1:7780/api/v1/toggles \
 
 개별 파츠 레이어의 표시 여부를 전환합니다. 존재하지 않는 ID를 지정하면 `404 Not Found` (`unknown_part`)를 반환합니다.
 
-`rs-homin-bob` 기본 파츠 ID (z 순서):
-`back_hair`, `body`, `arm_L`, `arm_R`, `head_base`, `eye_white`, `iris`, `eyes_closed`, `brows`, `nose`, `mouth_closed`, `mouth_open`, `front_hair`
+`go-gopher` 기본 파츠 ID (z 순서):
+`body`, `scarf`, `head_base`, `eye_white`, `iris`, `eyes_closed`, `mouth_open`, `mouth_closed`, `nose`, `santa_hat`
 
 ```sh
-curl -s -X PATCH http://127.0.0.1:7780/api/v1/parts/front_hair \
+curl -s -X PATCH http://127.0.0.1:7780/api/v1/parts/santa_hat \
   -H "Content-Type: application/json" \
   -d '{"visible": false}' | jq
 ```
 
 ```json
 {
-  "id": "front_hair",
+  "id": "santa_hat",
   "visible": false
 }
 ```

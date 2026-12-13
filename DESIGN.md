@@ -78,27 +78,24 @@ Dependency order is strictly acyclic: **`ravartar-rig` <- `ravartar-core` <- `ra
 
 ## 3. Asset Contract
 
-Transferred runtime assets live under `assets/characters/rs-homin-bob/`:
+Default runtime assets live under `assets/characters/go-gopher/`:
 
 ```text
-assets/characters/rs-homin-bob/
-├── model.json     # Rig schema ("evolink-live2d/v1"), 1752×2336 canvas, landmarks, tuning, 13 parts
+assets/characters/go-gopher/
+├── model.json     # Rig schema ("evolink-live2d/v1"), 1752×2336 canvas, landmarks, tuning, 10 parts
 ├── rig.json       # Source calibration output (reference)
-├── master.png     # Original 1752×2336 master illustration (5,318,024 bytes, reference / thumbnail)
-└── parts/         # 13 cropped RGBA WebP textures (~406.7 KB total)
-    ├── arm_L.webp
-    ├── arm_R.webp
-    ├── back_hair.webp
+├── master.png     # Original 1752×2336 master illustration (reference / thumbnail)
+└── parts/         # 10 cropped RGBA WebP textures
     ├── body.webp
-    ├── brows.webp
     ├── eye_white.webp
     ├── eyes_closed.webp
-    ├── front_hair.webp
     ├── head_base.webp
     ├── iris.webp
     ├── mouth_closed.webp
     ├── mouth_open.webp
-    └── nose.webp
+    ├── nose.webp
+    ├── santa_hat.webp
+    └── scarf.webp
 ```
 
 ### `model.json` Contract
@@ -299,7 +296,7 @@ To preserve full interactive control without polluting the transparent avatar ov
 
 | Method & Path | Purpose | Request Body (JSON) | Response (200 OK) |
 | --- | --- | --- | --- |
-| `GET /api/v1/health` | Liveness & metadata | — | `{ "status": "ok", "version": "0.1.0", "character": "rs-homin-bob", "headless": false }` |
+| `GET /api/v1/health` | Liveness & metadata | — | `{ "status": "ok", "version": "0.1.0", "character": "go-gopher", "headless": false }` |
 | `GET /api/v1/state` | Full live rig, overlay & FPS snapshot | — | `RigSnapshot` JSON (params, pins, settings, auto flags, expr, motion, talking, window, parts visibility, fps) |
 | `GET /api/v1/model` | Static character metadata & landmarks | — | `{ "schema", "width", "height", "meta", "landmarks", "tuning", "parts": [{ id, role, z, crop, label }] }` |
 | `POST /api/v1/expression` | Set base or temporary reaction expression | `{ "name": "smile", "duration_ms": null }` (`duration_ms` triggers `react_expr` temporary override) | Updated `{ "expr", "react_expr" }` |
@@ -308,7 +305,7 @@ To preserve full interactive control without polluting the transparent avatar ov
 | `DELETE /api/v1/params/pins` | Clear all pinned parameters (or `?keys=ax,ay`) | — | `{ "pins": {} }` |
 | `PATCH /api/v1/settings` | Update `breath`, `physics`, `hair`, `wind` (`0..2`) | `{ "wind": 1.1, "hair": 1.5 }` | `{ "settings": {...} }` |
 | `PATCH /api/v1/toggles` | Update `mode`, `blink`, `breath`, `physics`, `wire`, `layers`, `bg`, `global_cursor` | `{ "blink": false, "wire": true, "bg": "transparent" }` | `{ "mode", "auto", "wire", "layers", "bg", "global_cursor" }` |
-| `PATCH /api/v1/parts/{id}` | Show/hide a single part layer | `{ "visible": false }` | `{ "id": "front_hair", "visible": false }` |
+| `PATCH /api/v1/parts/{id}` | Show/hide a single part layer | `{ "visible": false }` | `{ "id": "santa_hat", "visible": false }` |
 | `POST /api/v1/talk` | Toggle procedural talk OR stream live TTS lip-sync openness | `{ "talking": true }` OR `{ "open": 0.65, "form": 0.2, "ttl_ms": 180 }` | `{ "talking": true, "live_talk_open": 0.65 }` |
 | `PATCH /api/v1/window` | Control transparent overlay, click-through, always-on-top, panel, geometry & camera | `{ "transparent_overlay": true, "click_through": true, "always_on_top": true, "visible": true, "control_panel_open": false, "x": 1200, "y": 400, "width": 520, "height": 680, "zoom": 1.1, "pan_x": 0, "pan_y": 0 }` | `WindowState` JSON |
 | `POST /api/v1/pointer` | Inject virtual cursor position (normalized `[-1, 1]` or screen px, or `null` to release) | `{ "nx": 0.4, "ny": -0.2 }` or `{ "x": 400, "y": 300 }` or `{ "clear": true }` | `{ "pointer": ... }` |
@@ -325,7 +322,7 @@ When `open` (`0.0..=1.0`) is supplied with optional `form` (`-1.0..=1.0`) and `t
 
 ### 8.1 Config (`config.json`)
 Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_dir().join("config.json")` via atomic temp-file + rename:
-- `character_dir`: path to active character (defaults to `assets/characters/rs-homin-bob`)
+- `character_dir`: path to active character (defaults to `assets/characters/go-gopher`)
 - `language`: `"ko"` | `"en"` | `"ja"` | `"zh"` (default `"ko"`)
 - `window`: `{ x, y, width, height, transparent_overlay, click_through, always_on_top, visible, global_cursor, bg }`
 - `api`: `{ enabled, bind_addr, cors_enabled }`
@@ -333,7 +330,7 @@ Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_d
 ### 8.2 CLI Flags (`clap`)
 ```text
 ravartar [OPTIONS]
-  --character <SLUG_OR_DIR>  Character slug or directory containing model.json [default: assets/characters/rs-homin-bob]
+  --character <SLUG_OR_DIR>  Character slug or directory containing model.json [default: assets/characters/go-gopher]
   --list-characters     Print discovered character slugs and paths, then exit
   --api-bind <ADDR>     REST API bind address [default: 127.0.0.1:7780]
   --no-api              Disable the REST API server
@@ -358,7 +355,7 @@ ravartar [OPTIONS]
    - Unit tests for WebP asset decoding, `model.json` parsing, config atomic writes, validation errors (`400`/`404`), bearer auth (`401`), and `axum::Router` `tower::ServiceExt::oneshot` coverage of all 14 endpoints + `POST /api/v1/talk` `ttl_ms` decay.
    - `cargo test --workspace` + `--headless` integration smoke test via HTTP.
 3. **Wave 3–4 (WGSL Renderer, Overlay, Tray & Control Panel)**:
-   - Headless/offscreen `wgpu` texture render test comparing resting pose and expressions (`wink`, `smile`, `surprised`, `talk`) against `assets/characters/rs-homin-bob/master.png` / web viewer screenshots.
+   - Headless/offscreen `wgpu` texture render test comparing resting pose and expressions (`wink`, `smile`, `surprised`, `talk`) against `assets/characters/go-gopher/master.png` / web viewer screenshots.
    - Interactive macOS desktop verification: transparent overlay has zero rectangular shadow (`setHasShadow(false)`), click-through passes clicks to underlying terminal/editor while eyes still track cursor, tray toggles restore clickability, control panel pins/unpins parameters live, and `curl` REST calls update the live avatar instantaneously.
 4. **Workspace Quality Gate**:
    - `cargo fmt --all --check`

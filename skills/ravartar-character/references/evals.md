@@ -21,11 +21,11 @@ Every update to `ravartar-character` must pass these offline & local-runtime gat
    - Run `generate` with both `EVOLINK_API_KEY` and `GEMINI_API_KEY` unset.
    - Must exit non-zero immediately with `Missing API key` before making any network request.
 2. **Ravatar package contract (`validate`)**:
-   - Run `node $P validate --dir assets/characters/rs-homin-bob`.
-   - Must verify `V1` (`evolink-live2d/v1`, `1752×2336`), `V2` (landmarks including `nose`), `V3` (13 WebP parts with alpha matching `crop`), `V4` (`master.png` `1752×2336`), and output `validate verdict: PASS`.
+   - Run `node $P validate --dir assets/characters/go-gopher`.
+   - Must verify `V1` (`evolink-live2d/v1`, `1752×2336`), `V2` (landmarks including `nose`), `V3` (10 WebP parts with alpha matching `crop`), `V4` (`master.png` `1752×2336`), and output `validate verdict: PASS`.
 3. **Plan & Build round-trip (`plan` -> `build` -> `validate`)**:
    - `plan` with `nose` extra (`role: "nose"`) assigns `z: 48`, `depth: 0.62`, and `faceCrop`.
    - `build` writes `model.json` (relative `parts/*.webp`, no base64, sorted by `z`), `rig.json`, and `master.png`, and `validate` returns `PASS`.
 4. **Native WebGPU + Headless REST API QA (`qa_ravartar.mjs`)**:
-   - Run `node $Q --character assets/characters/rs-homin-bob --out <tmp-qa> --ravartar ./target/release/ravartar`.
+   - Run `node $Q --character assets/characters/go-gopher --out <tmp-qa> --ravartar ./target/release/ravartar`.
    - Must produce `R1`–`R5` snapshots and contact sheets (`R2-turn-matrix.jpg`, `R2b-tilt.jpg`, `R3-gaze.jpg`, `R4-eyes-mouth.jpg`, `R4b-expressions.jpg`, `R5-layers-exploded*.png`, `R5-wireframe.png`), verify `topLeftAlpha === 0 && topRightAlpha === 0` with `> 5%` character silhouette on `R1-neutral-transparent.png`, verify `--headless` REST endpoints (`health`, `model`, `state`, `expression`), and write `qa.json` with `"verdict": "PASS"` and `"errors": []`.

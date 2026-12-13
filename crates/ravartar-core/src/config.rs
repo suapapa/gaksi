@@ -91,7 +91,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            character_dir: PathBuf::from("assets/characters/rs-homin-bob"),
+            character_dir: PathBuf::from("assets/characters/go-gopher"),
             language: "ko".to_owned(),
             window: WindowConfig::default(),
             api: ApiConfig::default(),

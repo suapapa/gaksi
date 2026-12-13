@@ -29,7 +29,7 @@ ravartar/
 │       └── scripts/                   # ravartar_pipeline.mjs & qa_ravartar.mjs (sharp only)
 ├── assets/
 │   └── characters/
-│       └── rs-homin-bob/              # Transferred runtime character assets
+│       └── go-gopher/                 # Default runtime character assets
 │           ├── model.json             # Rig metadata + 13 part specs (relative WebP paths, no base64)
 │           ├── rig.json               # Source calibration landmarks & part order
 │           ├── master.png             # Reference master illustration
@@ -40,7 +40,7 @@ ravartar/
 │       ├── README.md
 │       ├── rig_core.mjs               # 17 pure exported functions (no DOM/WebGL/randomness)
 │       ├── rig_core.d.ts              # Typed contracts for rust-anything bridge
-│       └── test_smoke.mjs             # Smoke test against assets/characters/rs-homin-bob/model.json
+│       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.json
 ├── crates/
 │   ├── ravartar-rig/                  # Pure math, deformation, physics, presets (verified by rust-anything)
 │   ├── ravartar-core/                 # Asset loader, WebP decode, state/command bus, config, axum REST API

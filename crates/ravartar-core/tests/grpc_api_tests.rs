@@ -17,8 +17,8 @@ use tonic::metadata::MetadataValue;
 use tonic::transport::Channel;
 use tonic::{Code, Request};
 
-fn bob_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/rs-homin-bob")
+fn gopher_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/go-gopher")
 }
 
 fn context(worker: &ravartar_core::headless::HeadlessWorker, token: Option<String>) -> ApiContext {
@@ -51,7 +51,7 @@ fn with_token<T>(mut request: Request<T>, token: &str) -> Request<T> {
 
 #[tokio::test]
 async fn grpc_covers_rest_surface_and_streams() {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let worker = spawn_headless_worker(model, AppConfig::default());
     let ctx = context(&worker, None);
     let server = tokio::task::spawn_blocking(move || {
@@ -68,7 +68,7 @@ async fn grpc_covers_rest_surface_and_streams() {
         .expect("health")
         .into_inner();
     assert_eq!(health.status, "ok");
-    assert_eq!(health.character, "rs-homin-bob");
+    assert_eq!(health.character, "go-gopher");
     assert!(health.headless);
 
     let model = client
@@ -76,7 +76,7 @@ async fn grpc_covers_rest_surface_and_streams() {
         .await
         .expect("model")
         .into_inner();
-    assert_eq!(model.parts.len(), 13);
+    assert_eq!(model.parts.len(), 10);
     assert!(model.landmarks.is_some());
 
     let characters = client
@@ -84,22 +84,22 @@ async fn grpc_covers_rest_surface_and_streams() {
         .await
         .expect("characters")
         .into_inner();
-    assert_eq!(characters.active, "rs-homin-bob");
+    assert_eq!(characters.active, "go-gopher");
     assert!(
         characters
             .characters
             .iter()
-            .any(|entry| entry.slug == "rs-homin-bob")
+            .any(|entry| entry.slug == "go-gopher")
     );
 
     let switched = client
         .switch_character(SwitchCharacterRequest {
-            character: "rs-homin-bob".to_owned(),
+            character: "go-gopher".to_owned(),
         })
         .await
         .expect("switch character")
         .into_inner();
-    assert_eq!(switched.character, "rs-homin-bob");
+    assert_eq!(switched.character, "go-gopher");
 
     let missing = client
         .switch_character(SwitchCharacterRequest {
@@ -114,7 +114,7 @@ async fn grpc_covers_rest_surface_and_streams() {
         .await
         .expect("state")
         .into_inner();
-    assert_eq!(state.character, "rs-homin-bob");
+    assert_eq!(state.character, "go-gopher");
     assert!(state.params.is_some());
 
     let expr = client
@@ -209,13 +209,13 @@ async fn grpc_covers_rest_surface_and_streams() {
 
     let part = client
         .set_part_visible(SetPartVisibleRequest {
-            id: "front_hair".to_owned(),
+            id: "santa_hat".to_owned(),
             visible: false,
         })
         .await
         .expect("part visibility")
         .into_inner();
-    assert_eq!(part.id, "front_hair");
+    assert_eq!(part.id, "santa_hat");
     assert!(!part.visible);
 
     let unknown_part = client
@@ -302,7 +302,7 @@ async fn grpc_covers_rest_surface_and_streams() {
         .expect("watch timeout")
         .expect("watch message")
         .expect("watch state payload");
-    assert_eq!(watched.character, "rs-homin-bob");
+    assert_eq!(watched.character, "go-gopher");
     drop(watch);
 
     let reset = client
@@ -324,7 +324,7 @@ async fn grpc_covers_rest_surface_and_streams() {
 
 #[tokio::test]
 async fn grpc_bearer_auth_enforced_except_health() {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let worker = spawn_headless_worker(model, AppConfig::default());
     let ctx = context(&worker, Some("secret-token-123".to_owned()));
     let server = tokio::task::spawn_blocking(move || {
@@ -357,7 +357,7 @@ async fn grpc_bearer_auth_enforced_except_health() {
         .await
         .expect("authorized state")
         .into_inner();
-    assert_eq!(state.character, "rs-homin-bob");
+    assert_eq!(state.character, "go-gopher");
 
     tokio::task::spawn_blocking(move || server.shutdown())
         .await

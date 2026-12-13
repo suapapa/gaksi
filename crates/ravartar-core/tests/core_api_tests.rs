@@ -15,8 +15,22 @@ use ravartar_core::{
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-fn bob_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/rs-homin-bob")
+fn gopher_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/go-gopher")
+}
+
+fn copy_dir_all(src: &PathBuf, dst: &PathBuf) {
+    std::fs::create_dir_all(dst).expect("create temp character dir");
+    for entry in std::fs::read_dir(src).expect("read source character dir") {
+        let entry = entry.expect("dir entry");
+        let ty = entry.file_type().expect("file type");
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&entry.path(), &to);
+        } else {
+            std::fs::copy(entry.path(), to).expect("copy file");
+        }
+    }
 }
 
 async fn send_req(
@@ -50,10 +64,10 @@ async fn send_req(
 }
 
 #[test]
-fn load_bob_premultiplies_alpha_and_discovers_character() {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
-    assert_eq!(model.slug, "rs-homin-bob");
-    assert_eq!(model.parts.len(), 13);
+fn load_gopher_premultiplies_alpha_and_discovers_character() {
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    assert_eq!(model.slug, "go-gopher");
+    assert_eq!(model.parts.len(), 10);
     assert_eq!(model.tray_icon_rgba.0, 44);
     assert_eq!(model.tray_icon_rgba.1, 44);
     assert_eq!(model.tray_icon_rgba.2.len(), 44 * 44 * 4);
@@ -68,10 +82,10 @@ fn load_bob_premultiplies_alpha_and_discovers_character() {
 
     let roots = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters")];
     let discovered = discover_characters(&roots);
-    assert!(discovered.iter().any(|c| c.slug == "rs-homin-bob"));
+    assert!(discovered.iter().any(|c| c.slug == "go-gopher"));
 
-    let resolved = resolve_character_dir("rs-homin-bob", &roots).expect("resolve by slug");
-    assert!(resolved.ends_with("rs-homin-bob"));
+    let resolved = resolve_character_dir("go-gopher", &roots).expect("resolve by slug");
+    assert!(resolved.ends_with("go-gopher"));
     let err = resolve_character_dir("definitely-missing-char", &roots).expect_err("must fail");
     assert!(matches!(err, CoreError::NotFound { .. }));
 }
@@ -83,7 +97,7 @@ fn rejects_unsafe_relative_part_paths() {
     std::fs::create_dir_all(&tmp).expect("create temp dir");
 
     let mut raw_model: Value = serde_json::from_str(
-        &std::fs::read_to_string(bob_dir().join("model.json")).expect("read model.json"),
+        &std::fs::read_to_string(gopher_dir().join("model.json")).expect("read model.json"),
     )
     .expect("parse model.json");
     raw_model["parts"][0]["src"] = json!("../../etc/passwd");
@@ -115,9 +129,14 @@ fn atomic_config_roundtrip() {
 
 #[tokio::test]
 async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let cfg = AppConfig::default();
     let worker = spawn_headless_worker(model, cfg);
+
+    let alt_slug = format!("ravartar-alt-char-{}", std::process::id());
+    let alt_dir = std::env::temp_dir().join(&alt_slug);
+    let _ = std::fs::remove_dir_all(&alt_dir);
+    copy_dir_all(&gopher_dir(), &alt_dir);
 
     let ctx = ApiContext {
         version: "0.1.0".to_owned(),
@@ -139,15 +158,16 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
 
     let (st, model_json) = send_req(&router, Method::GET, "/api/v1/model", None, None).await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(model_json["parts"].as_array().map(Vec::len), Some(13));
+    // 8 base parts + santa_hat (accessory_head) + scarf (accessory_body)
+    assert_eq!(model_json["parts"].as_array().map(Vec::len), Some(10));
 
     let (st, chars_json) = send_req(&router, Method::GET, "/api/v1/characters", None, None).await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(chars_json["active"], "rs-homin-bob");
+    assert_eq!(chars_json["active"], "go-gopher");
     assert!(
         chars_json["characters"]
             .as_array()
-            .is_some_and(|arr| arr.iter().any(|c| c["slug"] == "rs-homin-bob"))
+            .is_some_and(|arr| arr.iter().any(|c| c["slug"] == "go-gopher"))
     );
 
     let (st, missing_char) = send_req(
@@ -165,13 +185,12 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
         &router,
         Method::POST,
         "/api/v1/character",
-        Some(json!({ "character": "go-gopher" })),
+        Some(json!({ "character": alt_dir.to_string_lossy() })),
         None,
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(switched["character"], "go-gopher");
-    // 8 base parts + santa_hat (accessory_head) + scarf (accessory_body)
+    assert_eq!(switched["character"], alt_slug);
     assert_eq!(
         switched["model"]["parts"].as_array().map(Vec::len),
         Some(10)
@@ -181,16 +200,17 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
         &router,
         Method::POST,
         "/api/v1/character",
-        Some(json!({ "character": "rs-homin-bob" })),
+        Some(json!({ "character": "go-gopher" })),
         None,
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(switched_back["character"], "rs-homin-bob");
+    assert_eq!(switched_back["character"], "go-gopher");
     assert_eq!(
         switched_back["model"]["parts"].as_array().map(Vec::len),
-        Some(13)
+        Some(10)
     );
+    let _ = std::fs::remove_dir_all(&alt_dir);
 
     let (st, state_json) = send_req(&router, Method::GET, "/api/v1/state", None, None).await;
     assert_eq!(st, StatusCode::OK);
@@ -276,7 +296,7 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
     let (st, part_resp) = send_req(
         &router,
         Method::PATCH,
-        "/api/v1/parts/front_hair",
+        "/api/v1/parts/santa_hat",
         Some(json!({ "visible": false })),
         None,
     )
@@ -362,7 +382,7 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
 
 #[tokio::test]
 async fn bearer_auth_enforced_except_health() {
-    let model = CharacterModel::load(bob_dir()).expect("load rs-homin-bob");
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let cfg = AppConfig::default();
     let worker = spawn_headless_worker(model, cfg);
 
@@ -399,7 +419,7 @@ async fn bearer_auth_enforced_except_health() {
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(state["character"], "rs-homin-bob");
+    assert_eq!(state["character"], "go-gopher");
 
     worker.stop_flag.store(true, Ordering::SeqCst);
     let _ = worker.handle.join();
