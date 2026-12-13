@@ -14,9 +14,12 @@ pub use api::{ApiContext, ApiServer, build_router};
 pub use config::{ApiConfig, AppConfig, WindowConfig, WindowDragMode, default_config_path};
 pub use error::CoreError;
 pub use headless::{HeadlessConfig, run_headless};
-pub use model::{CharacterEntry, CharacterModel, DecodedTexture, LoadedPart, discover_characters};
+pub use model::{
+    CharacterEntry, CharacterModel, DecodedTexture, LoadedPart, default_character_search_roots,
+    discover_characters, discover_characters_with_active, resolve_character_dir,
+};
 pub use state::{
     CommandEnvelope, CommandOutcome, ModelSummary, NoopNotifier, PartSummary,
     PartVisibilitySnapshot, PointerPatch, PointerSnapshot, RigCommand, RigSnapshot, WakeNotifier,
-    WindowPatch, WindowState, apply_command, build_snapshot,
+    WindowPatch, WindowState, apply_command, build_snapshot, reset_sim_for_new_model,
 };

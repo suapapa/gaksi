@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
-use ravartar_core::{RigCommand, RigSnapshot, WindowPatch};
+use ravartar_core::{CharacterEntry, RigCommand, RigSnapshot, WindowPatch};
 use ravartar_rig::{BackgroundMode, ExpressionId, MotionId};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use winit::event_loop::EventLoopProxy;
 
 use crate::AppEvent;
-use crate::i18n::{Lang, bg_label, expr_label, motion_label, tr};
+use crate::i18n::{Lang, bg_label, character_display_name, expr_label, motion_label, tr};
 
 /// Actions emitted when the user interacts with a menu bar tray item.
 #[derive(Clone, Debug)]
@@ -20,13 +20,16 @@ pub enum TrayAction {
 
 /// Main-thread macOS/desktop system tray icon and synchronized menu.
 pub struct RavatarTray {
-    _tray_icon: TrayIcon,
+    tray_icon: TrayIcon,
+    header_item: MenuItem,
     show_item: CheckMenuItem,
     transparent_item: CheckMenuItem,
     click_through_item: CheckMenuItem,
     always_on_top_item: CheckMenuItem,
     global_cursor_item: CheckMenuItem,
     open_panel_item: MenuItem,
+    character_submenu: Submenu,
+    character_items: Vec<(CharacterEntry, CheckMenuItem, MenuId)>,
     expr_submenu: Submenu,
     motion_submenu: Submenu,
     bg_submenu: Submenu,
@@ -52,10 +55,16 @@ pub struct RavatarTray {
 
 impl RavatarTray {
     /// Creates the system tray icon and wires `muda` / `tray-icon` events to `proxy`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "initializes tray icon, character switcher, and localized menu items"
+    )]
     pub fn new(
         proxy: EventLoopProxy<AppEvent>,
         icon_rgba: (u32, u32, Vec<u8>),
         char_name: &str,
+        characters: &[CharacterEntry],
+        active_slug: &str,
         api_url: Option<&str>,
         snap: &RigSnapshot,
         lang: Lang,
@@ -107,6 +116,10 @@ impl RavatarTray {
         );
 
         let open_panel_item = MenuItem::new(tr(lang, "tray_open_panel"), true, None);
+
+        let character_submenu = Submenu::new(tr(lang, "tray_characters"), true);
+        let character_items =
+            populate_character_submenu(&character_submenu, characters, active_slug, lang)?;
 
         let mut expr_items = Vec::with_capacity(ExpressionId::ALL.len());
         let expr_submenu = Submenu::new(tr(lang, "sec_expr"), true);
@@ -166,6 +179,7 @@ impl RavatarTray {
             &global_cursor_item,
             &PredefinedMenuItem::separator(),
             &open_panel_item,
+            &character_submenu,
             &expr_submenu,
             &motion_submenu,
             &bg_submenu,
@@ -187,13 +201,16 @@ impl RavatarTray {
             .context("build system tray icon")?;
 
         Ok(Self {
-            _tray_icon: tray_icon,
+            tray_icon,
+            header_item,
             show_item,
             transparent_item,
             click_through_item,
             always_on_top_item,
             global_cursor_item,
             open_panel_item,
+            character_submenu,
+            character_items,
             expr_submenu,
             motion_submenu,
             bg_submenu,
@@ -216,6 +233,50 @@ impl RavatarTray {
             quit_id,
             last_lang: lang,
         })
+    }
+
+    /// Updates tray header, tooltip, icon image, and character checkmarks after switching characters.
+    pub fn update_character(
+        &mut self,
+        icon_rgba: (u32, u32, Vec<u8>),
+        char_name: &str,
+        active_slug: &str,
+    ) {
+        let title = format!("Ravatar — {char_name}");
+        self.header_item.set_text(&title);
+        if let Err(err) = self.tray_icon.set_tooltip(Some(title)) {
+            tracing::warn!(error = %err, "failed to update tray tooltip");
+        }
+        let (w, h, bytes) = icon_rgba;
+        match Icon::from_rgba(bytes, w, h) {
+            Ok(icon) => {
+                if let Err(err) = self.tray_icon.set_icon(Some(icon)) {
+                    tracing::warn!(error = %err, "failed to update tray icon");
+                }
+            }
+            Err(err) => tracing::warn!(error = %err, "failed to build updated tray icon"),
+        }
+        for (entry, item, _) in &self.character_items {
+            item.set_checked(entry.slug == active_slug);
+        }
+    }
+
+    /// Rebuilds the tray character submenu items from the latest discovered character list.
+    pub fn sync_characters(
+        &mut self,
+        characters: &[CharacterEntry],
+        active_slug: &str,
+        lang: Lang,
+    ) {
+        for (_, item, _) in self.character_items.drain(..) {
+            if let Err(err) = self.character_submenu.remove(&item) {
+                tracing::warn!(error = %err, "failed to remove old tray character item");
+            }
+        }
+        match populate_character_submenu(&self.character_submenu, characters, active_slug, lang) {
+            Ok(items) => self.character_items = items,
+            Err(err) => tracing::warn!(error = %err, "failed to repopulate tray character submenu"),
+        }
     }
 
     /// Synchronizes checkmarks and localized labels with the latest `RigSnapshot`.
@@ -241,6 +302,7 @@ impl RavatarTray {
             self.global_cursor_item
                 .set_text(tr(lang, "ov_global_cursor"));
             self.open_panel_item.set_text(tr(lang, "tray_open_panel"));
+            self.character_submenu.set_text(tr(lang, "tray_characters"));
             self.expr_submenu.set_text(tr(lang, "sec_expr"));
             self.motion_submenu.set_text(tr(lang, "sec_motion"));
             self.bg_submenu.set_text(tr(lang, "tb_bg"));
@@ -249,6 +311,24 @@ impl RavatarTray {
             self.copy_api_item.set_text(tr(lang, "tray_copy_api"));
             self.quit_item.set_text(tr(lang, "tray_quit"));
 
+            for (entry, item, _) in &self.character_items {
+                item.set_text(character_display_name(
+                    &entry.slug,
+                    entry.name.as_ref(),
+                    lang,
+                ));
+            }
+            if let Some((active_entry, _, _)) = self
+                .character_items
+                .iter()
+                .find(|(entry, _, _)| entry.slug == snap.character)
+            {
+                let char_name =
+                    character_display_name(&active_entry.slug, active_entry.name.as_ref(), lang);
+                let title = format!("Ravatar — {char_name}");
+                self.header_item.set_text(&title);
+                let _ = self.tray_icon.set_tooltip(Some(title));
+            }
             for (expr, item, _) in &self.expr_items {
                 item.set_text(expr_label(lang, *expr));
             }
@@ -317,6 +397,13 @@ impl RavatarTray {
             return Some(TrayAction::Command(RigCommand::Quit));
         }
 
+        for (entry, _, item_id) in &self.character_items {
+            if id == item_id {
+                return Some(TrayAction::Command(RigCommand::SwitchCharacter {
+                    character: entry.dir.to_string_lossy().into_owned(),
+                }));
+            }
+        }
         for (expr, _, item_id) in &self.expr_items {
             if id == item_id {
                 return Some(TrayAction::Command(RigCommand::SetExpression {
@@ -350,4 +437,23 @@ impl RavatarTray {
 
         None
     }
+}
+
+fn populate_character_submenu(
+    submenu: &Submenu,
+    characters: &[CharacterEntry],
+    active_slug: &str,
+    lang: Lang,
+) -> Result<Vec<(CharacterEntry, CheckMenuItem, MenuId)>> {
+    let mut items = Vec::with_capacity(characters.len());
+    for entry in characters {
+        let label = character_display_name(&entry.slug, entry.name.as_ref(), lang);
+        let item = CheckMenuItem::new(label, true, entry.slug == active_slug, None);
+        let id = item.id().clone();
+        submenu
+            .append(&item)
+            .context("append character tray item")?;
+        items.push((entry.clone(), item, id));
+    }
+    Ok(items)
 }

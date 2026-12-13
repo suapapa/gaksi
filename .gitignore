@@ -7,3 +7,4 @@ skills/*/scripts/node_modules/
 *.swp
 .env
 _ref/
+work/

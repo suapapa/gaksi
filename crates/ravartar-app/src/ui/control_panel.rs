@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use egui::{Color32, FontData, FontDefinitions, FontFamily, RichText, Stroke, Vec2};
-use ravartar_core::{CharacterModel, RigCommand, WindowPatch, WindowState};
+use ravartar_core::{CharacterEntry, CharacterModel, RigCommand, WindowPatch, WindowState};
 use ravartar_rig::{
     BackgroundMode, ExpressionId, MotionId, ParamKey, RigMode, RigSimulation, SettingKey,
 };
@@ -13,7 +13,8 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowAttributes};
 
 use crate::i18n::{
-    Lang, bg_label, expr_label, motion_label, param_label, role_label, setting_label, tr,
+    Lang, bg_label, character_display_name, expr_label, motion_label, param_label, role_label,
+    setting_label, tr,
 };
 
 const ACCENT: Color32 = Color32::from_rgb(255, 125, 157);
@@ -27,6 +28,7 @@ const TEXT_MUTED: Color32 = Color32::from_rgb(183, 171, 192);
 pub struct ControlPanelOutput {
     pub commands: Vec<RigCommand>,
     pub copy_api_url: bool,
+    pub refresh_characters: bool,
 }
 
 /// Secondary native `egui` control window sharing the main `wgpu::Device`.
@@ -154,6 +156,7 @@ impl ControlPanelWindow {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         model: &CharacterModel,
+        characters: &[CharacterEntry],
         sim: &RigSimulation,
         win_state: &WindowState,
         lang: Lang,
@@ -207,6 +210,49 @@ impl ControlPanelWindow {
                                 if !char_intro.is_empty() {
                                     ui.label(RichText::new(char_intro).small().color(TEXT_MUTED));
                                 }
+                                ui.add_space(4.0);
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(tr(lang, "sec_character"))
+                                            .small()
+                                            .color(TEXT_MUTED),
+                                    );
+                                    egui::ComboBox::from_id_salt("character_selector")
+                                        .selected_text(char_name)
+                                        .show_ui(ui, |ui| {
+                                            for entry in characters {
+                                                let label = character_display_name(
+                                                    &entry.slug,
+                                                    entry.name.as_ref(),
+                                                    lang,
+                                                );
+                                                let selected = entry.slug == model.slug
+                                                    && (entry.dir == model.dir
+                                                        || std::fs::canonicalize(&entry.dir).ok()
+                                                            == std::fs::canonicalize(&model.dir)
+                                                                .ok());
+                                                if ui.selectable_label(selected, label).clicked()
+                                                    && !selected
+                                                {
+                                                    out.commands.push(
+                                                        RigCommand::SwitchCharacter {
+                                                            character: entry
+                                                                .dir
+                                                                .to_string_lossy()
+                                                                .into_owned(),
+                                                        },
+                                                    );
+                                                }
+                                            }
+                                        });
+                                    if ui
+                                        .button("↻")
+                                        .on_hover_text(tr(lang, "refresh_characters"))
+                                        .clicked()
+                                    {
+                                        out.refresh_characters = true;
+                                    }
+                                });
                                 ui.add_space(4.0);
                                 ui.horizontal(|ui| {
                                     for candidate in Lang::ALL {
@@ -799,25 +845,7 @@ fn setting_slider_row(
 }
 
 fn resolve_char_name(model: &CharacterModel, lang: Lang) -> &str {
-    if lang == Lang::Ko
-        && model
-            .spec
-            .meta
-            .name
-            .as_ref()
-            .and_then(|n| n.ko.as_deref())
-            .is_none()
-        && model.slug == "rs-homin-bob"
-    {
-        return tr(Lang::Ko, "bob_name");
-    }
-    model
-        .spec
-        .meta
-        .name
-        .as_ref()
-        .and_then(|n| n.pick(lang.code()))
-        .unwrap_or(&model.slug)
+    character_display_name(&model.slug, model.spec.meta.name.as_ref(), lang)
 }
 
 fn resolve_char_intro(model: &CharacterModel, lang: Lang) -> &str {

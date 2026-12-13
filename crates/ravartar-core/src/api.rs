@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ use tokio::sync::oneshot;
 use tower_http::cors::CorsLayer;
 
 use crate::error::CoreError;
+use crate::model::{CharacterEntry, discover_characters};
 use crate::state::{
     CommandEnvelope, ModelSummary, PointerPatch, RigCommand, RigSnapshot, WakeNotifier, WindowPatch,
 };
@@ -24,10 +26,11 @@ use crate::state::{
 /// Shared dependencies injected into the `axum` REST router.
 #[derive(Clone)]
 pub struct ApiContext {
-    pub character: String,
     pub version: String,
     pub headless: bool,
-    pub model_summary: Arc<ModelSummary>,
+    pub model_summary: Arc<RwLock<ModelSummary>>,
+    pub characters: Arc<RwLock<Vec<CharacterEntry>>>,
+    pub search_roots: Vec<PathBuf>,
     pub snapshot: Arc<RwLock<RigSnapshot>>,
     pub cmd_tx: Sender<CommandEnvelope>,
     pub notifier: Arc<dyn WakeNotifier>,
@@ -46,6 +49,15 @@ impl ApiContext {
     }
 
     async fn dispatch(&self, cmd: RigCommand) -> Result<RigSnapshot, ApiError> {
+        self.dispatch_with_timeout(cmd, Duration::from_millis(750))
+            .await
+    }
+
+    async fn dispatch_with_timeout(
+        &self,
+        cmd: RigCommand,
+        timeout: Duration,
+    ) -> Result<RigSnapshot, ApiError> {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.cmd_tx
             .send(CommandEnvelope {
@@ -55,7 +67,7 @@ impl ApiContext {
             .map_err(|_| ApiError::internal("simulation loop is unavailable"))?;
         self.notifier.wake();
 
-        match tokio::time::timeout(Duration::from_millis(750), reply_rx).await {
+        match tokio::time::timeout(timeout, reply_rx).await {
             Ok(Ok(Ok(snap))) => Ok(snap),
             Ok(Ok(Err(core_err))) => Err(ApiError::from(core_err)),
             Ok(Err(_)) => Err(ApiError::internal("simulation dropped reply channel")),
@@ -147,6 +159,8 @@ pub fn build_router(ctx: ApiContext) -> Router {
     let protected = Router::new()
         .route("/api/v1/state", get(get_state))
         .route("/api/v1/model", get(get_model))
+        .route("/api/v1/characters", get(get_characters))
+        .route("/api/v1/character", post(post_character))
         .route("/api/v1/expression", post(post_expression))
         .route("/api/v1/motion", post(post_motion))
         .route("/api/v1/params", patch(patch_params))
@@ -312,13 +326,19 @@ struct HealthResponse {
     headless: bool,
 }
 
-async fn get_health(State(ctx): State<ApiContext>) -> Json<HealthResponse> {
-    Json(HealthResponse {
+async fn get_health(State(ctx): State<ApiContext>) -> Result<Json<HealthResponse>, ApiError> {
+    let character = ctx
+        .snapshot
+        .read()
+        .map_err(|_| ApiError::internal("snapshot lock poisoned"))?
+        .character
+        .clone();
+    Ok(Json(HealthResponse {
         status: "ok",
         version: ctx.version,
-        character: ctx.character,
+        character,
         headless: ctx.headless,
-    })
+    }))
 }
 
 async fn get_state(State(ctx): State<ApiContext>) -> Result<Json<RigSnapshot>, ApiError> {
@@ -330,8 +350,92 @@ async fn get_state(State(ctx): State<ApiContext>) -> Result<Json<RigSnapshot>, A
     Ok(Json(snap))
 }
 
-async fn get_model(State(ctx): State<ApiContext>) -> Json<ModelSummary> {
-    Json((*ctx.model_summary).clone())
+async fn get_model(State(ctx): State<ApiContext>) -> Result<Json<ModelSummary>, ApiError> {
+    let summary = ctx
+        .model_summary
+        .read()
+        .map_err(|_| ApiError::internal("model summary lock poisoned"))?
+        .clone();
+    Ok(Json(summary))
+}
+
+#[derive(Serialize)]
+struct CharactersResponse {
+    active: String,
+    characters: Vec<CharacterEntry>,
+}
+
+async fn get_characters(
+    State(ctx): State<ApiContext>,
+) -> Result<Json<CharactersResponse>, ApiError> {
+    let active = ctx
+        .snapshot
+        .read()
+        .map_err(|_| ApiError::internal("snapshot lock poisoned"))?
+        .character
+        .clone();
+
+    let mut discovered = discover_characters(&ctx.search_roots);
+    {
+        let existing = ctx
+            .characters
+            .read()
+            .map_err(|_| ApiError::internal("characters lock poisoned"))?;
+        if let Some(active_entry) = existing.iter().find(|c| c.slug == active) {
+            let active_canon = std::fs::canonicalize(&active_entry.dir)
+                .unwrap_or_else(|_| active_entry.dir.clone());
+            let already = discovered.iter().any(|c| {
+                std::fs::canonicalize(&c.dir).unwrap_or_else(|_| c.dir.clone()) == active_canon
+            });
+            if !already {
+                discovered.push(active_entry.clone());
+                discovered.sort_by(|a, b| a.slug.cmp(&b.slug));
+            }
+        }
+    }
+    if let Ok(mut guard) = ctx.characters.write() {
+        *guard = discovered.clone();
+    }
+
+    Ok(Json(CharactersResponse {
+        active,
+        characters: discovered,
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SwitchCharacterRequest {
+    character: String,
+}
+
+#[derive(Serialize)]
+struct SwitchCharacterResponse {
+    character: String,
+    model: ModelSummary,
+}
+
+async fn post_character(
+    State(ctx): State<ApiContext>,
+    ApiJson(req): ApiJson<SwitchCharacterRequest>,
+) -> Result<Json<SwitchCharacterResponse>, ApiError> {
+    let snap = ctx
+        .dispatch_with_timeout(
+            RigCommand::SwitchCharacter {
+                character: req.character,
+            },
+            Duration::from_secs(5),
+        )
+        .await?;
+    let model = ctx
+        .model_summary
+        .read()
+        .map_err(|_| ApiError::internal("model summary lock poisoned"))?
+        .clone();
+    Ok(Json(SwitchCharacterResponse {
+        character: snap.character,
+        model,
+    }))
 }
 
 #[derive(Deserialize)]

@@ -333,7 +333,8 @@ Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_d
 ### 8.2 CLI Flags (`clap`)
 ```text
 ravartar [OPTIONS]
-  --character <DIR>     Character directory containing model.json [default: assets/characters/rs-homin-bob]
+  --character <SLUG_OR_DIR>  Character slug or directory containing model.json [default: assets/characters/rs-homin-bob]
+  --list-characters     Print discovered character slugs and paths, then exit
   --api-bind <ADDR>     REST API bind address [default: 127.0.0.1:7780]
   --no-api              Disable the REST API server
   --api-cors            Enable permissive localhost CORS headers

@@ -262,6 +262,9 @@ pub enum RigCommand {
     },
     ClickHop,
     SetLanguage(String),
+    SwitchCharacter {
+        character: String,
+    },
     Quit,
 }
 
@@ -272,11 +275,12 @@ pub struct CommandEnvelope {
 }
 
 /// Side-effect flags returned by `apply_command` so GUI hosts can update OS windows and `config.json`.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CommandOutcome {
     pub window_changed: bool,
     pub config_dirty: bool,
     pub quit: bool,
+    pub switch_character: Option<String>,
 }
 
 /// Applies a single `RigCommand` to `RigSimulation` and `WindowState`.
@@ -508,12 +512,40 @@ pub fn apply_command(
                 });
             }
         }
+        RigCommand::SwitchCharacter { character } => {
+            if character.trim().is_empty() {
+                return Err(CoreError::BadRequest {
+                    code: "invalid_character",
+                    message: "character must not be empty".to_owned(),
+                });
+            }
+            outcome.switch_character = Some(character);
+            outcome.config_dirty = true;
+        }
         RigCommand::Quit => {
             outcome.quit = true;
         }
     }
 
     Ok(outcome)
+}
+
+/// Builds a fresh `RigSimulation` for `spec` while preserving global user/view preferences from `prev`.
+#[must_use]
+pub fn reset_sim_for_new_model(
+    prev: &RigSimulation,
+    spec: &ravartar_rig::ModelSpec,
+) -> RigSimulation {
+    let mut next = RigSimulation::from_model(spec);
+    next.bg = prev.bg;
+    next.auto = prev.auto;
+    next.settings = prev.settings;
+    next.mode = prev.mode;
+    next.wire = prev.wire;
+    next.explode_target = prev.explode_target;
+    next.explode = prev.explode;
+    next.pointer = prev.pointer;
+    next
 }
 
 /// Builds a serializable `RigSnapshot` from live simulation and window state.

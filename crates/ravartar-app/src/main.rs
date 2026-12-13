@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
@@ -8,7 +8,8 @@ use image::RgbaImage;
 use ravartar_app::app::{GuiOptions, run_gui};
 use ravartar_app::renderer::AvatarRenderer;
 use ravartar_core::{
-    ApiContext, AppConfig, CharacterModel, HeadlessConfig, default_config_path, run_headless,
+    ApiContext, AppConfig, CharacterModel, HeadlessConfig, default_character_search_roots,
+    default_config_path, discover_characters, resolve_character_dir, run_headless,
 };
 use ravartar_rig::{BackgroundMode, ExpressionId, ParamKey, RigMode, RigSimulation};
 use tracing_subscriber::EnvFilter;
@@ -20,9 +21,13 @@ use tracing_subscriber::EnvFilter;
     about = "Live2D-style desktop avatar built from Nano Banana 3 separated layers"
 )]
 struct Cli {
-    /// Character directory containing model.json
+    /// Character slug or directory containing model.json
     #[arg(long)]
     character: Option<PathBuf>,
+
+    /// List discovered character slugs and paths and exit
+    #[arg(long)]
+    list_characters: bool,
 
     /// REST API bind address
     #[arg(long)]
@@ -91,6 +96,14 @@ fn main() -> Result<()> {
 
     let cli = Cli::parse();
 
+    let search_roots = default_character_search_roots(None);
+    if cli.list_characters {
+        for entry in discover_characters(&search_roots) {
+            println!("{}\t{}", entry.slug, entry.dir.display());
+        }
+        return Ok(());
+    }
+
     let config_path = default_config_path();
     let mut config = match &config_path {
         Some(path) => AppConfig::load_from(path).unwrap_or_else(|err| {
@@ -101,7 +114,33 @@ fn main() -> Result<()> {
     };
 
     if let Some(dir) = cli.character {
-        config.character_dir = dir;
+        let target = dir.to_string_lossy();
+        config.character_dir = resolve_character_dir(&target, &search_roots)
+            .with_context(|| format!("resolve character `{}`", dir.display()))?;
+    } else {
+        let configured = config.character_dir.to_string_lossy().into_owned();
+        match resolve_character_dir(&configured, &search_roots) {
+            Ok(resolved) => config.character_dir = resolved,
+            Err(err) => {
+                let discovered = discover_characters(&search_roots);
+                let configured_slug = Path::new(&configured).file_name().and_then(|s| s.to_str());
+                let fallback = configured_slug
+                    .and_then(|slug| discovered.iter().find(|c| c.slug == slug))
+                    .or_else(|| discovered.iter().find(|c| c.slug == "rs-homin-bob"))
+                    .or_else(|| discovered.first());
+                if let Some(entry) = fallback {
+                    if configured_slug != Some(entry.slug.as_str()) {
+                        tracing::warn!(
+                            error = %err,
+                            configured = %configured,
+                            fallback = %entry.dir.display(),
+                            "configured character not found; falling back to discovered character"
+                        );
+                    }
+                    config.character_dir = entry.dir.clone();
+                }
+            }
+        }
     }
     if cli.transparent {
         config.window.transparent_overlay = true;

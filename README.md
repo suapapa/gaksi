@@ -31,7 +31,8 @@ cargo build --release -p ravartar-app
 
 ## CLI Flags
 
-- `--character <DIR>` — Character directory containing `model.json` (default: `assets/characters/rs-homin-bob`)
+- `--character <SLUG_OR_DIR>` — Character slug or directory containing `model.json` (default: `assets/characters/rs-homin-bob`). Switch later from the control panel, tray menu, or `POST /api/v1/character`.
+- `--list-characters` — Print discovered character slugs and paths, then exit
 - `--api-bind <ADDR>` — REST API bind address (default: `127.0.0.1:7780`)
 - `--no-api` — Disable the REST API server
 - `--api-cors` — Enable permissive CORS headers

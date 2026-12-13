@@ -66,6 +66,9 @@ pub struct AvatarRenderer {
     part_pipeline: wgpu::RenderPipeline,
     wire_pipeline: wgpu::RenderPipeline,
     bg_pipeline: wgpu::RenderPipeline,
+    sampler: wgpu::Sampler,
+    part_bgl: wgpu::BindGroupLayout,
+    wire_bgl: wgpu::BindGroupLayout,
     bg_uniform_buffer: wgpu::Buffer,
     bg_bind_group: wgpu::BindGroup,
     parts: Vec<GpuPart>,
@@ -333,236 +336,46 @@ impl AvatarRenderer {
             }],
         });
 
-        // Upload every part texture first so `iris` can reference `eye_white`'s view.
-        let mut texture_views = Vec::with_capacity(model.parts.len());
-        for loaded in &model.parts {
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(&loaded.spec.id),
-                size: wgpu::Extent3d {
-                    width: loaded.texture.width.max(1),
-                    height: loaded.texture.height.max(1),
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &tex,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &loaded.texture.premul_rgba8,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * loaded.texture.width.max(1)),
-                    rows_per_image: Some(loaded.texture.height.max(1)),
-                },
-                wgpu::Extent3d {
-                    width: loaded.texture.width.max(1),
-                    height: loaded.texture.height.max(1),
-                    depth_or_array_layers: 1,
-                },
-            );
-            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
-            texture_views.push(view);
-        }
-
-        let eye_white_idx = model
-            .parts
-            .iter()
-            .position(|p| p.spec.role == PartRole::EyeWhite);
-        let mut parts = Vec::with_capacity(sim.parts.len());
-        let mut max_vertices = 0usize;
-
-        for (idx, mesh) in sim.parts.iter().enumerate() {
-            max_vertices = max_vertices.max(mesh.rest.len());
-            let initial_verts: Vec<PartVertex> = mesh
-                .rest
-                .iter()
-                .zip(mesh.deformed.iter())
-                .map(|(r, d)| PartVertex {
-                    pos: d.pos,
-                    uv: r.uv,
-                    muv: d.muv,
-                    rest: r.rest,
-                    alpha: d.alpha,
-                })
-                .collect();
-
-            let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("{}-vb", mesh.spec.id)),
-                contents: bytemuck::cast_slice(&initial_verts),
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            });
-            let tri_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("{}-tri", mesh.spec.id)),
-                contents: bytemuck::cast_slice(&mesh.tri_indices),
-                usage: wgpu::BufferUsages::INDEX,
-            });
-            let line_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("{}-line", mesh.spec.id)),
-                contents: bytemuck::cast_slice(&mesh.line_indices),
-                usage: wgpu::BufferUsages::INDEX,
-            });
-
-            let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("{}-uni", mesh.spec.id)),
-                contents: bytemuck::bytes_of(&PartUniforms {
-                    view: [1.0, 1.0, 0.0, 0.0],
-                    cheek: sim.metrics.cheek,
-                    tint_and_amt: [1.0, 1.0, 1.0, 0.0],
-                    flags: [0.0, 1.0, 0.0, sim.metrics.cheek_r],
-                }),
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            });
-            let wire_uniform_buffer =
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some(&format!("{}-wire-uni", mesh.spec.id)),
-                    contents: bytemuck::bytes_of(&WireUniforms {
-                        view: [1.0, 1.0, 0.0, 0.0],
-                        color: [1.0, 1.0, 1.0, 0.55],
-                    }),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
-
-            let self_view = &texture_views[idx];
-            let mask_view = if mesh.spec.role == PartRole::Iris {
-                eye_white_idx.map_or(self_view, |ewi| &texture_views[ewi])
-            } else {
-                self_view
-            };
-            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("{}-bg", mesh.spec.id)),
-                layout: &part_bgl,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: uniform_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(self_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(mask_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                ],
-            });
-
-            let unmasked_bind_group = if mesh.spec.role == PartRole::Iris && eye_white_idx.is_some()
-            {
-                Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some(&format!("{}-unmasked-bg", mesh.spec.id)),
-                    layout: &part_bgl,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: uniform_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(self_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(self_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::Sampler(&sampler),
-                        },
-                    ],
-                }))
-            } else {
-                None
-            };
-
-            let wire_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(&format!("{}-wire-bg", mesh.spec.id)),
-                layout: &wire_bgl,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wire_uniform_buffer.as_entire_binding(),
-                }],
-            });
-
-            let tint = role_defaults(&mesh.spec.role).color;
-            parts.push(GpuPart {
-                role: mesh.spec.role.clone(),
-                tint,
-                vertex_buffer,
-                tri_index_buffer,
-                tri_count: mesh.tri_indices.len() as u32,
-                line_index_buffer,
-                line_count: mesh.line_indices.len() as u32,
-                uniform_buffer,
-                wire_uniform_buffer,
-                bind_group,
-                unmasked_bind_group,
-                wire_bind_group,
-            });
-        }
-
-        let secondary_brows = sim.first_part_by_role(&PartRole::Brows).map(|part_index| {
-            let brows_view = &texture_views[part_index];
-            let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("brows-secondary-uni"),
-                contents: bytemuck::bytes_of(&PartUniforms {
-                    view: [1.0, 1.0, 0.0, 0.0],
-                    cheek: sim.metrics.cheek,
-                    tint_and_amt: [1.0, 1.0, 1.0, 0.0],
-                    flags: [0.0, 0.5, 0.0, sim.metrics.cheek_r],
-                }),
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            });
-            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("brows-secondary-bg"),
-                layout: &part_bgl,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: uniform_buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(brows_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(brows_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                ],
-            });
-            SecondaryBrows {
-                uniform_buffer,
-                bind_group,
-            }
-        });
+        let (parts, secondary_brows, max_vertices) =
+            build_gpu_parts(device, queue, model, sim, &sampler, &part_bgl, &wire_bgl);
 
         Self {
             part_pipeline,
             wire_pipeline,
             bg_pipeline,
+            sampler,
+            part_bgl,
+            wire_bgl,
             bg_uniform_buffer,
             bg_bind_group,
             parts,
             secondary_brows,
             vertex_scratch: Vec::with_capacity(max_vertices),
+        }
+    }
+
+    /// Replaces GPU part textures and mesh buffers for a newly loaded character without rebuilding pipelines.
+    pub fn load_model(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        model: &CharacterModel,
+        sim: &RigSimulation,
+    ) {
+        let (parts, secondary_brows, max_vertices) = build_gpu_parts(
+            device,
+            queue,
+            model,
+            sim,
+            &self.sampler,
+            &self.part_bgl,
+            &self.wire_bgl,
+        );
+        self.parts = parts;
+        self.secondary_brows = secondary_brows;
+        if self.vertex_scratch.capacity() < max_vertices {
+            self.vertex_scratch
+                .reserve(max_vertices - self.vertex_scratch.capacity());
         }
     }
 
@@ -835,6 +648,237 @@ impl AvatarRenderer {
         unpremultiply_rgba8(&mut out);
         Ok(out)
     }
+}
+
+fn build_gpu_parts(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &CharacterModel,
+    sim: &RigSimulation,
+    sampler: &wgpu::Sampler,
+    part_bgl: &wgpu::BindGroupLayout,
+    wire_bgl: &wgpu::BindGroupLayout,
+) -> (Vec<GpuPart>, Option<SecondaryBrows>, usize) {
+    // Upload every part texture first so `iris` can reference `eye_white`'s view.
+    let mut texture_views = Vec::with_capacity(model.parts.len());
+    for loaded in &model.parts {
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(&loaded.spec.id),
+            size: wgpu::Extent3d {
+                width: loaded.texture.width.max(1),
+                height: loaded.texture.height.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &loaded.texture.premul_rgba8,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * loaded.texture.width.max(1)),
+                rows_per_image: Some(loaded.texture.height.max(1)),
+            },
+            wgpu::Extent3d {
+                width: loaded.texture.width.max(1),
+                height: loaded.texture.height.max(1),
+                depth_or_array_layers: 1,
+            },
+        );
+        let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+        texture_views.push(view);
+    }
+
+    let eye_white_idx = model
+        .parts
+        .iter()
+        .position(|p| p.spec.role == PartRole::EyeWhite);
+    let mut parts = Vec::with_capacity(sim.parts.len());
+    let mut max_vertices = 0usize;
+
+    for (idx, mesh) in sim.parts.iter().enumerate() {
+        max_vertices = max_vertices.max(mesh.rest.len());
+        let initial_verts: Vec<PartVertex> = mesh
+            .rest
+            .iter()
+            .zip(mesh.deformed.iter())
+            .map(|(r, d)| PartVertex {
+                pos: d.pos,
+                uv: r.uv,
+                muv: d.muv,
+                rest: r.rest,
+                alpha: d.alpha,
+            })
+            .collect();
+
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(&format!("{}-vb", mesh.spec.id)),
+            contents: bytemuck::cast_slice(&initial_verts),
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        });
+        let tri_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(&format!("{}-tri", mesh.spec.id)),
+            contents: bytemuck::cast_slice(&mesh.tri_indices),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        let line_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(&format!("{}-line", mesh.spec.id)),
+            contents: bytemuck::cast_slice(&mesh.line_indices),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(&format!("{}-uni", mesh.spec.id)),
+            contents: bytemuck::bytes_of(&PartUniforms {
+                view: [1.0, 1.0, 0.0, 0.0],
+                cheek: sim.metrics.cheek,
+                tint_and_amt: [1.0, 1.0, 1.0, 0.0],
+                flags: [0.0, 1.0, 0.0, sim.metrics.cheek_r],
+            }),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let wire_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(&format!("{}-wire-uni", mesh.spec.id)),
+            contents: bytemuck::bytes_of(&WireUniforms {
+                view: [1.0, 1.0, 0.0, 0.0],
+                color: [1.0, 1.0, 1.0, 0.55],
+            }),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+
+        let self_view = &texture_views[idx];
+        let mask_view = if mesh.spec.role == PartRole::Iris {
+            eye_white_idx.map_or(self_view, |ewi| &texture_views[ewi])
+        } else {
+            self_view
+        };
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(&format!("{}-bg", mesh.spec.id)),
+            layout: part_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(self_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(mask_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+
+        let unmasked_bind_group = if mesh.spec.role == PartRole::Iris && eye_white_idx.is_some() {
+            Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(&format!("{}-unmasked-bg", mesh.spec.id)),
+                layout: part_bgl,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(self_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(self_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::Sampler(sampler),
+                    },
+                ],
+            }))
+        } else {
+            None
+        };
+
+        let wire_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(&format!("{}-wire-bg", mesh.spec.id)),
+            layout: wire_bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wire_uniform_buffer.as_entire_binding(),
+            }],
+        });
+
+        let tint = role_defaults(&mesh.spec.role).color;
+        parts.push(GpuPart {
+            role: mesh.spec.role.clone(),
+            tint,
+            vertex_buffer,
+            tri_index_buffer,
+            tri_count: mesh.tri_indices.len() as u32,
+            line_index_buffer,
+            line_count: mesh.line_indices.len() as u32,
+            uniform_buffer,
+            wire_uniform_buffer,
+            bind_group,
+            unmasked_bind_group,
+            wire_bind_group,
+        });
+    }
+
+    let secondary_brows = sim.first_part_by_role(&PartRole::Brows).map(|part_index| {
+        let brows_view = &texture_views[part_index];
+        let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("brows-secondary-uni"),
+            contents: bytemuck::bytes_of(&PartUniforms {
+                view: [1.0, 1.0, 0.0, 0.0],
+                cheek: sim.metrics.cheek,
+                tint_and_amt: [1.0, 1.0, 1.0, 0.0],
+                flags: [0.0, 0.5, 0.0, sim.metrics.cheek_r],
+            }),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("brows-secondary-bg"),
+            layout: part_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(brows_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(brows_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        SecondaryBrows {
+            uniform_buffer,
+            bind_group,
+        }
+    });
+
+    (parts, secondary_brows, max_vertices)
 }
 
 fn unpremultiply_rgba8(rgba: &mut [u8]) {

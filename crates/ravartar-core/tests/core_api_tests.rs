@@ -10,7 +10,7 @@ use http_body_util::BodyExt;
 use ravartar_core::headless::spawn_headless_worker;
 use ravartar_core::{
     ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, build_router,
-    discover_characters,
+    discover_characters, resolve_character_dir,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -69,6 +69,11 @@ fn load_bob_premultiplies_alpha_and_discovers_character() {
     let roots = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters")];
     let discovered = discover_characters(&roots);
     assert!(discovered.iter().any(|c| c.slug == "rs-homin-bob"));
+
+    let resolved = resolve_character_dir("rs-homin-bob", &roots).expect("resolve by slug");
+    assert!(resolved.ends_with("rs-homin-bob"));
+    let err = resolve_character_dir("definitely-missing-char", &roots).expect_err("must fail");
+    assert!(matches!(err, CoreError::NotFound { .. }));
 }
 
 #[test]
@@ -115,10 +120,11 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
     let worker = spawn_headless_worker(model, cfg);
 
     let ctx = ApiContext {
-        character: "rs-homin-bob".to_owned(),
         version: "0.1.0".to_owned(),
         headless: true,
         model_summary: worker.model_summary,
+        characters: worker.characters,
+        search_roots: worker.search_roots,
         snapshot: worker.snapshot,
         cmd_tx: worker.cmd_tx,
         notifier: Arc::new(NoopNotifier),
@@ -134,6 +140,53 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
     let (st, model_json) = send_req(&router, Method::GET, "/api/v1/model", None, None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(model_json["parts"].as_array().map(Vec::len), Some(13));
+
+    let (st, chars_json) = send_req(&router, Method::GET, "/api/v1/characters", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(chars_json["active"], "rs-homin-bob");
+    assert!(
+        chars_json["characters"]
+            .as_array()
+            .is_some_and(|arr| arr.iter().any(|c| c["slug"] == "rs-homin-bob"))
+    );
+
+    let (st, missing_char) = send_req(
+        &router,
+        Method::POST,
+        "/api/v1/character",
+        Some(json!({ "character": "nonexistent-character" })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    assert_eq!(missing_char["error"]["code"], "unknown_character");
+
+    let (st, switched) = send_req(
+        &router,
+        Method::POST,
+        "/api/v1/character",
+        Some(json!({ "character": "go-gopher" })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(switched["character"], "go-gopher");
+    assert_eq!(switched["model"]["parts"].as_array().map(Vec::len), Some(8));
+
+    let (st, switched_back) = send_req(
+        &router,
+        Method::POST,
+        "/api/v1/character",
+        Some(json!({ "character": "rs-homin-bob" })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(switched_back["character"], "rs-homin-bob");
+    assert_eq!(
+        switched_back["model"]["parts"].as_array().map(Vec::len),
+        Some(13)
+    );
 
     let (st, state_json) = send_req(&router, Method::GET, "/api/v1/state", None, None).await;
     assert_eq!(st, StatusCode::OK);
@@ -310,10 +363,11 @@ async fn bearer_auth_enforced_except_health() {
     let worker = spawn_headless_worker(model, cfg);
 
     let ctx = ApiContext {
-        character: "rs-homin-bob".to_owned(),
         version: "0.1.0".to_owned(),
         headless: true,
         model_summary: worker.model_summary,
+        characters: worker.characters,
+        search_roots: worker.search_roots,
         snapshot: worker.snapshot,
         cmd_tx: worker.cmd_tx,
         notifier: Arc::new(NoopNotifier),

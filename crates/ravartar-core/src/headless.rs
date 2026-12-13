@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -9,10 +10,13 @@ use ravartar_rig::RigSimulation;
 use crate::api::{ApiContext, ApiServer};
 use crate::config::AppConfig;
 use crate::error::CoreError;
-use crate::model::CharacterModel;
+use crate::model::{
+    CharacterEntry, CharacterModel, default_character_search_roots,
+    discover_characters_with_active, resolve_character_dir,
+};
 use crate::state::{
     CommandEnvelope, ModelSummary, NoopNotifier, RigSnapshot, WindowState, apply_command,
-    build_snapshot,
+    build_snapshot, reset_sim_for_new_model,
 };
 
 /// Startup parameters for running Ravatar in `--headless` simulation + REST API mode.
@@ -34,18 +38,23 @@ pub fn run_headless(
     sim.bg = config.window.bg;
     let mut window = WindowState::from_config(&config.window);
     let mut language = config.language.clone();
+    let mut active_character = model.slug.clone();
 
-    let initial_snap = build_snapshot(&model.slug, &language, &sim, &window, 60.0);
+    let search_roots = default_character_search_roots(Some(&model.dir));
+    let initial_chars = discover_characters_with_active(&search_roots, Some(model));
+    let characters = Arc::new(RwLock::new(initial_chars));
+    let initial_snap = build_snapshot(&active_character, &language, &sim, &window, 60.0);
     let snapshot = Arc::new(RwLock::new(initial_snap));
-    let model_summary = Arc::new(ModelSummary::from_model(model));
+    let model_summary = Arc::new(RwLock::new(ModelSummary::from_model(model)));
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<CommandEnvelope>();
 
     let _api_server = if let Some(bind_addr) = opts.bind_addr {
         let ctx = ApiContext {
-            character: model.slug.clone(),
             version: opts.version.clone(),
             headless: true,
-            model_summary,
+            model_summary: Arc::clone(&model_summary),
+            characters: Arc::clone(&characters),
+            search_roots: search_roots.clone(),
             snapshot: Arc::clone(&snapshot),
             cmd_tx: cmd_tx.clone(),
             notifier: Arc::new(NoopNotifier),
@@ -64,10 +73,13 @@ pub fn run_headless(
     let _signal_guard = install_ctrlc_watcher(stop_signal);
 
     run_headless_loop(
-        &model.slug,
+        &mut active_character,
         &mut language,
         &mut sim,
         &mut window,
+        &model_summary,
+        &characters,
+        &search_roots,
         &snapshot,
         &cmd_rx,
         &stop_flag,
@@ -94,10 +106,13 @@ fn install_ctrlc_watcher(stop: Arc<AtomicBool>) -> Option<std::thread::JoinHandl
     reason = "explicit state dependencies for deterministic headless stepping"
 )]
 fn run_headless_loop(
-    character: &str,
+    active_character: &mut String,
     language: &mut String,
     sim: &mut RigSimulation,
     window: &mut WindowState,
+    model_summary: &Arc<RwLock<ModelSummary>>,
+    characters: &Arc<RwLock<Vec<CharacterEntry>>>,
+    search_roots: &[PathBuf],
     snapshot: &Arc<RwLock<RigSnapshot>>,
     cmd_rx: &Receiver<CommandEnvelope>,
     stop_flag: &AtomicBool,
@@ -120,6 +135,36 @@ fn run_headless_loop(
         while let Ok(env) = cmd_rx.try_recv() {
             match apply_command(sim, window, language, env.cmd) {
                 Ok(outcome) => {
+                    if let Some(target) = outcome.switch_character {
+                        let switch_res = (|| -> Result<(), CoreError> {
+                            let dir = resolve_character_dir(&target, search_roots)?;
+                            let new_model = CharacterModel::load(&dir).map_err(|err| {
+                                CoreError::BadRequest {
+                                    code: "invalid_character_package",
+                                    message: err.to_string(),
+                                }
+                            })?;
+                            *sim = reset_sim_for_new_model(sim, &new_model.spec);
+                            window.zoom = 1.0;
+                            window.pan_x = 0.0;
+                            window.pan_y = 0.0;
+                            *active_character = new_model.slug.clone();
+                            if let Ok(mut guard) = model_summary.write() {
+                                *guard = ModelSummary::from_model(&new_model);
+                            }
+                            if let Ok(mut guard) = characters.write() {
+                                *guard =
+                                    discover_characters_with_active(search_roots, Some(&new_model));
+                            }
+                            Ok(())
+                        })();
+                        if let Err(err) = switch_res {
+                            if let Some(reply) = env.reply {
+                                let _ = reply.send(Err(err));
+                            }
+                            continue;
+                        }
+                    }
                     if outcome.quit {
                         quit = true;
                     }
@@ -146,7 +191,7 @@ fn run_headless_loop(
             fps_elapsed = 0.0;
         }
 
-        let snap = build_snapshot(character, language, sim, window, fps);
+        let snap = build_snapshot(active_character, language, sim, window, fps);
         if let Ok(mut guard) = snapshot.write() {
             *guard = snap.clone();
         }
@@ -169,7 +214,9 @@ fn run_headless_loop(
 pub struct HeadlessWorker {
     pub cmd_tx: Sender<CommandEnvelope>,
     pub snapshot: Arc<RwLock<RigSnapshot>>,
-    pub model_summary: Arc<ModelSummary>,
+    pub model_summary: Arc<RwLock<ModelSummary>>,
+    pub characters: Arc<RwLock<Vec<CharacterEntry>>>,
+    pub search_roots: Vec<PathBuf>,
     pub stop_flag: Arc<AtomicBool>,
     pub handle: std::thread::JoinHandle<()>,
 }
@@ -181,20 +228,32 @@ pub fn spawn_headless_worker(model: CharacterModel, config: AppConfig) -> Headle
     sim.bg = config.window.bg;
     let mut window = WindowState::from_config(&config.window);
     let mut language = config.language;
-    let initial_snap = build_snapshot(&model.slug, &language, &sim, &window, 60.0);
+    let mut active_character = model.slug.clone();
+    let search_roots = default_character_search_roots(Some(&model.dir));
+    let characters = Arc::new(RwLock::new(discover_characters_with_active(
+        &search_roots,
+        Some(&model),
+    )));
+    let initial_snap = build_snapshot(&active_character, &language, &sim, &window, 60.0);
     let snapshot = Arc::new(RwLock::new(initial_snap));
-    let model_summary = Arc::new(ModelSummary::from_model(&model));
+    let model_summary = Arc::new(RwLock::new(ModelSummary::from_model(&model)));
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
     let stop_flag = Arc::new(AtomicBool::new(false));
 
     let snap_clone = Arc::clone(&snapshot);
+    let summary_clone = Arc::clone(&model_summary);
+    let chars_clone = Arc::clone(&characters);
+    let roots_clone = search_roots.clone();
     let stop_clone = Arc::clone(&stop_flag);
     let handle = std::thread::spawn(move || {
         run_headless_loop(
-            &model.slug,
+            &mut active_character,
             &mut language,
             &mut sim,
             &mut window,
+            &summary_clone,
+            &chars_clone,
+            &roots_clone,
             &snap_clone,
             &cmd_rx,
             &stop_clone,
@@ -206,6 +265,8 @@ pub fn spawn_headless_worker(model: CharacterModel, config: AppConfig) -> Headle
         cmd_tx,
         snapshot,
         model_summary,
+        characters,
+        search_roots,
         stop_flag,
         handle,
     }

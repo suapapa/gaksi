@@ -1,4 +1,6 @@
-use ravartar_rig::{BackgroundMode, ExpressionId, MotionId, ParamKey, PartRole, SettingKey};
+use ravartar_rig::{
+    BackgroundMode, ExpressionId, LocalizedText, MotionId, ParamKey, PartRole, SettingKey,
+};
 
 /// Supported UI & tray languages (`ko` default, matching `DESIGN.md` ADR-008).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -77,6 +79,21 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         }
 
         // Sections
+        (Lang::Ko, "sec_character") => "캐릭터",
+        (Lang::En, "sec_character") => "Character",
+        (Lang::Ja, "sec_character") => "キャラクター",
+        (Lang::Zh, "sec_character") => "角色",
+
+        (Lang::Ko, "refresh_characters") => "캐릭터 목록 새로고침",
+        (Lang::En, "refresh_characters") => "Refresh character list",
+        (Lang::Ja, "refresh_characters") => "キャラクター一覧を更新",
+        (Lang::Zh, "refresh_characters") => "刷新角色列表",
+
+        (Lang::Ko, "tray_characters") => "캐릭터",
+        (Lang::En, "tray_characters") => "Characters",
+        (Lang::Ja, "tray_characters") => "キャラクター",
+        (Lang::Zh, "tray_characters") => "角色",
+
         (Lang::Ko, "sec_overlay") => "오버레이 · 창",
         (Lang::En, "sec_overlay") => "Overlay & Window",
         (Lang::Ja, "sec_overlay") => "オーバーレイ・ウィンドウ",
@@ -524,4 +541,17 @@ pub fn role_label(lang: Lang, role: &PartRole) -> &str {
 
         (_, PartRole::Unknown(other)) => other.as_str(),
     }
+}
+
+/// Resolves a character display name with localized fallbacks.
+#[must_use]
+pub fn character_display_name<'a>(
+    slug: &'a str,
+    name: Option<&'a LocalizedText>,
+    lang: Lang,
+) -> &'a str {
+    if lang == Lang::Ko && name.and_then(|n| n.ko.as_deref()).is_none() && slug == "rs-homin-bob" {
+        return tr(Lang::Ko, "bob_name");
+    }
+    name.and_then(|n| n.pick(lang.code())).unwrap_or(slug)
 }

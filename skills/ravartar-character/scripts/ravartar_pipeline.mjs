@@ -710,11 +710,18 @@ async function cmdPlan(v) {
   const profile = v.profile ? readJSON(v.profile) : {};
   const tier = v.tier || profile.tier || 'standard';
   if (!TIERS[tier]) throw new Error(`Unknown tier ${tier}; use standard or lite`);
+  const skip = new Set(profile.skipLayers || []);
+  const essentialLayers = ['cutout', 'head_base', 'eye_white', 'iris', 'mouth_closed'];
+  for (const reqId of essentialLayers) {
+    if (skip.has(reqId)) {
+      throw new Error(`Cannot skip essential layer "${reqId}" in profile.skipLayers`);
+    }
+  }
   const notes = profile.baseline || {};
   // an extra's removeHint goes to every part layer, or only to the layers named in its `removeFrom`
   const removeFor = (id) => (profile.extras || [])
     .filter((e) => !e.removeFrom || e.removeFrom.includes(id)).map((e) => e.removeHint || e.id).filter((h, i, a) => h && a.indexOf(h) === i);
-  const layers = TIERS[tier].map((id) => {
+  const layers = TIERS[tier].filter((id) => !skip.has(id)).map((id) => {
     const basePrompt = profile.layerPrompts?.[id] || LAYERS[id].prompt;
     let prompt = LAYERS[id].strategy === 'edit-cut' ? basePrompt : `${GUARD} ${basePrompt}`;
     const removeExtra = removeFor(id);
@@ -907,13 +914,32 @@ async function cmdClean(v) {
         const ab = alphaBBox(anchor, 60);
         const mid = Math.round(ab.x + ab.w / 2);
         ellipses = [alphaBBox(anchor, 60, 0, mid), alphaBBox(anchor, 60, mid, MASTER_W)].filter(Boolean).map((e) => ({
-          cx: e.x + e.w / 2, cy: e.y + e.h / 2, rx: e.w * 0.78, ry: Math.max(e.h * 1.0, e.w * 0.5),
+          cx: e.x + e.w / 2, cy: e.y + e.h / 2, rx: e.w * 0.78,
+          // Nearly round eyes (mascot eyes) sit close to the nose; the tall anime ellipse
+          // would swallow the muzzle. Keep the blink patch on the eye itself.
+          ry: e.h / Math.max(1, e.w) > 0.85 ? e.h * 0.52 : Math.max(e.h * 1.0, e.w * 0.5),
         }));
       } else {
         const mb = alphaBBox(anchor, 60);
         ellipses = [{ cx: mb.x + mb.w / 2, cy: mb.y + mb.h / 2 + hb.h * 0.035, rx: Math.max(mb.w * 1.0, hb.w * 0.13), ry: Math.max(mb.w * 0.8, hb.h * 0.1) }];
       }
       const patch = cutEditPatch(edit, masterImg, ellipses, faceInterior);
+      if (l.role === 'eyes_closed') {
+        const midX = Math.round(alphaBBox(anchor, 60).x + alphaBBox(anchor, 60).w / 2);
+        const eyeBoxes = [alphaBBox(anchor, 60, 0, midX), alphaBBox(anchor, 60, midX, MASTER_W)].filter(Boolean);
+        const roundEyes = eyeBoxes.some((e) => e.h / Math.max(1, e.w) > 0.85);
+        if (roundEyes) {
+          const eyeMask = new Uint8Array(MASTER_W * MASTER_H);
+          for (let p = 0; p < eyeMask.length; p++) eyeMask[p] = anchor.data[p * 4 + 3] > 40 ? 1 : 0;
+          const keep = dilate(eyeMask, MASTER_W, MASTER_H, 10);
+          let kept = 0;
+          for (let p = 0; p < keep.length; p++) {
+            if (!keep[p]) patch.data[p * 4 + 3] = 0;
+            else if (patch.data[p * 4 + 3] > 128) kept++;
+          }
+          patch.count = kept;
+        }
+      }
       await writeRGBA(path.join(outDir, `${l.id}.png`), patch);
       const bb = alphaBBox(patch);
       report.push({

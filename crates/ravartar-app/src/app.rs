@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use crossbeam_channel::{Receiver, Sender};
 use ravartar_core::{
-    ApiContext, ApiServer, AppConfig, CharacterModel, CommandEnvelope, ModelSummary, RigCommand,
-    RigSnapshot, WakeNotifier, WindowDragMode, WindowPatch, WindowState, apply_command,
-    build_snapshot,
+    ApiContext, ApiServer, AppConfig, CharacterEntry, CharacterModel, CommandEnvelope, CoreError,
+    ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode, WindowPatch, WindowState,
+    apply_command, build_snapshot, default_character_search_roots, discover_characters_with_active,
+    reset_sim_for_new_model, resolve_character_dir,
 };
 use ravartar_rig::{MotionId, PointerInput, RigMode, RigSimulation};
 use tray_icon::TrayIconEvent;
@@ -20,7 +21,7 @@ use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::AppEvent;
-use crate::i18n::Lang;
+use crate::i18n::{Lang, character_display_name};
 use crate::platform;
 use crate::renderer::AvatarRenderer;
 use crate::tray::{RavatarTray, TrayAction};
@@ -78,8 +79,10 @@ struct RavatarApp {
     sim: RigSimulation,
     win_state: WindowState,
     language: String,
+    search_roots: Vec<PathBuf>,
+    characters: Arc<RwLock<Vec<CharacterEntry>>>,
     snapshot: Arc<RwLock<RigSnapshot>>,
-    model_summary: Arc<ModelSummary>,
+    model_summary: Arc<RwLock<ModelSummary>>,
     cmd_tx: Sender<CommandEnvelope>,
     cmd_rx: Receiver<CommandEnvelope>,
     api_server: Option<ApiServer>,
@@ -111,9 +114,14 @@ impl RavatarApp {
             win_state.control_panel_open = true;
         }
         let language = opts.config.language.clone();
+        let search_roots = default_character_search_roots(Some(&opts.model.dir));
+        let characters = Arc::new(RwLock::new(discover_characters_with_active(
+            &search_roots,
+            Some(&opts.model),
+        )));
         let initial_snap = build_snapshot(&opts.model.slug, &language, &sim, &win_state, 60.0);
         let snapshot = Arc::new(RwLock::new(initial_snap));
-        let model_summary = Arc::new(ModelSummary::from_model(&opts.model));
+        let model_summary = Arc::new(RwLock::new(ModelSummary::from_model(&opts.model)));
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
 
         let last_applied_transparent = win_state.transparent_overlay;
@@ -128,6 +136,8 @@ impl RavatarApp {
             sim,
             win_state,
             language,
+            search_roots,
+            characters,
             snapshot,
             model_summary,
             cmd_tx,
@@ -267,10 +277,11 @@ impl RavatarApp {
 
         if let Some(bind_addr) = self.opts.api_bind {
             let ctx = ApiContext {
-                character: self.opts.model.slug.clone(),
                 version: self.opts.version.clone(),
                 headless: false,
                 model_summary: Arc::clone(&self.model_summary),
+                characters: Arc::clone(&self.characters),
+                search_roots: self.search_roots.clone(),
                 snapshot: Arc::clone(&self.snapshot),
                 cmd_tx: self.cmd_tx.clone(),
                 notifier: Arc::new(EventLoopWakeNotifier {
@@ -287,15 +298,16 @@ impl RavatarApp {
         }
 
         let lang = Lang::from_code(&self.language);
-        let char_name = self
-            .opts
-            .model
-            .spec
-            .meta
-            .name
-            .as_ref()
-            .and_then(|n| n.pick(lang.code()))
-            .unwrap_or(&self.opts.model.slug);
+        let char_name = character_display_name(
+            &self.opts.model.slug,
+            self.opts.model.spec.meta.name.as_ref(),
+            lang,
+        )
+        .to_owned();
+        let characters_list = self
+            .characters
+            .read()
+            .map_or_else(|_| Vec::new(), |g| g.clone());
         let snap = build_snapshot(
             &self.opts.model.slug,
             &self.language,
@@ -306,7 +318,9 @@ impl RavatarApp {
         match RavatarTray::new(
             self.proxy.clone(),
             self.opts.model.tray_icon_rgba.clone(),
-            char_name,
+            &char_name,
+            &characters_list,
+            &self.opts.model.slug,
             self.api_url.as_deref(),
             &snap,
             lang,
@@ -357,11 +371,82 @@ impl RavatarApp {
         }
     }
 
+    fn refresh_characters(&mut self) {
+        self.search_roots = default_character_search_roots(Some(&self.opts.model.dir));
+        let list = discover_characters_with_active(&self.search_roots, Some(&self.opts.model));
+        if let Ok(mut guard) = self.characters.write() {
+            *guard = list.clone();
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.sync_characters(
+                &list,
+                &self.opts.model.slug,
+                Lang::from_code(&self.language),
+            );
+        }
+    }
+
+    fn switch_character(&mut self, target: &str) -> std::result::Result<(), CoreError> {
+        let dir = resolve_character_dir(target, &self.search_roots)?;
+        let new_model = CharacterModel::load(&dir).map_err(|err| CoreError::BadRequest {
+            code: "invalid_character_package",
+            message: err.to_string(),
+        })?;
+
+        self.sim = reset_sim_for_new_model(&self.sim, &new_model.spec);
+        self.win_state.zoom = 1.0;
+        self.win_state.pan_x = 0.0;
+        self.win_state.pan_y = 0.0;
+
+        if let (Some(gpu), Some(av)) = (&self.gpu, &mut self.avatar) {
+            av.renderer
+                .load_model(&gpu.device, &gpu.queue, &new_model, &self.sim);
+        }
+
+        self.opts.config.character_dir = new_model.dir.clone();
+        self.opts.model = new_model;
+        self.search_roots = default_character_search_roots(Some(&self.opts.model.dir));
+
+        let summary = ModelSummary::from_model(&self.opts.model);
+        if let Ok(mut guard) = self.model_summary.write() {
+            *guard = summary;
+        }
+
+        let list = discover_characters_with_active(&self.search_roots, Some(&self.opts.model));
+        if let Ok(mut guard) = self.characters.write() {
+            *guard = list.clone();
+        }
+
+        let lang = Lang::from_code(&self.language);
+        let char_name = character_display_name(
+            &self.opts.model.slug,
+            self.opts.model.spec.meta.name.as_ref(),
+            lang,
+        )
+        .to_owned();
+        if let Some(tray) = &mut self.tray {
+            tray.sync_characters(&list, &self.opts.model.slug, lang);
+            tray.update_character(
+                self.opts.model.tray_icon_rgba.clone(),
+                &char_name,
+                &self.opts.model.slug,
+            );
+        }
+
+        self.config_dirty_since = Some(Instant::now());
+        Ok(())
+    }
+
     fn apply_and_sync(&mut self, event_loop: &ActiveEventLoop, cmd: RigCommand) -> bool {
         let prev_x = self.win_state.x;
         let prev_y = self.win_state.y;
         match apply_command(&mut self.sim, &mut self.win_state, &mut self.language, cmd) {
             Ok(outcome) => {
+                if let Some(target) = outcome.switch_character
+                    && let Err(err) = self.switch_character(&target)
+                {
+                    tracing::warn!(error = %err, "ignored invalid character switch");
+                }
                 if outcome.config_dirty {
                     self.config_dirty_since = Some(Instant::now());
                 }
@@ -446,6 +531,14 @@ impl RavatarApp {
                 env.cmd,
             ) {
                 Ok(outcome) => {
+                    if let Some(target) = outcome.switch_character
+                        && let Err(err) = self.switch_character(&target)
+                    {
+                        if let Some(reply) = env.reply {
+                            let _ = reply.send(Err(err));
+                        }
+                        continue;
+                    }
                     if outcome.config_dirty {
                         self.config_dirty_since = Some(Instant::now());
                     }
@@ -891,11 +984,16 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
             }
             WindowEvent::RedrawRequested => {
                 let mut ui_output = None;
+                let chars_snapshot = self
+                    .characters
+                    .read()
+                    .map_or_else(|_| Vec::new(), |g| g.clone());
                 if let (Some(gpu), Some(panel)) = (&self.gpu, &mut self.panel) {
                     match panel.render(
                         &gpu.device,
                         &gpu.queue,
                         &self.opts.model,
+                        &chars_snapshot,
                         &self.sim,
                         &self.win_state,
                         Lang::from_code(&self.language),
@@ -909,6 +1007,9 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                 if let Some(out) = ui_output {
                     if out.copy_api_url {
                         self.copy_api_url_to_clipboard();
+                    }
+                    if out.refresh_characters {
+                        self.refresh_characters();
                     }
                     for cmd in out.commands {
                         if self.apply_and_sync(event_loop, cmd) {

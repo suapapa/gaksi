@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use image::imageops::FilterType;
 use image::{ImageReader, RgbaImage};
 use ravartar_rig::{LocalizedText, ModelSpec, PartSpec};
+use serde::Serialize;
 
 use crate::error::CoreError;
 
@@ -23,11 +24,13 @@ pub struct LoadedPart {
 }
 
 /// Discovered character summary under `assets/characters/*/model.json`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CharacterEntry {
     pub slug: String,
     pub dir: PathBuf,
     pub name: Option<LocalizedText>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intro: Option<LocalizedText>,
 }
 
 /// Loaded character package (`model.json` + decoded WebP layers + tray thumbnail).
@@ -145,12 +148,120 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
                 slug,
                 dir,
                 name: spec.meta.name,
+                intro: spec.meta.intro,
             });
         }
     }
 
     entries.sort_by(|a, b| a.slug.cmp(&b.slug));
     entries
+}
+
+/// Returns ordered, deduplicated character search roots (`assets/characters`, executable ancestors,
+/// user data dir, and the active character's parent directory).
+#[must_use]
+pub fn default_character_search_roots(active_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut candidates = vec![PathBuf::from("assets/characters")];
+
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(4) {
+            let candidate = ancestor.join("assets/characters");
+            if candidate.is_dir() {
+                candidates.push(candidate);
+            }
+        }
+    }
+
+    if let Some(proj) = directories::ProjectDirs::from("io", "ravartar", "ravartar") {
+        candidates.push(proj.data_dir().join("characters"));
+    }
+
+    if let Some(parent) = active_dir.and_then(Path::parent)
+        && !parent.as_os_str().is_empty()
+    {
+        candidates.push(parent.to_path_buf());
+    }
+
+    let mut roots = Vec::new();
+    let mut seen = HashSet::new();
+    for root in candidates {
+        let key = std::fs::canonicalize(&root).unwrap_or_else(|_| root.clone());
+        if seen.insert(key) {
+            roots.push(root);
+        }
+    }
+    roots
+}
+
+/// Discovers characters across `search_roots` and ensures `active` (even if outside search roots)
+/// is included in the returned sorted list.
+#[must_use]
+pub fn discover_characters_with_active(
+    search_roots: &[PathBuf],
+    active: Option<&CharacterModel>,
+) -> Vec<CharacterEntry> {
+    let mut entries = discover_characters(search_roots);
+    if let Some(model) = active {
+        let active_canon = std::fs::canonicalize(&model.dir).unwrap_or_else(|_| model.dir.clone());
+        let already_present = entries.iter().any(|entry| {
+            std::fs::canonicalize(&entry.dir).unwrap_or_else(|_| entry.dir.clone()) == active_canon
+        });
+        if !already_present {
+            entries.push(CharacterEntry {
+                slug: model.slug.clone(),
+                dir: model.dir.clone(),
+                name: model.spec.meta.name.clone(),
+                intro: model.spec.meta.intro.clone(),
+            });
+            entries.sort_by(|a, b| a.slug.cmp(&b.slug));
+        }
+    }
+    entries
+}
+
+/// Resolves a character slug or directory path to a directory containing `model.json`.
+pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<PathBuf, CoreError> {
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::BadRequest {
+            code: "invalid_character",
+            message: "character must not be empty".to_owned(),
+        });
+    }
+
+    let direct = PathBuf::from(trimmed);
+    if direct.join("model.json").is_file() {
+        return Ok(direct);
+    }
+
+    let discovered = discover_characters(search_roots);
+    let direct_canon = std::fs::canonicalize(&direct).ok();
+    for entry in discovered {
+        if entry.slug == trimmed {
+            return Ok(entry.dir);
+        }
+        if let Some(ref target_canon) = direct_canon {
+            let entry_canon =
+                std::fs::canonicalize(&entry.dir).unwrap_or_else(|_| entry.dir.clone());
+            if entry_canon == *target_canon {
+                return Ok(entry.dir);
+            }
+        }
+    }
+
+    if is_safe_relative_path(trimmed) {
+        for root in search_roots {
+            let candidate = root.join(trimmed);
+            if candidate.join("model.json").is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+
+    Err(CoreError::NotFound {
+        code: "unknown_character",
+        message: format!("unknown character: {trimmed}"),
+    })
 }
 
 fn is_safe_relative_path(src: &str) -> bool {
