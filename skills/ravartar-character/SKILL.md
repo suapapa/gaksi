@@ -2,7 +2,7 @@
 name: ravartar-character
 description: >-
   Turns one character image or a one-line idea into a Ravatar desktop avatar
-  character package (model.json + cropped RGBA WebP parts + master.png + rig.json)
+  character package (model.yaml + cropped RGBA WebP parts + master.png + rig.yaml)
   ready for `ravartar --character <dir>`. Nano Banana 3 (through the direct
   Google Gemini API) splits the character into pixel-registered transparent part
   layers, scripts calibrate, audit, and package them, and `ravartar` runs native
@@ -23,7 +23,7 @@ metadata:
 # Ravatar Character Pipeline
 
 Input: one character image or one-line idea. Output: a lightweight Ravatar character package
-(`model.json` + cropped RGBA `parts/*.webp` + `master.png` + `rig.json`) ready to run on the
+(`model.yaml` + cropped RGBA `parts/*.webp` + `master.png` + `rig.yaml`) ready to run on the
 native Rust WebGPU transparent desktop overlay:
 
 ```bash
@@ -42,7 +42,7 @@ native Rust WebGPU transparent desktop overlay:
 ## Setup
 
 ```bash
-cd <skill-root>/scripts && npm install          # sharp only (zero Playwright / browser needed)
+cd <skill-root>/scripts && npm install          # sharp and yaml (zero Playwright / browser needed)
 ```
 
 - **API key**: set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for the Google Gemini API.
@@ -162,8 +162,8 @@ Include a concise hand-off note: character package path, tier, call count & cost
   ghost outlines of upper layers onto lower ones.
 - An extra's `removeHint` goes to part layers only, never to `cutout` or `edit-cut` layers (`eyes_closed`,
   `mouth_open`).
-- Keep Ravatar character packages light: `assets/characters/<slug>/` should contain only `model.json`,
-  `parts/*.webp`, `master.png`, and `rig.json` — keep `layers/`, `reports/`, `sheets/`, and `qa/` in the
+- Keep Ravatar character packages light: `assets/characters/<slug>/` should contain only `model.yaml`,
+  `parts/*.webp`, `master.png`, and `rig.yaml` — keep `layers/`, `reports/`, `sheets/`, and `qa/` in the
   separate working folder.
 - Never call the result "official Live2D" or "a Cubism model"; say "Live2D-style desktop avatar" and
   "split into layers by Nano Banana 3".

@@ -34,7 +34,7 @@ pub struct Radii {
     pub ry: f64,
 }
 
-/// Semantic layer role matching Nano Banana 3 separated layers (`model.json`).
+/// Semantic layer role matching Nano Banana 3 separated layers (`model.yaml`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum PartRole {
     BackHair,
@@ -57,7 +57,7 @@ pub enum PartRole {
 }
 
 impl PartRole {
-    /// Parses a `model.json` role string into a typed `PartRole`.
+    /// Parses a `model.yaml` role string into a typed `PartRole`.
     #[must_use]
     pub fn from_role_str(s: &str) -> Self {
         match s {
@@ -160,7 +160,7 @@ impl LocalizedText {
     }
 }
 
-/// Single part layer entry in `model.json`.
+/// Single part layer entry in `model.yaml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartSpec {
     pub id: String,
@@ -178,7 +178,7 @@ pub struct PartSpec {
     pub src: String,
 }
 
-/// Model descriptive metadata from `model.json`.
+/// Model descriptive metadata from `model.yaml`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelMeta {
     #[serde(default)]
@@ -191,7 +191,7 @@ pub struct ModelMeta {
     pub tier: Option<String>,
 }
 
-/// Facial and body calibration landmarks from `model.json`.
+/// Facial and body calibration landmarks from `model.yaml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Landmarks {
     pub head: Rect,
@@ -236,7 +236,7 @@ pub struct Landmarks {
     pub back_hair: Option<Rect>,
 }
 
-/// Optional per-model tuning multipliers (`tuning` block in `model.json`).
+/// Optional per-model tuning multipliers (`tuning` block in `model.yaml`).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Tuning {
     #[serde(rename = "headTurn", default = "default_one")]
@@ -261,7 +261,7 @@ impl Default for Tuning {
     }
 }
 
-/// Top-level `model.json` schema.
+/// Top-level `model.yaml` schema.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModelSpec {
     pub schema: String,

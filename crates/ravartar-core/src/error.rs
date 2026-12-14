@@ -20,6 +20,13 @@ pub enum CoreError {
         source: serde_json::Error,
     },
 
+    #[error("YAML parse error at {path}: {source}")]
+    Yaml {
+        path: PathBuf,
+        #[source]
+        source: serde_yaml::Error,
+    },
+
     #[error("image decode error at {path}: {source}")]
     Image {
         path: PathBuf,
@@ -30,7 +37,7 @@ pub enum CoreError {
     #[error("unsafe relative path for part `{id}`: {src}")]
     UnsafePartPath { id: String, src: String },
 
-    #[error("duplicate part id `{id}` in model.json")]
+    #[error("duplicate part id `{id}` in model.yaml")]
     DuplicatePartId { id: String },
 
     #[error("{message}")]

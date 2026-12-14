@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import sharp from 'sharp';
+import YAML from 'yaml';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = path.resolve(HERE, '..');
@@ -277,9 +278,9 @@ async function main() {
   const shotsDir = path.join(outDir, 'shots');
   await fsp.mkdir(shotsDir, { recursive: true });
 
-  const modelPath = path.join(charDir, 'model.json');
-  if (!fs.existsSync(modelPath)) throw new Error(`Missing model.json at ${modelPath}`);
-  const model = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
+  const modelPath = path.join(charDir, 'model.yaml');
+  if (!fs.existsSync(modelPath)) throw new Error(`Missing model.yaml at ${modelPath}`);
+  const model = YAML.parse(fs.readFileSync(modelPath, 'utf8'));
   const bin = findRavartarBin(v.ravartar);
   const concurrency = Math.max(1, Number(v.concurrency || 4));
   const headCrop = headCropRect(model, 520, 680);

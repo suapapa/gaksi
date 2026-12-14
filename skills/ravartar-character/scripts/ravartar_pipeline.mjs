@@ -3,8 +3,8 @@
  * ravartar-character pipeline
  *
  * One image or one idea -> Nano Banana 3 (Google Gemini API)
- * pixel-registered RGBA part layers -> calibrated rig.json -> Ravatar character
- * package (model.json + parts/*.webp + master.png + rig.json).
+ * pixel-registered RGBA part layers -> calibrated rig.yaml -> Ravatar character
+ * package (model.yaml + parts/*.webp + master.png + rig.yaml).
  *
  * Subcommands (run with --help for flags):
  *   generate   one Nano Banana 3 image (master / normalize pass)
@@ -13,7 +13,7 @@
  *   layers     generate every missing layer in plan.json (parallel, budget-capped)
  *   clean      verify true RGBA, fall back to background keying, drop specks
  *   lock       clip layers to the cutout silhouette, measure drift and holes
- *   calibrate  derive landmarks from layer alphas -> rig.json
+ *   calibrate  derive landmarks from layer alphas -> rig.yaml
  *   audit      static quality gates (FATAL / WARN / PASS) -> reports/audit.json
  *   sheet      layer breakdown + rest composite vs master images
  *   build      crop, WebP-encode, and emit Ravatar character package
@@ -28,6 +28,9 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
+import YAML from 'yaml';
+
+const CHARACTER_SCHEMA = 'ravartar-character/v1';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -513,6 +516,11 @@ function cutEditPatch(edit, master, ellipses, limit = null) {
 }
 function readJSON(p) { return JSON.parse(fs.readFileSync(p, 'utf8')); }
 function writeJSON(p, obj) { fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true }); fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n'); }
+function readYAML(p) { return YAML.parse(fs.readFileSync(p, 'utf8')); }
+function writeYAML(p, obj) {
+  fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true });
+  fs.writeFileSync(p, YAML.stringify(obj, { lineWidth: 0 }));
+}
 
 // ---------------------------------------------------------------------------
 // prepare: pad any image to 3:4 with its border colour, resize onto the master canvas
@@ -962,7 +970,7 @@ async function cmdLock(v) {
 }
 
 // ---------------------------------------------------------------------------
-// calibrate: landmarks from layer alphas -> rig.json
+// calibrate: landmarks from layer alphas -> rig.yaml
 // ---------------------------------------------------------------------------
 async function cmdCalibrate(v) {
   const plan = readJSON(v.plan);
@@ -1025,7 +1033,7 @@ async function cmdCalibrate(v) {
     ...(l.swing != null ? { swing: l.swing } : {}),
   }));
   const rig = {
-    schema: 'evolink-live2d/v1',
+    schema: CHARACTER_SCHEMA,
     width: MASTER_W,
     height: MASTER_H,
     meta: {
@@ -1039,8 +1047,8 @@ async function cmdCalibrate(v) {
     tuning: { headTurn: 1, hairSwing: 1, breath: 1, ...(profile.tuning || {}) },
     problems,
   };
-  writeJSON(path.resolve(base, v.out || 'rig.json'), rig);
-  console.log(`rig.json written: ${parts.length} parts; head ${head.w}x${head.h} at (${head.x},${head.y}); problems: ${problems.length ? problems.join('; ') : 'none'}`);
+  writeYAML(path.resolve(base, v.out || 'rig.yaml'), rig);
+  console.log(`rig.yaml written: ${parts.length} parts; head ${head.w}x${head.h} at (${head.x},${head.y}); problems: ${problems.length ? problems.join('; ') : 'none'}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,7 +1057,7 @@ async function cmdCalibrate(v) {
 async function cmdAudit(v) {
   const base = path.resolve(v.dir || '.');
   const plan = readJSON(path.join(base, 'plan.json'));
-  const rig = readJSON(path.join(base, 'rig.json'));
+  const rig = readYAML(path.join(base, 'rig.yaml'));
   const clean = fs.existsSync(path.join(base, 'reports/clean.json')) ? readJSON(path.join(base, 'reports/clean.json')) : [];
   const lock = fs.existsSync(path.join(base, 'reports/lock.json')) ? readJSON(path.join(base, 'reports/lock.json')) : null;
   const gates = [];
@@ -1172,13 +1180,13 @@ async function cmdSheet(v) {
 }
 
 // ---------------------------------------------------------------------------
-// build: Ravatar character package (model.json + parts/*.webp + master.png + rig.json)
+// build: Ravatar character package (model.yaml + parts/*.webp + master.png + rig.yaml)
 // ---------------------------------------------------------------------------
 async function cmdBuild(v) {
   const base = path.resolve(v.dir || '.');
-  const rigPath = path.join(base, 'rig.json');
-  if (!fs.existsSync(rigPath)) throw new Error(`Missing rig.json in ${base}`);
-  const rig = readJSON(rigPath);
+  const rigPath = path.join(base, 'rig.yaml');
+  if (!fs.existsSync(rigPath)) throw new Error(`Missing rig.yaml in ${base}`);
+  const rig = readYAML(rigPath);
   const planPath = path.join(base, 'plan.json');
   const plan = fs.existsSync(planPath) ? readJSON(planPath) : null;
   const layerDir = path.resolve(base, v.in || 'layers/locked');
@@ -1235,7 +1243,7 @@ async function cmdBuild(v) {
   const scaledLandmarks = sc(rig.landmarks);
   const tuning = { headTurn: 1, hairSwing: 1, breath: 1, ...(rig.tuning || {}) };
   const model = {
-    schema: rig.schema || 'evolink-live2d/v1',
+    schema: CHARACTER_SCHEMA,
     width: W,
     height: H,
     meta: rig.meta || {},
@@ -1243,10 +1251,10 @@ async function cmdBuild(v) {
     parts,
     tuning,
   };
-  writeJSON(path.join(outDir, 'model.json'), model);
+  writeYAML(path.join(outDir, 'model.yaml'), model);
 
   const outRig = { ...rig, width: W, height: H, landmarks: scaledLandmarks, tuning };
-  writeJSON(path.join(outDir, 'rig.json'), outRig);
+  writeYAML(path.join(outDir, 'rig.yaml'), { ...outRig, schema: CHARACTER_SCHEMA });
 
   const masterSrc = path.resolve(base, v.master || plan?.master || 'master.png');
   if (fs.existsSync(masterSrc)) {
@@ -1280,9 +1288,9 @@ async function cmdValidate(v) {
   const checks = [];
   const add = (id, level, detail) => checks.push({ id, level, detail });
 
-  const modelPath = path.join(dir, 'model.json');
+  const modelPath = path.join(dir, 'model.yaml');
   if (!fs.existsSync(modelPath)) {
-    add('V1', 'FAIL', `missing model.json at ${modelPath}`);
+    add('V1', 'FAIL', `missing model.yaml at ${modelPath}`);
     for (const c of checks) console.log(`  ${c.level.padEnd(4)} ${c.id} ${c.detail}`);
     console.log('validate verdict: FAIL');
     process.exitCode = 3;
@@ -1290,8 +1298,8 @@ async function cmdValidate(v) {
   }
 
   let model;
-  try { model = readJSON(modelPath); } catch (e) {
-    add('V1', 'FAIL', `invalid model.json: ${e.message}`);
+  try { model = readYAML(modelPath); } catch (e) {
+    add('V1', 'FAIL', `invalid model.yaml: ${e.message}`);
     for (const c of checks) console.log(`  ${c.level.padEnd(4)} ${c.id} ${c.detail}`);
     console.log('validate verdict: FAIL');
     process.exitCode = 3;
@@ -1300,7 +1308,7 @@ async function cmdValidate(v) {
 
   const schemaOk = typeof model.schema === 'string' && model.schema.length > 0;
   const dimsOk = isFiniteNum(model.width) && model.width > 0 && isFiniteNum(model.height) && model.height > 0;
-  add('V1', schemaOk && dimsOk ? (model.schema === 'evolink-live2d/v1' ? 'PASS' : 'WARN') : 'FAIL',
+  add('V1', schemaOk && dimsOk ? (model.schema === CHARACTER_SCHEMA ? 'PASS' : 'WARN') : 'FAIL',
     `schema=${model.schema} canvas=${model.width}x${model.height}`);
 
   const L = model.landmarks;

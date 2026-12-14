@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -23,8 +24,10 @@ import {
 } from './rig_core.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const modelPath = path.resolve(__dirname, '../../assets/characters/go-gopher/model.json');
-const model = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
+const require = createRequire(import.meta.url);
+const YAML = require('../../skills/ravartar-character/scripts/node_modules/yaml');
+const modelPath = path.resolve(__dirname, '../../assets/characters/go-gopher/model.yaml');
+const model = YAML.parse(fs.readFileSync(modelPath, 'utf8'));
 
 function approxEqual(a, b, eps = 1e-9, msg = '') {
   assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} !~= ${b} (eps=${eps})`);

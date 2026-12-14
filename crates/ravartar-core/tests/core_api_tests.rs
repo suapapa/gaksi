@@ -96,12 +96,16 @@ fn rejects_unsafe_relative_part_paths() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create temp dir");
 
-    let mut raw_model: Value = serde_json::from_str(
-        &std::fs::read_to_string(gopher_dir().join("model.json")).expect("read model.json"),
+    let mut raw_model: serde_yaml::Value = serde_yaml::from_str(
+        &std::fs::read_to_string(gopher_dir().join("model.yaml")).expect("read model.yaml"),
     )
-    .expect("parse model.json");
-    raw_model["parts"][0]["src"] = json!("../../etc/passwd");
-    std::fs::write(tmp.join("model.json"), raw_model.to_string()).expect("write temp model");
+    .expect("parse model.yaml");
+    raw_model["parts"][0]["src"] = serde_yaml::Value::String("../../etc/passwd".into());
+    std::fs::write(
+        tmp.join("model.yaml"),
+        serde_yaml::to_string(&raw_model).expect("serialize model.yaml"),
+    )
+    .expect("write temp model");
 
     let err = CharacterModel::load(&tmp).expect_err("must reject traversal path");
     assert!(matches!(err, CoreError::UnsafePartPath { .. }));

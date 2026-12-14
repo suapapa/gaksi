@@ -8,10 +8,10 @@ use ravartar_rig::{
 
 fn load_gopher_model() -> ModelSpec {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let model_path = manifest_dir.join("../../assets/characters/go-gopher/model.json");
+    let model_path = manifest_dir.join("../../assets/characters/go-gopher/model.yaml");
     let raw = std::fs::read_to_string(&model_path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", model_path.display()));
-    serde_json::from_str(&raw).expect("valid model.json")
+    serde_yaml::from_str(&raw).expect("valid model.yaml")
 }
 
 #[test]

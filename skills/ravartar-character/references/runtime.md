@@ -3,50 +3,50 @@
 Ravatar (`ravartar`) renders a character package directly via native Rust `wgpu` + `winit` + `egui`
 (zero WebView, zero Tauri/Electron, zero Cubism `.moc3` SDK).
 
-## Character package contract (`model.json`)
+## Character package contract (`model.yaml`)
 
-`build` packages `rig.json`, `layers/locked/*.png`, and `master.png` into a self-contained directory
+`build` packages `rig.yaml`, `layers/locked/*.png`, and `master.png` into a self-contained directory
 discovered by `ravartar-core::discover_characters()` (such as `assets/characters/<slug>/`):
 
-```json
-{
-  "schema": "evolink-live2d/v1",
-  "width": 1752,
-  "height": 2336,
-  "meta": {
-    "name": { "ko": "…", "en": "…", "ja": "…", "zh": "…" },
-    "intro": { "ko": "…", "en": "…", "ja": "…", "zh": "…" },
-    "generatedBy": "Nano Banana 3 via Gemini API",
-    "tier": "standard"
-  },
-  "landmarks": {
-    "head": { "x": 622, "y": 311, "w": 516, "h": 613 },
-    "headCenter": { "x": 880, "y": 629.76 },
-    "face": { "rx": 216.72, "ry": 306.5 },
-    "headPivot": { "x": 880, "y": 899.48 },
-    "eyeLine": 632,
-    "eyeL": { "x": 678, "y": 592, "w": 140, "h": 80 },
-    "eyeR": { "x": 933, "y": 592, "w": 139, "h": 80 },
-    "irisL": { "x": 735, "y": 609, "w": 63, "h": 60 },
-    "irisR": { "x": 953, "y": 609, "w": 64, "h": 60 },
-    "browL": { "x": 677, "y": 546, "w": 146, "h": 30 },
-    "browR": { "x": 924, "y": 545, "w": 147, "h": 28 },
-    "closedL": { "x": 667, "y": 557, "w": 156, "h": 129 },
-    "closedR": { "x": 929, "y": 556, "w": 152, "h": 120 },
-    "mouth": { "x": 811, "y": 798, "w": 131, "h": 37 },
-    "mouthOpen": { "x": 807, "y": 784, "w": 140, "h": 97 },
-    "nose": { "x": 849, "y": 693, "w": 61, "h": 75 },
-    "body": { "x": 434, "y": 837, "w": 885, "h": 1499 },
-    "neckY": 924,
-    "hairTop": 224,
-    "frontHair": { "x": 529, "y": 224, "w": 699, "h": 628 },
-    "backHair": { "x": 530, "y": 234, "w": 697, "h": 719 }
-  },
-  "parts": [
-    { "id": "iris", "role": "iris", "z": 41, "rest": true, "crop": { "x": 729, "y": 603, "w": 294, "h": 73 }, "src": "parts/iris.webp" }
-  ],
-  "tuning": { "headTurn": 1, "hairSwing": 1, "breath": 1 }
-}
+```yaml
+schema: ravartar-character/v1
+width: 1752
+height: 2336
+meta:
+  name: { ko: "…", en: "…", ja: "…", zh: "…" }
+  intro: { ko: "…", en: "…", ja: "…", zh: "…" }
+  generatedBy: Nano Banana 3 via Gemini API
+  tier: standard
+landmarks:
+  head: { x: 622, y: 311, w: 516, h: 613 }
+  headCenter: { x: 880, y: 629.76 }
+  face: { rx: 216.72, ry: 306.5 }
+  headPivot: { x: 880, y: 899.48 }
+  eyeLine: 632
+  eyeL: { x: 678, y: 592, w: 140, h: 80 }
+  eyeR: { x: 933, y: 592, w: 139, h: 80 }
+  irisL: { x: 735, y: 609, w: 63, h: 60 }
+  irisR: { x: 953, y: 609, w: 64, h: 60 }
+  browL: { x: 677, y: 546, w: 146, h: 30 }
+  browR: { x: 924, y: 545, w: 147, h: 28 }
+  closedL: { x: 667, y: 557, w: 156, h: 129 }
+  closedR: { x: 929, y: 556, w: 152, h: 120 }
+  mouth: { x: 811, y: 798, w: 131, h: 37 }
+  mouthOpen: { x: 807, y: 784, w: 140, h: 97 }
+  nose: { x: 849, y: 693, w: 61, h: 75 }
+  body: { x: 434, y: 837, w: 885, h: 1499 }
+  neckY: 924
+  hairTop: 224
+  frontHair: { x: 529, y: 224, w: 699, h: 628 }
+  backHair: { x: 530, y: 234, w: 697, h: 719 }
+parts:
+  - id: iris
+    role: iris
+    z: 41
+    rest: true
+    crop: { x: 729, y: 603, w: 294, h: 73 }
+    src: parts/iris.webp
+tuning: { headTurn: 1, hairSwing: 1, breath: 1 }
 ```
 
 - `L` / `R` mean **screen left and right**, not the character's anatomical left and right.
@@ -101,7 +101,7 @@ Settings (`0.0 ..= 2.0`, UI wind slider `0.0 ..= 1.5`): `breath` (`1.0`), `physi
 - **Shortcuts**: `w` wireframe, `e` exploded layer breakdown, `Space` hop, `Cmd+,` Control Panel,
   `Cmd+Shift+T` Click-Through toggle
 - **Relevant CLI flags**:
-  - `--character <DIR>`: load character package containing `model.json`
+  - `--character <DIR>`: load character package containing `model.yaml`
   - `--control-panel`: open native `egui` control panel (`ko` / `en` / `ja` / `zh`) on startup
   - `--transparent` / `--opaque`: transparent borderless overlay vs opaque window
   - `--headless --api-bind 127.0.0.1:7780`: simulation + localhost REST API without GUI/tray (see `docs/API.md`)

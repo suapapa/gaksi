@@ -21,7 +21,7 @@ use tracing_subscriber::EnvFilter;
     about = "Live2D-style desktop avatar built from Nano Banana 3 separated layers"
 )]
 struct Cli {
-    /// Character slug or directory containing model.json
+    /// Character slug or directory containing model.yaml
     #[arg(long)]
     character: Option<PathBuf>,
 

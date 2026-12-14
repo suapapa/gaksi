@@ -62,7 +62,7 @@ Dependency order is strictly acyclic: **`ravartar-rig` <- `ravartar-core` <- `ra
 
 ### 2.2 `crates/ravartar-core`
 - `#![forbid(unsafe_code)]`.
-- **Asset discovery & loading**: Reads `assets/characters/<slug>/model.json`, decodes WebP textures (`image` crate with `webp` feature) into RGBA8 pixel buffers, and computes premultiplied alpha upload buffers for `wgpu` (matching WebGL's `UNPACK_PREMULTIPLY_ALPHA_WEBGL = true`).
+- **Asset discovery & loading**: Reads `assets/characters/<slug>/model.yaml`, decodes WebP textures (`image` crate with `webp` feature) into RGBA8 pixel buffers, and computes premultiplied alpha upload buffers for `wgpu` (matching WebGL's `UNPACK_PREMULTIPLY_ALPHA_WEBGL = true`).
 - **Concurrency bridge**:
   - `mpsc` / `crossbeam_channel` (or `async_channel`) carrying `RigCommand` from REST API, Tray, and Control UI into the simulation owner.
   - `Arc<RwLock<RigSnapshot>>` updated at the end of each simulation tick (or synchronously inside `--headless` loop) so `GET /api/v1/state` is lock-fast and non-blocking.
@@ -82,8 +82,8 @@ Default runtime assets live under `assets/characters/go-gopher/`:
 
 ```text
 assets/characters/go-gopher/
-├── model.json     # Rig schema ("evolink-live2d/v1"), 1752×2336 canvas, landmarks, tuning, 10 parts
-├── rig.json       # Source calibration output (reference)
+├── model.yaml     # Rig schema ("ravartar-character/v1"), 1752×2336 canvas, landmarks, tuning, 10 parts
+├── rig.yaml       # Source calibration output (reference)
 ├── master.png     # Original 1752×2336 master illustration (reference / thumbnail)
 └── parts/         # 10 cropped RGBA WebP textures
     ├── body.webp
@@ -98,11 +98,11 @@ assets/characters/go-gopher/
     └── scarf.webp
 ```
 
-### `model.json` Contract
-- `width: 1752`, `height: 2336`, `schema: "evolink-live2d/v1"`.
+### `model.yaml` Contract
+- `width: 1752`, `height: 2336`, `schema: "ravartar-character/v1"`.
 - `parts[]`: each item contains `{ id, role, z, rest, crop: { x, y, w, h }, src: "parts/<id>.webp", depth?, swing?, label? }`.
 - `src` uses **relative file paths** (`parts/<id>.webp`), never embedded `data:image/...` URIs.
-- **Multi-character discovery**: On startup, scan `assets/characters/*/` (and optional user data dir `characters/*/`) for directories containing `model.json`, making character switching clean in future waves.
+- **Multi-character discovery**: On startup, scan `assets/characters/*/` (and optional user data dir `characters/*/`) for directories containing `model.yaml`, making character switching clean in future waves.
 
 ---
 
@@ -330,7 +330,7 @@ Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_d
 ### 8.2 CLI Flags (`clap`)
 ```text
 ravartar [OPTIONS]
-  --character <SLUG_OR_DIR>  Character slug or directory containing model.json [default: assets/characters/go-gopher]
+  --character <SLUG_OR_DIR>  Character slug or directory containing model.yaml [default: assets/characters/go-gopher]
   --list-characters     Print discovered character slugs and paths, then exit
   --api-bind <ADDR>     REST API bind address [default: 127.0.0.1:7780]
   --no-api              Disable the REST API server
@@ -352,7 +352,7 @@ ravartar [OPTIONS]
    - `rust-anything build` -> `diff` (100% pass) -> `gate` (PASS)
    - Lift pure math into `crates/ravartar-rig`.
 2. **Wave 2 (`ravartar-core` & REST API Tests)**:
-   - Unit tests for WebP asset decoding, `model.json` parsing, config atomic writes, validation errors (`400`/`404`), bearer auth (`401`), and `axum::Router` `tower::ServiceExt::oneshot` coverage of all 14 endpoints + `POST /api/v1/talk` `ttl_ms` decay.
+   - Unit tests for WebP asset decoding, `model.yaml` parsing, config atomic writes, validation errors (`400`/`404`), bearer auth (`401`), and `axum::Router` `tower::ServiceExt::oneshot` coverage of all 14 endpoints + `POST /api/v1/talk` `ttl_ms` decay.
    - `cargo test --workspace` + `--headless` integration smoke test via HTTP.
 3. **Wave 3–4 (WGSL Renderer, Overlay, Tray & Control Panel)**:
    - Headless/offscreen `wgpu` texture render test comparing resting pose and expressions (`wink`, `smile`, `surprised`, `talk`) against `assets/characters/go-gopher/master.png` / web viewer screenshots.

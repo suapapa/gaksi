@@ -9,7 +9,7 @@
 
 ## Static audit
 
-`node $P audit --dir .` reads `reports/clean.json`, `reports/lock.json` and `rig.json`, writes
+`node $P audit --dir .` reads `reports/clean.json`, `reports/lock.json` and `rig.yaml`, writes
 `reports/audit.json`, and exits with code `3` on any `FATAL`.
 
 | Gate | Check | PASS | WARN | FATAL |
@@ -49,7 +49,7 @@ holes `0.2%`–`0.9%`.
 
 | Gate | Check | PASS | WARN | FAIL |
 | --- | --- | --- | --- | --- |
-| V1 | `model.json` readable, `schema` string, positive finite `width`/`height` | `schema === "evolink-live2d/v1"` | non-default schema string | missing/invalid JSON or bad canvas dims |
+| V1 | `model.yaml` readable, `schema` string, positive finite `width`/`height` | `schema === "ravartar-character/v1"` | non-default schema string | missing/invalid YAML or bad canvas dims |
 | V2 | Required landmarks (`head`, `headCenter`, `face`, `headPivot`, `neckY`) & optional rects/numbers valid | all finite & positive | – | missing or malformed landmark |
 | V3 | Non-empty `parts[]`, unique `id`, valid `crop`, safe relative `src` (no `data:` / `..` / `\`), WebP exists with alpha & exact `crop.w×crop.h` | all parts verified | – | duplicate ID, unsafe path, missing file, no alpha, size mismatch |
 | V4 | `master.png` matches `model.width × model.height` for tray icon crop | exact match | `master.png` absent (falls back to `head_base`) | unreadable or mismatched dimensions |
@@ -81,7 +81,7 @@ node $Q --character <character-dir> --out qa [--ravartar path/to/ravartar] [--sk
 
 ```text
 <work-dir>/
-  master.png  profile.json  plan.json  rig.json  generation-tasks.jsonl
+  master.png  profile.json  plan.json  rig.yaml  generation-tasks.jsonl
   layers/raw/        Nano Banana 3 output (uncropped onto 1752×2336)
   layers/raw_crop/   raw output generated on head crop
   layers/clean/      after clean (RGBA + edit-cut patches)
@@ -96,8 +96,8 @@ node $Q --character <character-dir> --out qa [--ravartar path/to/ravartar] [--sk
 
 ```text
 assets/characters/<slug>/
-  model.json         Runtime schema ("evolink-live2d/v1"), landmarks, tuning, relative part paths
-  rig.json           Calibrated landmarks & metadata reference
+  model.yaml         Runtime schema ("ravartar-character/v1"), landmarks, tuning, relative part paths
+  rig.yaml           Calibrated landmarks & metadata reference
   master.png         1752×2336 reference portrait (used for macOS tray icon head crop)
   parts/*.webp       Cropped RGBA WebP layer textures
 ```

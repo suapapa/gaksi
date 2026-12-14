@@ -6,7 +6,7 @@ Guidance for coding agents working in **Ravatar** — a pure Rust, macOS-first, 
 
 ## Core Product Invariants
 
-1. **Terminology Discipline**: Ravatar renders a **Live2D-style desktop avatar** using **Nano Banana 3 separated layers** (`model.json` + cropped WebP parts). Never refer to it as official Live2D or a Cubism `.moc3` model; no Live2D Cubism SDK is used.
+1. **Terminology Discipline**: Ravatar renders a **Live2D-style desktop avatar** using **Nano Banana 3 separated layers** (`model.yaml` + cropped WebP parts). Never refer to it as official Live2D or a Cubism `.moc3` model; no Live2D Cubism SDK is used.
 2. **Exact Rig Parity**: Mathematical transforms, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and `nose` foreground parallax (`depth = 0.62`) must match [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) and the original web viewer (`../virtuber/.agents/skills/nano-banana-live2d/assets/viewer/runtime.js`).
 3. **Read-Only Reference**: `../virtuber` is a read-only sibling repository; never modify files inside it.
 4. **Zero WebView / Zero Tauri**: Render directly via `wgpu` + `winit` + `egui` (no Electron, Tauri, or embedded browser runtime).
@@ -30,8 +30,8 @@ ravartar/
 ├── assets/
 │   └── characters/
 │       └── go-gopher/                 # Default runtime character assets
-│           ├── model.json             # Rig metadata + 13 part specs (relative WebP paths, no base64)
-│           ├── rig.json               # Source calibration landmarks & part order
+│           ├── model.yaml             # Rig metadata + part specs (relative WebP paths, no base64)
+│           ├── rig.yaml               # Source calibration landmarks & part order
 │           ├── master.png             # Reference master illustration
 │           └── parts/*.webp           # 13 cropped RGBA WebP part textures (~406.7 KB total)
 ├── ref/
@@ -40,7 +40,7 @@ ravartar/
 │       ├── README.md
 │       ├── rig_core.mjs               # 17 pure exported functions (no DOM/WebGL/randomness)
 │       ├── rig_core.d.ts              # Typed contracts for rust-anything bridge
-│       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.json
+│       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.yaml
 ├── crates/
 │   ├── ravartar-rig/                  # Pure math, deformation, physics, presets (verified by rust-anything)
 │   ├── ravartar-core/                 # Asset loader, WebP decode, state/command bus, config, axum REST API

@@ -16,14 +16,14 @@ pub struct DecodedTexture {
     pub premul_rgba8: Vec<u8>,
 }
 
-/// Loaded character layer combining `model.json` metadata and premultiplied RGBA8 pixels.
+/// Loaded character layer combining `model.yaml` metadata and premultiplied RGBA8 pixels.
 #[derive(Clone, Debug)]
 pub struct LoadedPart {
     pub spec: PartSpec,
     pub texture: DecodedTexture,
 }
 
-/// Discovered character summary under `assets/characters/*/model.json`.
+/// Discovered character summary under `assets/characters/*/model.yaml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CharacterEntry {
     pub slug: String,
@@ -33,7 +33,7 @@ pub struct CharacterEntry {
     pub intro: Option<LocalizedText>,
 }
 
-/// Loaded character package (`model.json` + decoded WebP layers + tray thumbnail).
+/// Loaded character package (`model.yaml` + decoded WebP layers + tray thumbnail).
 #[derive(Clone, Debug)]
 pub struct CharacterModel {
     pub slug: String,
@@ -44,15 +44,15 @@ pub struct CharacterModel {
 }
 
 impl CharacterModel {
-    /// Loads `model.json` and all cropped WebP parts from `dir`.
+    /// Loads `model.yaml` and all cropped WebP parts from `dir`.
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, CoreError> {
         let dir = dir.as_ref().to_path_buf();
-        let model_path = dir.join("model.json");
+        let model_path = dir.join("model.yaml");
         let raw = std::fs::read_to_string(&model_path).map_err(|source| CoreError::Io {
             path: model_path.clone(),
             source,
         })?;
-        let spec: ModelSpec = serde_json::from_str(&raw).map_err(|source| CoreError::Json {
+        let spec: ModelSpec = serde_yaml::from_str(&raw).map_err(|source| CoreError::Yaml {
             path: model_path.clone(),
             source,
         })?;
@@ -113,7 +113,7 @@ impl CharacterModel {
     }
 }
 
-/// Scans `search_roots` for subdirectories containing a valid `model.json`.
+/// Scans `search_roots` for subdirectories containing a valid `model.yaml`.
 #[must_use]
 pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
     let mut entries = Vec::new();
@@ -132,11 +132,11 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
             if !seen_dirs.insert(canonical) {
                 continue;
             }
-            let model_path = dir.join("model.json");
+            let model_path = dir.join("model.yaml");
             let Ok(raw) = std::fs::read_to_string(&model_path) else {
                 continue;
             };
-            let Ok(spec) = serde_json::from_str::<ModelSpec>(&raw) else {
+            let Ok(spec) = serde_yaml::from_str::<ModelSpec>(&raw) else {
                 continue;
             };
             let slug = dir
@@ -219,7 +219,7 @@ pub fn discover_characters_with_active(
     entries
 }
 
-/// Resolves a character slug or directory path to a directory containing `model.json`.
+/// Resolves a character slug or directory path to a directory containing `model.yaml`.
 pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<PathBuf, CoreError> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
@@ -230,7 +230,7 @@ pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<P
     }
 
     let direct = PathBuf::from(trimmed);
-    if direct.join("model.json").is_file() {
+    if direct.join("model.yaml").is_file() {
         return Ok(direct);
     }
 
@@ -252,7 +252,7 @@ pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<P
     if is_safe_relative_path(trimmed) {
         for root in search_roots {
             let candidate = root.join(trimmed);
-            if candidate.join("model.json").is_file() {
+            if candidate.join("model.yaml").is_file() {
                 return Ok(candidate);
             }
         }

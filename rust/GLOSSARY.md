@@ -2,7 +2,7 @@
 
 | Original JS / Viewer Term | Meaning | Rust Target (`crate::module::Type`) |
 | --- | --- | --- |
-| `window.__MODEL__` / `model.json` | Parsed character rig spec, landmarks, tuning, and cropped parts | `ravartar_core::model::CharacterModel` |
+| `window.__MODEL__` / `model.yaml` | Parsed character rig spec, landmarks, tuning, and cropped parts | `ravartar_core::model::CharacterModel` |
 | `PartSpec` (`M.parts[]`) | Individual layer metadata (`id`, `role`, `z`, `crop`, `depth`, `swing`, `src`) | `ravartar_rig::types::PartSpec` |
 | `PartRole` (`role`) | Semantic layer role (`back_hair`, `body`, `arm`, `head_base`, `eye_white`, `iris`, `eyes_closed`, `brows`, `nose`, `mouth_closed`, `mouth_open`, `front_hair`, `hair_tail`, `side_lock`, `accessory_head`, `accessory_body`) | `ravartar_rig::types::PartRole` |
 | `Landmarks` (`L`) | Facial & torso pixel coordinates (`head`, `headCenter`, `face`, `headPivot`, `eyeL/R`, `irisL/R`, `browL/R`, `closedL/R`, `mouth`, `mouthOpen`, `nose`, `neckY`, `frontHair`, `backHair`) | `ravartar_rig::types::Landmarks` |
