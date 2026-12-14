@@ -194,7 +194,7 @@ impl ControlPanelWindow {
                             ui.set_max_width(content_width);
 
                             draw_header(ui, model, characters, lang, fps, sim, &mut out);
-                            draw_overlay(ui, win_state, lang, &mut out);
+                            draw_overlay(ui, win_state, sim, lang, &mut out);
                             draw_expressions(ui, sim, lang, &mut out);
                             draw_motions(ui, sim, lang, &mut out);
                             draw_behavior(ui, sim, lang, &mut out);
@@ -426,6 +426,7 @@ fn draw_header(
 fn draw_overlay(
     ui: &mut egui::Ui,
     win_state: &WindowState,
+    sim: &RigSimulation,
     lang: Lang,
     out: &mut ControlPanelOutput,
 ) {
@@ -442,6 +443,28 @@ fn draw_overlay(
                 }));
             },
         );
+
+        ui.add_space(2.0);
+        ui.label(RichText::new(tr(lang, "tb_bg")).small().color(TEXT_MUTED));
+        ui.horizontal_wrapped(|ui| {
+            for bg in BackgroundMode::ALL {
+                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
+                    out.commands.push(RigCommand::PatchToggles {
+                        mode: None,
+                        blink: None,
+                        breath: None,
+                        physics: None,
+                        idle: None,
+                        wire: None,
+                        layers: None,
+                        bg: Some(bg),
+                        global_cursor: None,
+                    });
+                }
+            }
+        });
+        ui.add_space(2.0);
+
         overlay_toggle(
             ui,
             win_state.click_through,
@@ -681,26 +704,6 @@ fn draw_behavior(ui: &mut egui::Ui, sim: &RigSimulation, lang: Lang, out: &mut C
                     view: true,
                     params: false,
                 });
-            }
-        });
-
-        ui.add_space(2.0);
-        ui.label(RichText::new(tr(lang, "tb_bg")).small().color(TEXT_MUTED));
-        ui.horizontal_wrapped(|ui| {
-            for bg in BackgroundMode::ALL {
-                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
-                    out.commands.push(RigCommand::PatchToggles {
-                        mode: None,
-                        blink: None,
-                        breath: None,
-                        physics: None,
-                        idle: None,
-                        wire: None,
-                        layers: None,
-                        bg: Some(bg),
-                        global_cursor: None,
-                    });
-                }
             }
         });
     });
