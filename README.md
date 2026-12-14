@@ -1,3 +1,5 @@
+<img src="packaging/macos/app-icon.svg" alt="Ravatar" width="96" height="96" />
+
 # Ravatar
 
 Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application built on **Nano Banana 3 separated layers** (`model.yaml` + cropped RGBA WebP parts), featuring a borderless transparent desktop overlay, macOS menu bar tray, native `egui` control panel, and localhost `axum` REST API.
@@ -9,6 +11,47 @@ Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application b
 - [`crates/ravatar-rig`](crates/ravatar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
 - [`crates/ravatar-core`](crates/ravatar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
 - [`crates/ravatar-app`](crates/ravatar-app): Native `ravatar` binary using `wgpu`, `winit`, `egui`, `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
+
+## Install (Homebrew)
+
+Homebrew 6+ requires [tap trust](https://docs.brew.sh/Tap-Trust) before evaluating Ruby casks in a third-party tap. One-line install (trusts only this cask) is recommended:
+
+```sh
+brew install --cask suapapa/tools/ravatar
+```
+
+Or tap and trust explicitly:
+
+```sh
+brew tap suapapa/tools
+brew trust --cask suapapa/tools/ravatar
+brew install --cask ravatar
+```
+
+This installs `/Applications/Ravatar.app` (with `go-gopher` bundled inside `Contents/Resources/assets/characters/`) and links the `ravatar` CLI binary into your Homebrew `bin` directory.
+
+Update:
+
+```sh
+brew upgrade --cask ravatar
+```
+
+Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to build, codesign, notarize DMGs (`arm64` + `x86_64`), and update `Casks/ravatar.rb` in [`suapapa/homebrew-tools`](https://github.com/suapapa/homebrew-tools).
+
+## Build & Packaging (`Makefile`)
+
+```sh
+make dev           # Run debug build (cargo run -p ravatar-app)
+make check         # cargo fmt --all --check + cargo clippy (-D warnings)
+make test          # Run workspace tests
+make icon          # Regenerate packaging/macos/AppIcon.icns from app-icon.svg
+make app           # Build release binary, bundle dist/Ravatar.app, and codesign
+make install       # Install dist/Ravatar.app to /Applications
+make package       # Build, sign .app, and create dist/Ravatar-<version>-<arch>.dmg
+make signing-info  # Show keychain signing identities and certificate paths
+```
+
+See [`docs/PACKAGING.md`](docs/PACKAGING.md) for signing, notarization, and Homebrew tap update instructions.
 
 ## Quick Start
 
@@ -29,18 +72,20 @@ cargo build --release -p ravatar-app
 ./target/release/ravatar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
 ```
 
-## CLI Flags
+## CLI Flags & In-App Settings (`Cmd+,`)
 
-- `--character <SLUG_OR_DIR>` — Character slug or directory containing `model.yaml` (default: `assets/characters/go-gopher`). Switch later from the control panel, tray menu, or `POST /api/v1/character`.
+Most startup flags can also be configured interactively from the **Settings** tab in the Control Panel (accessible from the menu bar tray **Settings… (`Cmd+,`)** or shortcut `Cmd+,`), which hot-reloads REST/gRPC servers and persists changes to `config.json`:
+
+- `--character <SLUG_OR_DIR>` — Character slug or directory containing `model.yaml` (default: `go-gopher`). Switch or load custom paths from Control Panel / Settings, tray menu, or `POST /api/v1/character`.
 - `--list-characters` — Print discovered character slugs and paths, then exit
-- `--api-bind <ADDR>` — REST API bind address (default: `127.0.0.1:7780`)
-- `--no-api` — Disable the REST API server. gRPC is disabled too unless `--grpc-bind` is set
-- `--grpc-bind <ADDR>` — gRPC API bind address (default: `127.0.0.1:7781`)
-- `--no-grpc` — Disable the gRPC API server
-- `--api-cors` — Enable permissive CORS headers
+- `--api-bind <ADDR>` — REST API bind address (default: `127.0.0.1:7780`, configurable in Settings)
+- `--no-api` — Disable the REST API server (and gRPC unless `--grpc-bind` is set). Can also be toggled in Settings.
+- `--grpc-bind <ADDR>` — gRPC API bind address (default: `127.0.0.1:7781`, configurable in Settings)
+- `--no-grpc` — Disable the gRPC API server (also toggleable in Settings)
+- `--api-cors` — Enable permissive CORS headers (also toggleable in Settings)
 - `--headless` — Run rig simulation and REST API without GUI or system tray
-- `--control-panel` — Open the native `egui` control panel immediately on startup
-- `--transparent` / `--opaque` — Start in transparent character-only overlay or opaque window mode
+- `--control-panel` — Open the native `egui` control panel immediately on startup (persisted option available in Settings)
+- `--transparent` / `--opaque` — Start in transparent character-only overlay or opaque window mode (also toggleable in Settings)
 - `--render-snapshot <PATH>` — Render a single offscreen PNG snapshot and exit (`--snapshot-expr`, `--snapshot-params`, `--snapshot-bg`, `--snapshot-wire`, `--snapshot-layers`, `--snapshot-width`, `--snapshot-height`)
 
 ## Avatar Interactions & Shortcuts

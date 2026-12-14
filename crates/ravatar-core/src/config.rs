@@ -32,6 +32,7 @@ pub struct WindowConfig {
     pub global_cursor: bool,
     pub ignore_keyboard: bool,
     pub ignore_mouse_follow: bool,
+    pub open_control_panel_on_startup: bool,
     pub bg: BackgroundMode,
     pub window_drag_mode: WindowDragMode,
 }
@@ -50,6 +51,7 @@ impl Default for WindowConfig {
             global_cursor: true,
             ignore_keyboard: false,
             ignore_mouse_follow: false,
+            open_control_panel_on_startup: false,
             bg: BackgroundMode::Transparent,
             window_drag_mode: WindowDragMode::Window,
         }

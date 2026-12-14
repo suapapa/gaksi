@@ -1,0 +1,237 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v0.1.2). Creates the tag on the default branch if missing."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-14 was retired 2026-11-02; arm64 -> macos-15, intel -> macos-15-intel
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: meta
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v${TAG}" ;;
+          esac
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.arch }}
+          cache-targets: true
+
+      - name: Run checks and tests
+        run: |
+          make check
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            make test
+          else
+            cargo test -p ravatar-rig -p ravatar-core
+            cargo test -p ravatar-app --lib --bins
+          fi
+          cargo run -p ravatar-app -- --version
+          cargo run -p ravatar-app -- --list-characters
+
+      - name: Import Developer ID certificate
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.MACOS_SIGN_P12 }}
+          p12-password: ${{ secrets.MACOS_SIGN_P12_PASSWORD }}
+
+      - name: Resolve codesign identity
+        run: |
+          set -euo pipefail
+          IDENTITY="$(security find-identity -v -p codesigning \
+            | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' \
+            | head -n 1)"
+          if [ -z "$IDENTITY" ]; then
+            echo "Developer ID Application identity not found in keychain"
+            security find-identity -v -p codesigning || true
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "Using identity: $IDENTITY"
+
+      - name: Write App Store Connect API key
+        run: |
+          printf '%s' "${{ secrets.MACOS_NOTARY_KEY }}" > /tmp/notary.p8
+          chmod 600 /tmp/notary.p8
+
+      - name: Build, sign, package, notarize
+        env:
+          SIGN_IDENTITY: ${{ env.SIGN_IDENTITY }}
+          NOTARY_KEY: /tmp/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: make release VERSION="${VERSION}"
+
+      - name: Cleanup temporary notary key
+        if: always()
+        run: rm -f /tmp/notary.p8
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ravatar-${{ matrix.arch }}
+          path: |
+            dist/Ravatar-*-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  publish:
+    name: publish release + homebrew cask
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: meta
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v${TAG}" ;;
+          esac
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure tag exists
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists"
+          else
+            git tag "$TAG" "${{ github.sha }}"
+            git push origin "$TAG"
+          fi
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ravatar-*
+          merge-multiple: true
+
+      - name: Stage release assets
+        id: assets
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          shopt -s nullglob
+          mv artifacts/Ravatar-"${VERSION}"-*.dmg dist/ 2>/dev/null || true
+          ls -la dist
+
+          ARM_DMG="dist/Ravatar-${VERSION}-arm64.dmg"
+          INTEL_DMG="dist/Ravatar-${VERSION}-x86_64.dmg"
+          if [ ! -f "$ARM_DMG" ]; then
+            echo "Missing required asset: $ARM_DMG"
+            exit 1
+          fi
+
+          echo "arm_dmg=$ARM_DMG" >> "$GITHUB_OUTPUT"
+          if [ -f "$INTEL_DMG" ]; then
+            echo "intel_dmg=$INTEL_DMG" >> "$GITHUB_OUTPUT"
+            echo "has_intel=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "intel_dmg=" >> "$GITHUB_OUTPUT"
+            echo "has_intel=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ASSETS=(dist/Ravatar-"${VERSION}"-*.dmg)
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No release assets found under dist/ for ${VERSION}"
+            ls -la dist || true
+            exit 1
+          fi
+          echo "Uploading assets:"
+          printf '  %s\n' "${ASSETS[@]}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --title "Ravatar ${VERSION}" \
+              --generate-notes
+          fi
+
+      - name: Update suapapa/homebrew-tools cask
+        env:
+          # PAT with contents:write on suapapa/homebrew-tools (not GITHUB_TOKEN).
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          ARM_DMG: ${{ steps.assets.outputs.arm_dmg }}
+          INTEL_DMG: ${{ steps.assets.outputs.intel_dmg }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOMEBREW_TAP_GITHUB_TOKEN}" ]; then
+            echo "Missing secret HOMEBREW_TAP_GITHUB_TOKEN (needs write access to suapapa/homebrew-tools)" >&2
+            exit 1
+          fi
+          ./scripts/update-homebrew-cask.sh "$VERSION" "$ARM_DMG" ${INTEL_DMG:+"$INTEL_DMG"}

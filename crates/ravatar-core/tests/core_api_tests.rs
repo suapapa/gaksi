@@ -9,8 +9,8 @@ use axum::http::{Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use ravatar_core::headless::spawn_headless_worker;
 use ravatar_core::{
-    ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, build_router,
-    discover_characters, resolve_character_dir,
+    ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, WindowDragMode, build_router,
+    character_search_roots_for_exe, discover_characters, resolve_character_dir,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -125,12 +125,45 @@ fn atomic_config_roundtrip() {
     cfg.window.click_through = true;
     cfg.window.ignore_keyboard = true;
     cfg.window.ignore_mouse_follow = true;
+    cfg.window.open_control_panel_on_startup = true;
+    cfg.window.window_drag_mode = WindowDragMode::Pan;
     cfg.window.x = Some(123);
+    cfg.api.enabled = false;
+    cfg.api.bind_addr = "127.0.0.1:7880".to_owned();
+    cfg.api.cors_enabled = true;
+    cfg.api.api_token = Some("roundtrip-token".to_owned());
+    cfg.api.grpc_enabled = false;
+    cfg.api.grpc_bind_addr = "127.0.0.1:7881".to_owned();
     cfg.save_atomic(&tmp).expect("atomic save");
 
     let loaded = AppConfig::load_from(&tmp).expect("reload config");
     assert_eq!(loaded, cfg);
     let _ = std::fs::remove_file(&tmp);
+}
+
+#[test]
+fn discovers_characters_inside_macos_app_bundle_resources() {
+    let tmp = std::env::temp_dir().join(format!("ravatar_bundle_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    let exe_dir = tmp.join("Ravatar.app/Contents/MacOS");
+    let exe_path = exe_dir.join("ravatar");
+    let bundled_gopher = tmp.join("Ravatar.app/Contents/Resources/assets/characters/go-gopher");
+    std::fs::create_dir_all(&exe_dir).expect("create MacOS dir");
+    std::fs::write(&exe_path, b"").expect("write dummy exe");
+    copy_dir_all(&gopher_dir(), &bundled_gopher);
+
+    let roots = character_search_roots_for_exe(Some(&exe_path), None);
+    let discovered = discover_characters(&roots);
+    assert!(
+        discovered
+            .iter()
+            .any(|c| c.slug == "go-gopher"
+                && c.dir.ends_with("Resources/assets/characters/go-gopher")),
+        "expected go-gopher inside Contents/Resources/assets/characters, got {discovered:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[tokio::test]

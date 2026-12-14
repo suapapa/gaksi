@@ -8,8 +8,9 @@ use image::RgbaImage;
 use ravatar_app::app::{GuiOptions, run_gui};
 use ravatar_app::renderer::AvatarRenderer;
 use ravatar_core::{
-    ApiContext, AppConfig, CharacterModel, HeadlessConfig, default_character_search_roots,
-    default_config_path, discover_characters, resolve_character_dir, run_headless,
+    ApiConfig, ApiContext, AppConfig, CharacterModel, HeadlessConfig,
+    default_character_search_roots, default_config_path, discover_characters,
+    resolve_character_dir, run_headless,
 };
 use ravatar_rig::{BackgroundMode, ExpressionId, ParamKey, RigMode, RigSimulation};
 use tracing_subscriber::EnvFilter;
@@ -17,7 +18,7 @@ use tracing_subscriber::EnvFilter;
 #[derive(Debug, Parser)]
 #[command(
     name = "ravatar",
-    version,
+    version = env!("RAVATAR_GIT_VERSION"),
     about = "Live2D-style desktop avatar built from Nano Banana 3 separated layers"
 )]
 struct Cli {
@@ -121,7 +122,7 @@ fn main() -> Result<()> {
         None => AppConfig::default(),
     };
 
-    if let Some(dir) = cli.character {
+    if let Some(dir) = cli.character.as_ref() {
         let target = dir.to_string_lossy();
         config.character_dir = resolve_character_dir(&target, &search_roots)
             .with_context(|| format!("resolve character `{}`", dir.display()))?;
@@ -216,39 +217,11 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    let bind_addr = if cli.no_api || (!config.api.enabled && cli.api_bind.is_none()) {
-        None
-    } else if let Some(addr) = cli.api_bind {
-        Some(addr)
-    } else {
-        let parsed: SocketAddr = config.api.bind_addr.parse().with_context(|| {
-            format!(
-                "invalid configured api.bind_addr `{}`",
-                config.api.bind_addr
-            )
-        })?;
-        Some(parsed)
-    };
-
-    let api_disabled = cli.no_api || (!config.api.enabled && cli.api_bind.is_none());
-    let grpc_bind = if cli.no_grpc || (!config.api.grpc_enabled && cli.grpc_bind.is_none()) {
-        None
-    } else if let Some(addr) = cli.grpc_bind {
-        Some(addr)
-    } else if api_disabled {
-        None
-    } else {
-        let parsed: SocketAddr = config.api.grpc_bind_addr.parse().with_context(|| {
-            format!(
-                "invalid configured api.grpc_bind_addr `{}`",
-                config.api.grpc_bind_addr
-            )
-        })?;
-        Some(parsed)
-    };
+    let (bind_addr, grpc_bind, startup_server_error) =
+        resolve_server_addrs(&cli, &config.api, cli.headless)?;
 
     let auth_token = ApiContext::resolve_token(config.api.api_token.as_deref());
-    let version = env!("CARGO_PKG_VERSION").to_owned();
+    let version = env!("RAVATAR_GIT_VERSION").to_owned();
 
     if cli.headless {
         if bind_addr.is_none() && grpc_bind.is_none() {
@@ -273,9 +246,74 @@ fn main() -> Result<()> {
         grpc_bind,
         api_cors: config.api.cors_enabled,
         api_token: auth_token,
-        open_control_panel: cli.control_panel,
+        open_control_panel: cli.control_panel || config.window.open_control_panel_on_startup,
+        startup_server_error,
         version,
     })
+}
+
+fn resolve_server_addrs(
+    cli: &Cli,
+    api_cfg: &ApiConfig,
+    strict: bool,
+) -> Result<(Option<SocketAddr>, Option<SocketAddr>, Option<String>)> {
+    let mut warnings = Vec::new();
+
+    let bind_addr = if cli.no_api || (!api_cfg.enabled && cli.api_bind.is_none()) {
+        None
+    } else if let Some(addr) = cli.api_bind {
+        Some(addr)
+    } else {
+        match api_cfg.bind_addr.parse::<SocketAddr>() {
+            Ok(parsed) => Some(parsed),
+            Err(err) if !strict => {
+                let msg = format!(
+                    "invalid configured api.bind_addr `{}`: {err}",
+                    api_cfg.bind_addr
+                );
+                tracing::warn!("{msg}");
+                warnings.push(msg);
+                None
+            }
+            Err(err) => {
+                return Err(err).with_context(|| {
+                    format!("invalid configured api.bind_addr `{}`", api_cfg.bind_addr)
+                });
+            }
+        }
+    };
+
+    let grpc_bind = if cli.no_grpc || (!api_cfg.grpc_enabled && cli.grpc_bind.is_none()) {
+        None
+    } else if let Some(addr) = cli.grpc_bind {
+        Some(addr)
+    } else if cli.no_api {
+        None
+    } else {
+        match api_cfg.grpc_bind_addr.parse::<SocketAddr>() {
+            Ok(parsed) => Some(parsed),
+            Err(err) if !strict => {
+                let msg = format!(
+                    "invalid configured api.grpc_bind_addr `{}`: {err}",
+                    api_cfg.grpc_bind_addr
+                );
+                tracing::warn!("{msg}");
+                warnings.push(msg);
+                None
+            }
+            Err(err) => {
+                return Err(err).with_context(|| {
+                    format!(
+                        "invalid configured api.grpc_bind_addr `{}`",
+                        api_cfg.grpc_bind_addr
+                    )
+                });
+            }
+        }
+    };
+
+    let startup_error = (!warnings.is_empty()).then(|| warnings.join("\n"));
+    Ok((bind_addr, grpc_bind, startup_error))
 }
 
 fn parse_snapshot_params(raw: &str) -> Result<Vec<(ParamKey, f64)>> {
@@ -327,5 +365,50 @@ mod tests {
         assert!(parse_snapshot_params(r#"{"eyeL": 1.3}"#).is_err());
         assert!(parse_snapshot_params(r#"{"az": -20.0}"#).is_err());
         assert!(parse_snapshot_params("not json").is_err());
+    }
+
+    #[test]
+    fn resolve_server_addrs_handles_config_and_cli_overrides() {
+        let mut api_cfg = ApiConfig {
+            enabled: false,
+            grpc_enabled: true,
+            ..ApiConfig::default()
+        };
+
+        // Persisted REST=false + gRPC=true should keep gRPC enabled.
+        let cli_default = Cli::try_parse_from(["ravatar"]).expect("parse default cli");
+        let (rest, grpc, err) =
+            resolve_server_addrs(&cli_default, &api_cfg, false).expect("resolve succeeds");
+        assert_eq!(rest, None);
+        assert_eq!(grpc, Some("127.0.0.1:7781".parse().expect("valid addr")));
+        assert!(err.is_none());
+
+        // `--no-api` without `--grpc-bind` disables both REST and gRPC.
+        api_cfg.enabled = true;
+        let cli_no_api = Cli::try_parse_from(["ravatar", "--no-api"]).expect("parse --no-api");
+        let (rest, grpc, err) =
+            resolve_server_addrs(&cli_no_api, &api_cfg, false).expect("resolve succeeds");
+        assert_eq!(rest, None);
+        assert_eq!(grpc, None);
+        assert!(err.is_none());
+
+        // `--no-api --grpc-bind 0.0.0.0:9999` keeps gRPC on the explicit address.
+        let cli_grpc_only =
+            Cli::try_parse_from(["ravatar", "--no-api", "--grpc-bind", "0.0.0.0:9999"])
+                .expect("parse --no-api --grpc-bind");
+        let (rest, grpc, err) =
+            resolve_server_addrs(&cli_grpc_only, &api_cfg, false).expect("resolve succeeds");
+        assert_eq!(rest, None);
+        assert_eq!(grpc, Some("0.0.0.0:9999".parse().expect("valid addr")));
+        assert!(err.is_none());
+
+        // Invalid config address is non-fatal in GUI mode and fatal in headless mode.
+        api_cfg.bind_addr = "not-an-addr".to_owned();
+        let (rest, grpc, err) =
+            resolve_server_addrs(&cli_default, &api_cfg, false).expect("gui mode non-fatal");
+        assert_eq!(rest, None);
+        assert_eq!(grpc, Some("127.0.0.1:7781".parse().expect("valid addr")));
+        assert!(err.is_some());
+        assert!(resolve_server_addrs(&cli_default, &api_cfg, true).is_err());
     }
 }

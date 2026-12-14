@@ -753,6 +753,7 @@ impl Ravatar for RavatarGrpc {
             pan_y: req.pan_y,
             ignore_keyboard: req.ignore_keyboard,
             ignore_mouse_follow: req.ignore_mouse_follow,
+            ..Default::default()
         };
         let snap = self
             .ctx

@@ -157,23 +157,44 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
     entries
 }
 
+/// Returns the platform-appropriate user characters directory (`io.ravatar.ravatar/characters`).
+#[must_use]
+pub fn default_user_characters_dir() -> Option<PathBuf> {
+    directories::ProjectDirs::from("io", "ravatar", "ravatar")
+        .map(|proj| proj.data_dir().join("characters"))
+}
+
 /// Returns ordered, deduplicated character search roots (`assets/characters`, executable ancestors,
 /// user data dir, and the active character's parent directory).
 #[must_use]
 pub fn default_character_search_roots(active_dir: Option<&Path>) -> Vec<PathBuf> {
+    let exe = std::env::current_exe().ok();
+    character_search_roots_for_exe(exe.as_deref(), active_dir)
+}
+
+/// Resolves ordered, deduplicated character search roots for a specific executable path.
+#[must_use]
+pub fn character_search_roots_for_exe(
+    exe: Option<&Path>,
+    active_dir: Option<&Path>,
+) -> Vec<PathBuf> {
     let mut candidates = vec![PathBuf::from("assets/characters")];
 
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1).take(4) {
-            let candidate = ancestor.join("assets/characters");
-            if candidate.is_dir() {
-                candidates.push(candidate);
+    if let Some(exe_path) = exe {
+        let resolved_exe =
+            std::fs::canonicalize(exe_path).unwrap_or_else(|_| exe_path.to_path_buf());
+        for ancestor in resolved_exe.ancestors().skip(1).take(4) {
+            for rel in ["assets/characters", "Resources/assets/characters"] {
+                let candidate = ancestor.join(rel);
+                if candidate.is_dir() {
+                    candidates.push(candidate);
+                }
             }
         }
     }
 
-    if let Some(proj) = directories::ProjectDirs::from("io", "ravatar", "ravatar") {
-        candidates.push(proj.data_dir().join("characters"));
+    if let Some(user_dir) = default_user_characters_dir() {
+        candidates.push(user_dir);
     }
 
     if let Some(parent) = active_dir.and_then(Path::parent)

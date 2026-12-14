@@ -17,8 +17,9 @@ pub use error::CoreError;
 pub use grpc::GrpcServer;
 pub use headless::{HeadlessConfig, run_headless};
 pub use model::{
-    CharacterEntry, CharacterModel, DecodedTexture, LoadedPart, default_character_search_roots,
-    discover_characters, discover_characters_with_active, resolve_character_dir,
+    CharacterEntry, CharacterModel, DecodedTexture, LoadedPart, character_search_roots_for_exe,
+    default_character_search_roots, default_user_characters_dir, discover_characters,
+    discover_characters_with_active, resolve_character_dir,
 };
 pub use state::{
     CommandEnvelope, CommandOutcome, ModelSummary, NoopNotifier, PartSummary,

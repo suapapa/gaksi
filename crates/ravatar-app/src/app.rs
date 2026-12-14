@@ -6,10 +6,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use crossbeam_channel::{Receiver, Sender};
 use ravatar_core::{
-    ApiContext, ApiServer, AppConfig, CharacterEntry, CharacterModel, CommandEnvelope, CoreError,
-    GrpcServer, ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode, WindowPatch,
-    WindowState, apply_command, build_snapshot, default_character_search_roots,
-    discover_characters_with_active, reset_sim_for_new_model, resolve_character_dir,
+    ApiConfig, ApiContext, ApiServer, AppConfig, CharacterEntry, CharacterModel, CommandEnvelope,
+    CoreError, GrpcServer, ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode,
+    WindowPatch, WindowState, apply_command, build_snapshot, default_character_search_roots,
+    default_user_characters_dir, discover_characters_with_active, reset_sim_for_new_model,
+    resolve_character_dir,
 };
 use ravatar_rig::{MotionId, PointerInput, RigMode, RigSimulation};
 use tray_icon::TrayIconEvent;
@@ -25,7 +26,7 @@ use crate::i18n::{Lang, character_display_name};
 use crate::platform;
 use crate::renderer::AvatarRenderer;
 use crate::tray::{RavatarTray, TrayAction};
-use crate::ui::ControlPanelWindow;
+use crate::ui::{ControlPanelWindow, PanelTab, RuntimeServerStatus, ServerNotice};
 
 /// GUI launch options resolved from `config.json` and CLI flags.
 pub struct GuiOptions {
@@ -37,6 +38,7 @@ pub struct GuiOptions {
     pub api_cors: bool,
     pub api_token: Option<String>,
     pub open_control_panel: bool,
+    pub startup_server_error: Option<String>,
     pub version: String,
 }
 
@@ -89,6 +91,12 @@ struct RavatarApp {
     api_server: Option<ApiServer>,
     grpc_server: Option<GrpcServer>,
     api_url: Option<String>,
+    grpc_addr: Option<String>,
+    active_api_config: ApiConfig,
+    env_token_override: bool,
+    user_characters_dir: Option<PathBuf>,
+    server_notice: Option<ServerNotice>,
+    character_error: Option<String>,
     gpu: Option<GpuContext>,
     avatar: Option<AvatarSurface>,
     panel: Option<ControlPanelWindow>,
@@ -126,6 +134,23 @@ impl RavatarApp {
         let model_summary = Arc::new(RwLock::new(ModelSummary::from_model(&opts.model)));
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
 
+        let active_api_config = ApiConfig {
+            enabled: opts.api_bind.is_some(),
+            bind_addr: opts
+                .api_bind
+                .map_or_else(|| opts.config.api.bind_addr.clone(), |a| a.to_string()),
+            cors_enabled: opts.api_cors,
+            api_token: opts.config.api.api_token.clone(),
+            grpc_enabled: opts.grpc_bind.is_some(),
+            grpc_bind_addr: opts
+                .grpc_bind
+                .map_or_else(|| opts.config.api.grpc_bind_addr.clone(), |a| a.to_string()),
+        };
+        let env_token_override =
+            std::env::var("RAVATAR_API_TOKEN").is_ok_and(|val| !val.is_empty());
+        let user_characters_dir = default_user_characters_dir();
+        let server_notice = opts.startup_server_error.clone().map(ServerNotice::Error);
+
         let last_applied_transparent = win_state.transparent_overlay;
         let last_applied_click_through = win_state.click_through;
         let last_applied_always_on_top = win_state.always_on_top;
@@ -147,6 +172,12 @@ impl RavatarApp {
             api_server: None,
             grpc_server: None,
             api_url: None,
+            grpc_addr: None,
+            active_api_config,
+            env_token_override,
+            user_characters_dir,
+            server_notice,
+            character_error: None,
             gpu: None,
             avatar: None,
             panel: None,
@@ -278,35 +309,43 @@ impl RavatarApp {
             renderer,
         });
 
-        let make_ctx = || ApiContext {
-            version: self.opts.version.clone(),
-            headless: false,
-            model_summary: Arc::clone(&self.model_summary),
-            characters: Arc::clone(&self.characters),
-            search_roots: self.search_roots.clone(),
-            snapshot: Arc::clone(&self.snapshot),
-            cmd_tx: self.cmd_tx.clone(),
-            notifier: Arc::new(EventLoopWakeNotifier {
-                proxy: self.proxy.clone(),
-            }),
-            auth_token: self.opts.api_token.clone(),
-            cors_enabled: self.opts.api_cors,
-        };
+        let mut startup_errors = Vec::new();
+        if let Some(prev) = self.opts.startup_server_error.take() {
+            startup_errors.push(prev);
+        }
 
         if let Some(bind_addr) = self.opts.api_bind {
-            let server =
-                ApiServer::start(bind_addr, make_ctx()).context("start local REST API server")?;
-            let url = format!("http://{}", server.local_addr);
-            tracing::info!(%url, "REST API listening");
-            self.api_url = Some(url);
-            self.api_server = Some(server);
+            match ApiServer::start(bind_addr, self.make_api_context()) {
+                Ok(server) => {
+                    let url = format!("http://{}", server.local_addr);
+                    tracing::info!(%url, "REST API listening");
+                    self.api_url = Some(url);
+                    self.api_server = Some(server);
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, %bind_addr, "failed to start local REST API server");
+                    startup_errors.push(format!("REST API ({bind_addr}): {err}"));
+                }
+            }
         }
 
         if let Some(bind_addr) = self.opts.grpc_bind {
-            let server =
-                GrpcServer::start(bind_addr, make_ctx()).context("start local gRPC API server")?;
-            tracing::info!(addr = %server.local_addr, "gRPC API listening");
-            self.grpc_server = Some(server);
+            match GrpcServer::start(bind_addr, self.make_api_context()) {
+                Ok(server) => {
+                    let addr = server.local_addr.to_string();
+                    tracing::info!(addr = %addr, "gRPC API listening");
+                    self.grpc_addr = Some(addr);
+                    self.grpc_server = Some(server);
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, %bind_addr, "failed to start local gRPC API server");
+                    startup_errors.push(format!("gRPC API ({bind_addr}): {err}"));
+                }
+            }
+        }
+
+        if !startup_errors.is_empty() {
+            self.server_notice = Some(ServerNotice::Error(startup_errors.join("\n")));
         }
 
         let lang = Lang::from_code(&self.language);
@@ -334,6 +373,7 @@ impl RavatarApp {
             &characters_list,
             &self.opts.model.slug,
             self.api_url.as_deref(),
+            self.grpc_addr.as_deref(),
             &snap,
             lang,
         ) {
@@ -342,14 +382,38 @@ impl RavatarApp {
         }
 
         if self.win_state.control_panel_open {
-            self.ensure_control_panel(event_loop);
+            self.open_control_panel(event_loop, Some(PanelTab::Controls));
         }
 
         Ok(())
     }
 
-    fn ensure_control_panel(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(panel) = &self.panel {
+    fn make_api_context(&self) -> ApiContext {
+        ApiContext {
+            version: self.opts.version.clone(),
+            headless: false,
+            model_summary: Arc::clone(&self.model_summary),
+            characters: Arc::clone(&self.characters),
+            search_roots: self.search_roots.clone(),
+            snapshot: Arc::clone(&self.snapshot),
+            cmd_tx: self.cmd_tx.clone(),
+            notifier: Arc::new(EventLoopWakeNotifier {
+                proxy: self.proxy.clone(),
+            }),
+            auth_token: self.opts.api_token.clone(),
+            cors_enabled: self.opts.api_cors,
+        }
+    }
+
+    fn open_control_panel(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        switch_to_tab: Option<PanelTab>,
+    ) {
+        if let Some(panel) = &mut self.panel {
+            if let Some(tab) = switch_to_tab {
+                panel.set_tab(tab);
+            }
             panel.window().focus_window();
             self.win_state.control_panel_open = true;
             return;
@@ -358,7 +422,16 @@ impl RavatarApp {
             return;
         };
         let lang = Lang::from_code(&self.language);
-        match ControlPanelWindow::new(event_loop, &gpu.instance, &gpu.adapter, &gpu.device, lang) {
+        match ControlPanelWindow::new(
+            event_loop,
+            &gpu.instance,
+            &gpu.adapter,
+            &gpu.device,
+            lang,
+            switch_to_tab.unwrap_or(PanelTab::Controls),
+            &self.active_api_config,
+            &self.opts.model.dir,
+        ) {
             Ok(panel) => {
                 self.win_state.control_panel_open = true;
                 self.panel = Some(panel);
@@ -369,18 +442,157 @@ impl RavatarApp {
         }
     }
 
-    fn copy_api_url_to_clipboard(&self) {
-        let Some(url) = &self.api_url else {
-            return;
-        };
+    fn copy_to_clipboard(&self, text: &str) {
         match arboard::Clipboard::new() {
             Ok(mut cb) => {
-                if let Err(err) = cb.set_text(url.clone()) {
-                    tracing::warn!(error = %err, "failed to copy API URL");
+                if let Err(err) = cb.set_text(text.to_owned()) {
+                    tracing::warn!(error = %err, "failed to copy text to clipboard");
                 }
             }
             Err(err) => tracing::warn!(error = %err, "clipboard unavailable"),
         }
+    }
+
+    fn apply_api_config(&mut self, next: ApiConfig) {
+        let rest_addr = if next.enabled {
+            match next.bind_addr.parse::<SocketAddr>() {
+                Ok(addr) => Some(addr),
+                Err(err) => {
+                    self.server_notice = Some(ServerNotice::Error(format!(
+                        "Invalid REST bind address `{}`: {err}",
+                        next.bind_addr
+                    )));
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+
+        let grpc_addr = if next.grpc_enabled {
+            match next.grpc_bind_addr.parse::<SocketAddr>() {
+                Ok(addr) => Some(addr),
+                Err(err) => {
+                    self.server_notice = Some(ServerNotice::Error(format!(
+                        "Invalid gRPC bind address `{}`: {err}",
+                        next.grpc_bind_addr
+                    )));
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+
+        if let (Some(r), Some(g)) = (rest_addr, grpc_addr)
+            && r == g
+            && r.port() != 0
+        {
+            self.server_notice = Some(ServerNotice::Error(format!(
+                "REST and gRPC cannot share the same bind address `{r}`"
+            )));
+            return;
+        }
+
+        if let Some(server) = self.api_server.take() {
+            server.shutdown();
+        }
+        if let Some(server) = self.grpc_server.take() {
+            server.shutdown();
+        }
+        self.api_url = None;
+        self.grpc_addr = None;
+
+        self.opts.api_bind = rest_addr;
+        self.opts.grpc_bind = grpc_addr;
+        self.opts.api_cors = next.cors_enabled;
+        self.opts.api_token = ApiContext::resolve_token(next.api_token.as_deref());
+        self.active_api_config = next.clone();
+        self.opts.config.api = next;
+
+        let mut errors = Vec::new();
+        if let Some(addr) = rest_addr {
+            match ApiServer::start(addr, self.make_api_context()) {
+                Ok(server) => {
+                    let url = format!("http://{}", server.local_addr);
+                    tracing::info!(%url, "REST API listening");
+                    self.api_url = Some(url);
+                    self.api_server = Some(server);
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, %addr, "failed to start local REST API server");
+                    errors.push(format!("REST API ({addr}): {err}"));
+                }
+            }
+        }
+
+        if let Some(addr) = grpc_addr {
+            match GrpcServer::start(addr, self.make_api_context()) {
+                Ok(server) => {
+                    let bound = server.local_addr.to_string();
+                    tracing::info!(addr = %bound, "gRPC API listening");
+                    self.grpc_addr = Some(bound);
+                    self.grpc_server = Some(server);
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, %addr, "failed to start local gRPC API server");
+                    errors.push(format!("gRPC API ({addr}): {err}"));
+                }
+            }
+        }
+
+        if let Some(tray) = &mut self.tray {
+            tray.sync_server_status(
+                self.api_url.as_deref(),
+                self.grpc_addr.as_deref(),
+                Lang::from_code(&self.language),
+            );
+        }
+        self.flush_config();
+        self.server_notice = Some(if errors.is_empty() {
+            ServerNotice::Saved
+        } else {
+            ServerNotice::Error(errors.join("\n"))
+        });
+    }
+
+    fn open_user_characters_dir(&self) {
+        let Some(dir) = &self.user_characters_dir else {
+            return;
+        };
+        if let Err(err) = std::fs::create_dir_all(dir) {
+            tracing::warn!(error = %err, path = %dir.display(), "failed to create user characters dir");
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if let Err(err) = std::process::Command::new("open").arg(dir).spawn() {
+            tracing::warn!(error = %err, path = %dir.display(), "failed to open user characters dir");
+        }
+    }
+
+    fn reveal_config_file(&self) {
+        let Some(path) = &self.opts.config_path else {
+            return;
+        };
+        #[cfg(target_os = "macos")]
+        {
+            if path.exists() {
+                if let Err(err) = std::process::Command::new("open")
+                    .arg("-R")
+                    .arg(path)
+                    .spawn()
+                {
+                    tracing::warn!(error = %err, path = %path.display(), "failed to reveal config.json");
+                }
+            } else if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+                if let Err(err) = std::process::Command::new("open").arg(parent).spawn() {
+                    tracing::warn!(error = %err, path = %parent.display(), "failed to open config dir");
+                }
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = path;
     }
 
     fn refresh_characters(&mut self) {
@@ -445,6 +657,7 @@ impl RavatarApp {
             );
         }
 
+        self.character_error = None;
         self.config_dirty_since = Some(Instant::now());
         Ok(())
     }
@@ -522,7 +735,7 @@ impl RavatarApp {
         }
 
         if self.win_state.control_panel_open {
-            self.ensure_control_panel(event_loop);
+            self.open_control_panel(event_loop, None);
         } else {
             self.panel = None;
         }
@@ -798,7 +1011,7 @@ impl RavatarApp {
         let shift_down = self.interaction.modifiers.shift_key();
         match key {
             Key::Character(c) if super_down && c.as_str() == "," => {
-                self.ensure_control_panel(event_loop);
+                self.open_control_panel(event_loop, Some(PanelTab::Settings));
             }
             Key::Character(c) if super_down && shift_down && c.eq_ignore_ascii_case("t") => {
                 let _ = self.apply_and_sync(
@@ -928,17 +1141,27 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                             let _ = self.apply_and_sync(event_loop, cmd);
                         }
                         TrayAction::OpenControlPanel => {
-                            self.ensure_control_panel(event_loop);
+                            self.open_control_panel(event_loop, Some(PanelTab::Controls));
+                        }
+                        TrayAction::OpenSettings => {
+                            self.open_control_panel(event_loop, Some(PanelTab::Settings));
                         }
                         TrayAction::CopyApiUrl => {
-                            self.copy_api_url_to_clipboard();
+                            if let Some(url) = self.api_url.clone() {
+                                self.copy_to_clipboard(&url);
+                            }
+                        }
+                        TrayAction::CopyGrpcAddr => {
+                            if let Some(addr) = self.grpc_addr.clone() {
+                                self.copy_to_clipboard(&addr);
+                            }
                         }
                     }
                     self.publish_snapshot();
                 }
             }
             AppEvent::Tray(TrayIconEvent::DoubleClick { .. }) => {
-                self.ensure_control_panel(event_loop);
+                self.open_control_panel(event_loop, Some(PanelTab::Controls));
             }
             AppEvent::Tray(_) => {}
         }
@@ -992,7 +1215,11 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                     .panel
                     .as_mut()
                     .is_some_and(|p| p.on_window_event(&event));
-                if !consumed && !self.win_state.ignore_keyboard {
+                let wants_kb = self
+                    .panel
+                    .as_ref()
+                    .is_some_and(ControlPanelWindow::wants_keyboard_input);
+                if !consumed && !wants_kb && !self.win_state.ignore_keyboard {
                     self.handle_shortcut(event_loop, &key_ev.logical_key);
                 }
             }
@@ -1002,6 +1229,17 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                     .characters
                     .read()
                     .map_or_else(|_| Vec::new(), |g| g.clone());
+                let status = RuntimeServerStatus {
+                    api_url: self.api_url.as_deref(),
+                    grpc_addr: self.grpc_addr.as_deref(),
+                    active_api: &self.active_api_config,
+                    env_token_override: self.env_token_override,
+                    config_path: self.opts.config_path.as_deref(),
+                    user_characters_dir: self.user_characters_dir.as_deref(),
+                    version: &self.opts.version,
+                    notice: self.server_notice.as_ref(),
+                    character_error: self.character_error.as_deref(),
+                };
                 if let (Some(gpu), Some(panel)) = (&self.gpu, &mut self.panel) {
                     match panel.render(
                         &gpu.device,
@@ -1012,18 +1250,33 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                         &self.win_state,
                         Lang::from_code(&self.language),
                         self.fps,
-                        self.api_url.as_deref(),
+                        &status,
                     ) {
                         Ok(out) => ui_output = Some(out),
                         Err(err) => tracing::warn!(error = %err, "control panel render error"),
                     }
                 }
                 if let Some(out) = ui_output {
-                    if out.copy_api_url {
-                        self.copy_api_url_to_clipboard();
+                    if let Some(text) = out.copy_text {
+                        self.copy_to_clipboard(&text);
                     }
                     if out.refresh_characters {
                         self.refresh_characters();
+                    }
+                    if let Some(target) = out.load_character_path {
+                        match self.switch_character(&target) {
+                            Ok(()) => self.flush_config(),
+                            Err(err) => self.character_error = Some(err.to_string()),
+                        }
+                    }
+                    if let Some(next_api) = out.apply_api_config {
+                        self.apply_api_config(next_api);
+                    }
+                    if out.open_characters_dir {
+                        self.open_user_characters_dir();
+                    }
+                    if out.reveal_config_file {
+                        self.reveal_config_file();
                     }
                     for cmd in out.commands {
                         if self.apply_and_sync(event_loop, cmd) {

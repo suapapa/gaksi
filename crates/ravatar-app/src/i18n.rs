@@ -267,21 +267,250 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "copied") => "コピー済み",
         (Lang::Zh, "copied") => "已复制",
 
+        // Tabs
+        (Lang::Ko, "tab_controls") => "컨트롤",
+        (Lang::En, "tab_controls") => "Controls",
+        (Lang::Ja, "tab_controls") => "コントロール",
+        (Lang::Zh, "tab_controls") => "控制",
+
+        (Lang::Ko, "tab_settings") => "설정",
+        (Lang::En, "tab_settings") => "Settings",
+        (Lang::Ja, "tab_settings") => "設定",
+        (Lang::Zh, "tab_settings") => "设置",
+
         // Tray items
-        (Lang::Ko, "tray_open_panel") => "컨트롤 패널 열기… (Cmd+,)",
-        (Lang::En, "tray_open_panel") => "Open Control Panel… (Cmd+,)",
-        (Lang::Ja, "tray_open_panel") => "コントロールパネルを開く… (Cmd+,)",
-        (Lang::Zh, "tray_open_panel") => "打开控制面板… (Cmd+,)",
+        (Lang::Ko, "tray_open_panel") => "컨트롤 패널 열기…",
+        (Lang::En, "tray_open_panel") => "Open Control Panel…",
+        (Lang::Ja, "tray_open_panel") => "コントロールパネルを開く…",
+        (Lang::Zh, "tray_open_panel") => "打开控制面板…",
+
+        (Lang::Ko, "tray_settings") => "설정… (Cmd+,)",
+        (Lang::En, "tray_settings") => "Settings… (Cmd+,)",
+        (Lang::Ja, "tray_settings") => "設定… (Cmd+,)",
+        (Lang::Zh, "tray_settings") => "设置… (Cmd+,)",
 
         (Lang::Ko, "tray_copy_api") => "REST API URL 복사",
         (Lang::En, "tray_copy_api") => "Copy REST API URL",
         (Lang::Ja, "tray_copy_api") => "REST API URLをコピー",
         (Lang::Zh, "tray_copy_api") => "复制 REST API 地址",
 
+        (Lang::Ko, "tray_copy_grpc") => "gRPC 주소 복사",
+        (Lang::En, "tray_copy_grpc") => "Copy gRPC Address",
+        (Lang::Ja, "tray_copy_grpc") => "gRPCアドレスをコピー",
+        (Lang::Zh, "tray_copy_grpc") => "复制 gRPC 地址",
+
+        (Lang::Ko, "grpc_disabled") => "gRPC API: 비활성화됨",
+        (Lang::En, "grpc_disabled") => "gRPC API: disabled",
+        (Lang::Ja, "grpc_disabled") => "gRPC API: 無効",
+        (Lang::Zh, "grpc_disabled") => "gRPC API: 已禁用",
+
         (Lang::Ko, "tray_quit") => "Ravatar 종료",
         (Lang::En, "tray_quit") => "Quit Ravatar",
         (Lang::Ja, "tray_quit") => "Ravatarを終了",
         (Lang::Zh, "tray_quit") => "退出 Ravatar",
+
+        // Settings tab
+        (Lang::Ko, "sec_startup") => "일반 · 시작 설정",
+        (Lang::En, "sec_startup") => "General & Startup",
+        (Lang::Ja, "sec_startup") => "一般・起動設定",
+        (Lang::Zh, "sec_startup") => "常规与启动",
+
+        (Lang::Ko, "sec_rest_api") => "REST API 서버",
+        (Lang::En, "sec_rest_api") => "REST API Server",
+        (Lang::Ja, "sec_rest_api") => "REST API サーバー",
+        (Lang::Zh, "sec_rest_api") => "REST API 服务器",
+
+        (Lang::Ko, "sec_grpc_api") => "gRPC API 서버",
+        (Lang::En, "sec_grpc_api") => "gRPC API Server",
+        (Lang::Ja, "sec_grpc_api") => "gRPC API サーバー",
+        (Lang::Zh, "sec_grpc_api") => "gRPC API 服务器",
+
+        (Lang::Ko, "sec_app_info") => "앱 정보",
+        (Lang::En, "sec_app_info") => "App Info",
+        (Lang::Ja, "sec_app_info") => "アプリ情報",
+        (Lang::Zh, "sec_app_info") => "应用信息",
+
+        (Lang::Ko, "set_open_panel_startup") => "시작 시 컨트롤 패널 열기 (--control-panel)",
+        (Lang::En, "set_open_panel_startup") => "Open Control Panel on startup (--control-panel)",
+        (Lang::Ja, "set_open_panel_startup") => {
+            "起動時にコントロールパネルを開く (--control-panel)"
+        }
+        (Lang::Zh, "set_open_panel_startup") => "启动时打开控制面板 (--control-panel)",
+
+        (Lang::Ko, "set_language") => "언어",
+        (Lang::En, "set_language") => "Language",
+        (Lang::Ja, "set_language") => "言語",
+        (Lang::Zh, "set_language") => "语言",
+
+        (Lang::Ko, "set_appearance") => "창 스타일 (--transparent / --opaque)",
+        (Lang::En, "set_appearance") => "Window Mode (--transparent / --opaque)",
+        (Lang::Ja, "set_appearance") => "ウィンドウ表示 (--transparent / --opaque)",
+        (Lang::Zh, "set_appearance") => "窗口样式 (--transparent / --opaque)",
+
+        (Lang::Ko, "set_drag_mode") => "왼쪽 드래그 동작",
+        (Lang::En, "set_drag_mode") => "Left-Drag Mode",
+        (Lang::Ja, "set_drag_mode") => "左ドラッグ動作",
+        (Lang::Zh, "set_drag_mode") => "左键拖动模式",
+
+        (Lang::Ko, "drag_window") => "창 이동",
+        (Lang::En, "drag_window") => "Move Window",
+        (Lang::Ja, "drag_window") => "ウィンドウ移動",
+        (Lang::Zh, "drag_window") => "移动窗口",
+
+        (Lang::Ko, "drag_pan") => "캔버스 이동",
+        (Lang::En, "drag_pan") => "Pan Canvas",
+        (Lang::Ja, "drag_pan") => "キャンバス移動",
+        (Lang::Zh, "drag_pan") => "平移画布",
+
+        (Lang::Ko, "set_character_path") => "캐릭터 경로 또는 슬러그 (--character)",
+        (Lang::En, "set_character_path") => "Character path or slug (--character)",
+        (Lang::Ja, "set_character_path") => "キャラクターパスまたはスラッグ (--character)",
+        (Lang::Zh, "set_character_path") => "角色路径或标识 (--character)",
+
+        (Lang::Ko, "set_character_path_hint") => "예: go-gopher 또는 /path/to/character",
+        (Lang::En, "set_character_path_hint") => "e.g. go-gopher or /path/to/character",
+        (Lang::Ja, "set_character_path_hint") => "例: go-gopher または /path/to/character",
+        (Lang::Zh, "set_character_path_hint") => "例: go-gopher 或 /path/to/character",
+
+        (Lang::Ko, "btn_load_character") => "불러오기",
+        (Lang::En, "btn_load_character") => "Load",
+        (Lang::Ja, "btn_load_character") => "読み込む",
+        (Lang::Zh, "btn_load_character") => "加载",
+
+        (Lang::Ko, "set_user_chars_dir") => "사용자 캐릭터 폴더",
+        (Lang::En, "set_user_chars_dir") => "User characters folder",
+        (Lang::Ja, "set_user_chars_dir") => "ユーザーキャラクターフォルダ",
+        (Lang::Zh, "set_user_chars_dir") => "用户角色目录",
+
+        (Lang::Ko, "btn_open_folder") => "폴더 열기",
+        (Lang::En, "btn_open_folder") => "Open Folder",
+        (Lang::Ja, "btn_open_folder") => "フォルダを開く",
+        (Lang::Zh, "btn_open_folder") => "打开文件夹",
+
+        (Lang::Ko, "set_rest_enabled") => "REST API 활성화 (미선택 시 --no-api)",
+        (Lang::En, "set_rest_enabled") => "Enable REST API (off = --no-api)",
+        (Lang::Ja, "set_rest_enabled") => "REST API を有効にする (オフ = --no-api)",
+        (Lang::Zh, "set_rest_enabled") => "启用 REST API（关闭相当于 --no-api）",
+
+        (Lang::Ko, "set_bind_addr") => "바인드 주소 (--api-bind)",
+        (Lang::En, "set_bind_addr") => "Bind address (--api-bind)",
+        (Lang::Ja, "set_bind_addr") => "バインドアドレス (--api-bind)",
+        (Lang::Zh, "set_bind_addr") => "绑定地址 (--api-bind)",
+
+        (Lang::Ko, "set_api_cors") => "CORS 헤더 허용 (--api-cors)",
+        (Lang::En, "set_api_cors") => "Enable CORS headers (--api-cors)",
+        (Lang::Ja, "set_api_cors") => "CORS ヘッダーを許可 (--api-cors)",
+        (Lang::Zh, "set_api_cors") => "启用 CORS 响应头 (--api-cors)",
+
+        (Lang::Ko, "set_api_token") => "Bearer 인증 토큰 (선택)",
+        (Lang::En, "set_api_token") => "Bearer token (optional)",
+        (Lang::Ja, "set_api_token") => "Bearer 認証トークン (任意)",
+        (Lang::Zh, "set_api_token") => "Bearer 认证令牌（可选）",
+
+        (Lang::Ko, "set_api_token_hint") => "비워두면 인증 없음",
+        (Lang::En, "set_api_token_hint") => "Leave empty for no auth",
+        (Lang::Ja, "set_api_token_hint") => "空欄の場合は認証なし",
+        (Lang::Zh, "set_api_token_hint") => "留空表示无认证",
+
+        (Lang::Ko, "set_env_token_override") => {
+            "RAVATAR_API_TOKEN 환경변수가 설정되어 우선 적용됩니다."
+        }
+        (Lang::En, "set_env_token_override") => {
+            "RAVATAR_API_TOKEN env var is set and takes precedence."
+        }
+        (Lang::Ja, "set_env_token_override") => {
+            "環境変数 RAVATAR_API_TOKEN が設定されており優先されます。"
+        }
+        (Lang::Zh, "set_env_token_override") => "环境变量 RAVATAR_API_TOKEN 已设置并将优先生效。",
+
+        (Lang::Ko, "btn_show") => "표시",
+        (Lang::En, "btn_show") => "Show",
+        (Lang::Ja, "btn_show") => "表示",
+        (Lang::Zh, "btn_show") => "显示",
+
+        (Lang::Ko, "btn_hide") => "숨김",
+        (Lang::En, "btn_hide") => "Hide",
+        (Lang::Ja, "btn_hide") => "非表示",
+        (Lang::Zh, "btn_hide") => "隐藏",
+
+        (Lang::Ko, "set_grpc_enabled") => "gRPC API 활성화 (미선택 시 --no-grpc)",
+        (Lang::En, "set_grpc_enabled") => "Enable gRPC API (off = --no-grpc)",
+        (Lang::Ja, "set_grpc_enabled") => "gRPC API を有効にする (オフ = --no-grpc)",
+        (Lang::Zh, "set_grpc_enabled") => "启用 gRPC API（关闭相当于 --no-grpc）",
+
+        (Lang::Ko, "set_grpc_bind_addr") => "gRPC 바인드 주소 (--grpc-bind)",
+        (Lang::En, "set_grpc_bind_addr") => "gRPC bind address (--grpc-bind)",
+        (Lang::Ja, "set_grpc_bind_addr") => "gRPC バインドアドレス (--grpc-bind)",
+        (Lang::Zh, "set_grpc_bind_addr") => "gRPC 绑定地址 (--grpc-bind)",
+
+        (Lang::Ko, "status_running") => "실행 중",
+        (Lang::En, "status_running") => "Running",
+        (Lang::Ja, "status_running") => "稼働中",
+        (Lang::Zh, "status_running") => "运行中",
+
+        (Lang::Ko, "status_stopped") => "중지됨",
+        (Lang::En, "status_stopped") => "Stopped",
+        (Lang::Ja, "status_stopped") => "停止中",
+        (Lang::Zh, "status_stopped") => "已停止",
+
+        (Lang::Ko, "btn_apply_save") => "적용 및 저장",
+        (Lang::En, "btn_apply_save") => "Apply & Save",
+        (Lang::Ja, "btn_apply_save") => "適用して保存",
+        (Lang::Zh, "btn_apply_save") => "应用并保存",
+
+        (Lang::Ko, "btn_reset_defaults") => "기본값 복원",
+        (Lang::En, "btn_reset_defaults") => "Reset Defaults",
+        (Lang::Ja, "btn_reset_defaults") => "初期値に戻す",
+        (Lang::Zh, "btn_reset_defaults") => "恢复默认",
+
+        (Lang::Ko, "settings_saved") => "설정이 적용되고 config.json에 저장되었습니다.",
+        (Lang::En, "settings_saved") => "Settings applied and saved to config.json.",
+        (Lang::Ja, "settings_saved") => "設定を適用し config.json に保存しました。",
+        (Lang::Zh, "settings_saved") => "设置已应用并保存到 config.json。",
+
+        (Lang::Ko, "settings_unsaved_hint") => {
+            "변경 사항이 있습니다. '적용 및 저장'을 눌러 서버에 반영하세요."
+        }
+        (Lang::En, "settings_unsaved_hint") => {
+            "Pending changes — click Apply & Save to restart API servers."
+        }
+        (Lang::Ja, "settings_unsaved_hint") => {
+            "未適用の変更があります。「適用して保存」で反映します。"
+        }
+        (Lang::Zh, "settings_unsaved_hint") => "有未应用的更改 — 点击“应用并保存”以重启服务。",
+
+        (Lang::Ko, "warn_non_loopback_no_token") => {
+            "주의: 비루프백 주소(예: 0.0.0.0)에 인증 토큰 없이 바인딩하면 네트워크에서 접근할 수 있습니다."
+        }
+        (Lang::En, "warn_non_loopback_no_token") => {
+            "Warning: Binding to a non-loopback address without an API token exposes control on your network."
+        }
+        (Lang::Ja, "warn_non_loopback_no_token") => {
+            "注意: ループバック以外（例: 0.0.0.0）にトークンなしでバインドするとネットワークからアクセス可能になります。"
+        }
+        (Lang::Zh, "warn_non_loopback_no_token") => {
+            "警告: 在未设置令牌的情况下绑定非回环地址可能会将控制接口暴露到网络。"
+        }
+
+        (Lang::Ko, "set_config_file") => "설정 파일",
+        (Lang::En, "set_config_file") => "Config file",
+        (Lang::Ja, "set_config_file") => "設定ファイル",
+        (Lang::Zh, "set_config_file") => "配置文件",
+
+        (Lang::Ko, "btn_reveal_file") => "Finder에서 보기",
+        (Lang::En, "btn_reveal_file") => "Reveal",
+        (Lang::Ja, "btn_reveal_file") => "Finder で表示",
+        (Lang::Zh, "btn_reveal_file") => "在访达中显示",
+
+        (Lang::Ko, "set_version") => "버전",
+        (Lang::En, "set_version") => "Version",
+        (Lang::Ja, "set_version") => "バージョン",
+        (Lang::Zh, "set_version") => "版本",
+
+        (Lang::Ko, "copy_addr") => "복사",
+        (Lang::En, "copy_addr") => "Copy",
+        (Lang::Ja, "copy_addr") => "コピー",
+        (Lang::Zh, "copy_addr") => "复制",
 
         _ => tr(Lang::En, key),
     }
@@ -564,4 +793,66 @@ pub fn character_display_name<'a>(
         return tr(Lang::Ko, "bob_name");
     }
     name.and_then(|n| n.pick(lang.code())).unwrap_or(slug)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_settings_and_tray_keys_resolve_for_every_language() {
+        let keys = [
+            "tab_controls",
+            "tab_settings",
+            "tray_open_panel",
+            "tray_settings",
+            "tray_copy_api",
+            "tray_copy_grpc",
+            "grpc_disabled",
+            "tray_quit",
+            "sec_startup",
+            "sec_rest_api",
+            "sec_grpc_api",
+            "sec_app_info",
+            "set_open_panel_startup",
+            "set_language",
+            "set_appearance",
+            "set_drag_mode",
+            "drag_window",
+            "drag_pan",
+            "set_character_path",
+            "set_character_path_hint",
+            "btn_load_character",
+            "set_user_chars_dir",
+            "btn_open_folder",
+            "set_rest_enabled",
+            "set_bind_addr",
+            "set_api_cors",
+            "set_api_token",
+            "set_api_token_hint",
+            "set_env_token_override",
+            "btn_show",
+            "btn_hide",
+            "set_grpc_enabled",
+            "set_grpc_bind_addr",
+            "status_running",
+            "status_stopped",
+            "btn_apply_save",
+            "btn_reset_defaults",
+            "settings_saved",
+            "settings_unsaved_hint",
+            "warn_non_loopback_no_token",
+            "set_config_file",
+            "btn_reveal_file",
+            "set_version",
+            "copy_addr",
+        ];
+
+        for lang in Lang::ALL {
+            for key in keys {
+                let text = tr(lang, key);
+                assert!(!text.is_empty(), "empty translation for ({lang:?}, {key})");
+            }
+        }
+    }
 }

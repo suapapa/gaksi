@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Ravatar macOS app icon.
+    Pure fill-only geometry (zero transforms, zero strokes, zero fonts, zero clipPath)
+    for identical rasterization across magick, rsvg-convert, browsers, and ICNS.
+  -->
+  <!-- Outer deep midnight squircle & subtle border rim -->
+  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="#0B1120"/>
+  <rect x="22" y="22" width="980" height="980" rx="208" ry="208" fill="#1E293B"/>
+  <rect x="34" y="34" width="956" height="956" rx="198" ry="198" fill="#0F172A"/>
+
+  <!-- Soft studio backdrop circles -->
+  <circle cx="512" cy="524" r="394" fill="#132B41"/>
+  <circle cx="512" cy="524" r="304" fill="#163E54"/>
+
+  <!-- Subtle stepped layer frame (Nano Banana 3 separated layers motif) -->
+  <rect x="164" y="164" width="696" height="696" rx="136" ry="136" fill="#1A3A52"/>
+  <rect x="174" y="174" width="676" height="676" rx="128" ry="128" fill="#143248"/>
+  <rect x="204" y="198" width="616" height="632" rx="112" ry="112" fill="#1B4D64"/>
+  <rect x="212" y="206" width="600" height="616" rx="106" ry="106" fill="#154055"/>
+
+  <!-- Crisp 4-point sparkle accent -->
+  <path d="M816 170 L832 214 L876 230 L832 246 L816 290 L800 246 L756 230 L800 214 Z" fill="#67E8F9"/>
+
+  <!-- Soft floor shadow under gopher -->
+  <ellipse cx="512" cy="842" rx="222" ry="38" fill="#0B1E2B"/>
+
+  <!-- Left & right ears (outer dark outline + cyan fill + inner shadow) -->
+  <circle cx="320" cy="306" r="76" fill="#0F172A"/>
+  <circle cx="320" cy="306" r="54" fill="#5CE1E6"/>
+  <circle cx="324" cy="312" r="28" fill="#0891B2"/>
+
+  <circle cx="704" cy="306" r="76" fill="#0F172A"/>
+  <circle cx="704" cy="306" r="54" fill="#5CE1E6"/>
+  <circle cx="700" cy="312" r="28" fill="#0891B2"/>
+
+  <!-- Left arm & paw (fill-only outline + cyan arm + cream paw) -->
+  <path d="M294 592 C214 606 168 672 192 732 C212 780 278 786 320 742 Z" fill="#0F172A"/>
+  <path d="M284 614 C224 628 192 678 212 722 C228 756 274 758 304 726 Z" fill="#5CE1E6"/>
+  <circle cx="222" cy="726" r="38" fill="#0F172A"/>
+  <circle cx="222" cy="726" r="24" fill="#F3D5B5"/>
+
+  <!-- Right arm & paw -->
+  <path d="M730 592 C810 606 856 672 832 732 C812 780 746 786 704 742 Z" fill="#0F172A"/>
+  <path d="M740 614 C800 628 832 678 812 722 C796 756 750 758 720 726 Z" fill="#5CE1E6"/>
+  <circle cx="802" cy="726" r="38" fill="#0F172A"/>
+  <circle cx="802" cy="726" r="24" fill="#F3D5B5"/>
+
+  <!-- Main head & torso silhouette (dark outer outline) -->
+  <path d="M512 222
+           C692 222 778 318 778 468
+           C778 538 762 580 774 654
+           C788 738 758 838 696 876
+           C642 908 382 908 328 876
+           C266 838 236 738 250 654
+           C262 580 246 538 246 468
+           C246 318 332 222 512 222 Z"
+        fill="#0F172A"/>
+
+  <!-- Main head & torso inner cyan fill -->
+  <path d="M512 246
+           C674 246 754 334 754 472
+           C754 540 738 580 750 652
+           C762 728 736 818 682 852
+           C634 882 390 882 342 852
+           C288 818 262 728 274 652
+           C286 580 270 540 270 472
+           C270 334 350 246 512 246 Z"
+        fill="#5CE1E6"/>
+
+  <!-- Subtle top rim highlight -->
+  <path d="M358 310 C414 268 610 268 666 310 C610 286 414 286 358 310 Z" fill="#A5F3FC"/>
+
+  <!-- Warm cream belly -->
+  <ellipse cx="512" cy="776" rx="142" ry="96" fill="#FEF3C7"/>
+
+  <!-- Rosy cheek blush -->
+  <ellipse cx="326" cy="552" rx="44" ry="24" fill="#F48FB1"/>
+  <ellipse cx="698" cy="552" rx="44" ry="24" fill="#F48FB1"/>
+
+  <!-- Eyes (dark outer rings + crisp white sclera) -->
+  <circle cx="394" cy="444" r="106" fill="#0F172A"/>
+  <circle cx="394" cy="444" r="88" fill="#FFFFFF"/>
+
+  <circle cx="630" cy="444" r="106" fill="#0F172A"/>
+  <circle cx="630" cy="444" r="88" fill="#FFFFFF"/>
+
+  <!-- Pupils & catchlight highlights (slightly looking up-right) -->
+  <circle cx="422" cy="438" r="36" fill="#0F172A"/>
+  <circle cx="435" cy="425" r="12" fill="#FFFFFF"/>
+  <circle cx="408" cy="454" r="6" fill="#FFFFFF"/>
+
+  <circle cx="656" cy="438" r="36" fill="#0F172A"/>
+  <circle cx="669" cy="425" r="12" fill="#FFFFFF"/>
+  <circle cx="642" cy="454" r="6" fill="#FFFFFF"/>
+
+  <!-- Buck teeth (dark backing + crisp white teeth) -->
+  <rect x="454" y="568" width="116" height="106" rx="28" ry="28" fill="#0F172A"/>
+  <rect x="468" y="576" width="38" height="82" rx="14" ry="14" fill="#FFFFFF"/>
+  <rect x="518" y="576" width="38" height="82" rx="14" ry="14" fill="#FFFFFF"/>
+
+  <!-- Muzzle & dark nose -->
+  <ellipse cx="512" cy="542" rx="96" ry="58" fill="#0F172A"/>
+  <ellipse cx="512" cy="542" rx="78" ry="42" fill="#F3D5B5"/>
+  <ellipse cx="512" cy="522" rx="38" ry="22" fill="#0F172A"/>
+  <ellipse cx="524" cy="515" rx="12" ry="6" fill="#FFFFFF"/>
+</svg>

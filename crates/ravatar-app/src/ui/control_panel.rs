@@ -1,9 +1,13 @@
+use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
 use egui::{Color32, FontData, FontDefinitions, FontFamily, RichText, Stroke, Vec2};
-use ravatar_core::{CharacterEntry, CharacterModel, RigCommand, WindowPatch, WindowState};
+use ravatar_core::{
+    ApiConfig, CharacterEntry, CharacterModel, RigCommand, WindowDragMode, WindowPatch, WindowState,
+};
 use ravatar_rig::{
     BackgroundMode, ExpressionId, MotionId, ParamKey, RigMode, RigSimulation, SettingKey,
 };
@@ -27,13 +31,112 @@ const TEXT_MUTED: Color32 = Color32::from_rgb(161, 161, 166);
 const TEXT_ON_SELECTED: Color32 = Color32::from_rgb(28, 28, 30);
 const STROKE_SUBTLE: Color32 = Color32::from_rgb(72, 72, 74);
 const SLIDER_FILL: Color32 = Color32::from_rgb(142, 142, 147);
+const TEXT_SUCCESS: Color32 = Color32::from_rgb(74, 222, 128);
+const TEXT_WARN: Color32 = Color32::from_rgb(251, 191, 36);
+const TEXT_ERROR: Color32 = Color32::from_rgb(248, 113, 113);
+
+/// Top-level tab shown in the Control Panel window.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum PanelTab {
+    #[default]
+    Controls,
+    Settings,
+}
+
+/// Feedback banner shown in the Settings tab after applying or failing server updates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ServerNotice {
+    Saved,
+    Error(String),
+}
+
+/// Runtime server, config, and version status displayed in the Control Panel and Settings tabs.
+pub struct RuntimeServerStatus<'a> {
+    pub api_url: Option<&'a str>,
+    pub grpc_addr: Option<&'a str>,
+    pub active_api: &'a ApiConfig,
+    pub env_token_override: bool,
+    pub config_path: Option<&'a Path>,
+    pub user_characters_dir: Option<&'a Path>,
+    pub version: &'a str,
+    pub notice: Option<&'a ServerNotice>,
+    pub character_error: Option<&'a str>,
+}
 
 /// UI events returned by [`ControlPanelWindow::render`] for the main event loop.
 #[derive(Default)]
 pub struct ControlPanelOutput {
     pub commands: Vec<RigCommand>,
-    pub copy_api_url: bool,
+    pub copy_text: Option<String>,
     pub refresh_characters: bool,
+    pub load_character_path: Option<String>,
+    pub apply_api_config: Option<ApiConfig>,
+    pub open_characters_dir: bool,
+    pub reveal_config_file: bool,
+}
+
+#[derive(Clone, Debug)]
+struct SettingsDraft {
+    rest_enabled: bool,
+    rest_bind_addr: String,
+    rest_cors: bool,
+    api_token: String,
+    show_token: bool,
+    grpc_enabled: bool,
+    grpc_bind_addr: String,
+    character_path: String,
+    last_synced_char_dir: String,
+}
+
+impl SettingsDraft {
+    fn from_api(api: &ApiConfig, char_dir: &Path) -> Self {
+        let dir_str = char_dir.to_string_lossy().into_owned();
+        Self {
+            rest_enabled: api.enabled,
+            rest_bind_addr: api.bind_addr.clone(),
+            rest_cors: api.cors_enabled,
+            api_token: api.api_token.clone().unwrap_or_default(),
+            show_token: false,
+            grpc_enabled: api.grpc_enabled,
+            grpc_bind_addr: api.grpc_bind_addr.clone(),
+            character_path: dir_str.clone(),
+            last_synced_char_dir: dir_str,
+        }
+    }
+
+    fn sync_character_dir(&mut self, char_dir: &Path) {
+        let dir_str = char_dir.to_string_lossy();
+        if self.last_synced_char_dir != dir_str {
+            self.character_path = dir_str.into_owned();
+            self.last_synced_char_dir = self.character_path.clone();
+        }
+    }
+
+    fn reset_api_defaults(&mut self) {
+        let def = ApiConfig::default();
+        self.rest_enabled = def.enabled;
+        self.rest_bind_addr = def.bind_addr;
+        self.rest_cors = def.cors_enabled;
+        self.api_token.clear();
+        self.grpc_enabled = def.grpc_enabled;
+        self.grpc_bind_addr = def.grpc_bind_addr;
+    }
+
+    fn to_api_config(&self) -> ApiConfig {
+        let trimmed_token = self.api_token.trim();
+        ApiConfig {
+            enabled: self.rest_enabled,
+            bind_addr: self.rest_bind_addr.trim().to_owned(),
+            cors_enabled: self.rest_cors,
+            api_token: (!trimmed_token.is_empty()).then(|| trimmed_token.to_owned()),
+            grpc_enabled: self.grpc_enabled,
+            grpc_bind_addr: self.grpc_bind_addr.trim().to_owned(),
+        }
+    }
+
+    fn has_pending_api_changes(&self, active: &ApiConfig) -> bool {
+        self.to_api_config() != *active
+    }
 }
 
 /// Secondary native `egui` control window sharing the main `wgpu::Device`.
@@ -44,17 +147,26 @@ pub struct ControlPanelWindow {
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     egui_renderer: egui_wgpu::Renderer,
-    copied_until: Option<Instant>,
+    active_tab: PanelTab,
+    draft: SettingsDraft,
+    copied_item: Option<(String, Instant)>,
 }
 
 impl ControlPanelWindow {
     /// Creates and shows the Control Panel window.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "initializes wgpu surface, egui state, initial tab, and settings draft"
+    )]
     pub fn new(
         event_loop: &ActiveEventLoop,
         instance: &wgpu::Instance,
         adapter: &wgpu::Adapter,
         device: &wgpu::Device,
         lang: Lang,
+        initial_tab: PanelTab,
+        initial_api: &ApiConfig,
+        initial_char_dir: &Path,
     ) -> Result<Self> {
         let attrs = WindowAttributes::default()
             .with_title(tr(lang, "app_title"))
@@ -122,8 +234,22 @@ impl ControlPanelWindow {
             egui_ctx,
             egui_state,
             egui_renderer,
-            copied_until: None,
+            active_tab: initial_tab,
+            draft: SettingsDraft::from_api(initial_api, initial_char_dir),
+            copied_item: None,
         })
+    }
+
+    /// Switches the active tab (`Controls` vs `Settings`).
+    pub fn set_tab(&mut self, tab: PanelTab) {
+        self.active_tab = tab;
+        self.window.request_redraw();
+    }
+
+    /// Returns true while an `egui` text field has focus so avatar shortcuts stay suppressed.
+    #[must_use]
+    pub fn wants_keyboard_input(&self) -> bool {
+        self.egui_ctx.egui_wants_keyboard_input()
     }
 
     /// Returns the underlying `winit` window reference.
@@ -166,16 +292,18 @@ impl ControlPanelWindow {
         win_state: &WindowState,
         lang: Lang,
         fps: f32,
-        api_url: Option<&str>,
+        status: &RuntimeServerStatus<'_>,
     ) -> Result<ControlPanelOutput> {
         let mut out = ControlPanelOutput::default();
         self.window.set_title(tr(lang, "app_title"));
+        self.draft.sync_character_dir(&model.dir);
 
         let raw_input = self.egui_state.take_egui_input(&self.window);
         let copied_active = self
-            .copied_until
-            .is_some_and(|until| Instant::now() < until);
-        let mut mark_copied = false;
+            .copied_item
+            .as_ref()
+            .and_then(|(val, until)| (Instant::now() < *until).then(|| val.clone()));
+        let mut mark_copied: Option<String> = None;
 
         let full_output = self.egui_ctx.run_ui(raw_input, |ui| {
             egui::CentralPanel::default()
@@ -185,6 +313,35 @@ impl ControlPanelWindow {
                         .inner_margin(14.0),
                 )
                 .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let tab_w = ((ui.available_width() - 8.0) / 2.0).max(100.0);
+                        if ui
+                            .add_sized(
+                                [tab_w, 30.0],
+                                chip_button(
+                                    tr(lang, "tab_controls"),
+                                    self.active_tab == PanelTab::Controls,
+                                ),
+                            )
+                            .clicked()
+                        {
+                            self.active_tab = PanelTab::Controls;
+                        }
+                        if ui
+                            .add_sized(
+                                [tab_w, 30.0],
+                                chip_button(
+                                    tr(lang, "tab_settings"),
+                                    self.active_tab == PanelTab::Settings,
+                                ),
+                            )
+                            .clicked()
+                        {
+                            self.active_tab = PanelTab::Settings;
+                        }
+                    });
+                    ui.add_space(6.0);
+
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
@@ -193,28 +350,43 @@ impl ControlPanelWindow {
                             ui.set_width(content_width);
                             ui.set_max_width(content_width);
 
-                            draw_header(ui, model, characters, lang, fps, sim, &mut out);
-                            draw_overlay(ui, win_state, sim, lang, &mut out);
-                            draw_expressions(ui, sim, lang, &mut out);
-                            draw_motions(ui, sim, lang, &mut out);
-                            draw_behavior(ui, sim, lang, &mut out);
-                            draw_parameters(ui, sim, lang, &mut out);
-                            draw_parts(ui, sim, lang, &mut out);
-                            draw_footer(
-                                ui,
-                                lang,
-                                api_url,
-                                copied_active,
-                                &mut out,
-                                &mut mark_copied,
-                            );
+                            match self.active_tab {
+                                PanelTab::Controls => {
+                                    draw_header(ui, model, lang, fps, sim);
+                                    draw_overlay(ui, win_state, lang, &mut out);
+                                    draw_expressions(ui, sim, lang, &mut out);
+                                    draw_motions(ui, sim, lang, &mut out);
+                                    draw_behavior(ui, sim, lang, &mut out);
+                                    draw_parameters(ui, sim, lang, &mut out);
+                                    draw_parts(ui, sim, lang, &mut out);
+                                    draw_footer(ui, lang, &mut out);
+                                }
+                                PanelTab::Settings => {
+                                    draw_settings(
+                                        ui,
+                                        model,
+                                        characters,
+                                        sim,
+                                        win_state,
+                                        lang,
+                                        status,
+                                        &mut self.draft,
+                                        copied_active.as_deref(),
+                                        &mut out,
+                                        &mut mark_copied,
+                                    );
+                                }
+                            }
                             ui.add_space(8.0);
                         });
                 });
         });
 
-        if mark_copied {
-            self.copied_until = Some(Instant::now() + std::time::Duration::from_secs(2));
+        if let Some(copied_val) = mark_copied {
+            self.copied_item = Some((
+                copied_val,
+                Instant::now() + std::time::Duration::from_secs(2),
+            ));
         }
 
         self.egui_state
@@ -319,11 +491,9 @@ impl ControlPanelWindow {
 fn draw_header(
     ui: &mut egui::Ui,
     model: &CharacterModel,
-    characters: &[CharacterEntry],
     lang: Lang,
     fps: f32,
     sim: &RigSimulation,
-    out: &mut ControlPanelOutput,
 ) {
     section_card(ui, None, |ui| {
         ui.horizontal(|ui| {
@@ -354,49 +524,6 @@ fn draw_header(
             ui.label(RichText::new(char_intro).small().color(TEXT_MUTED));
         }
 
-        ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(tr(lang, "sec_character"))
-                    .small()
-                    .color(TEXT_MUTED),
-            );
-            let combo_width = (ui.available_width() - 36.0).max(120.0);
-            egui::ComboBox::from_id_salt("character_selector")
-                .selected_text(char_name)
-                .width(combo_width)
-                .show_ui(ui, |ui| {
-                    for entry in characters {
-                        let label = character_display_name(&entry.slug, entry.name.as_ref(), lang);
-                        let selected = entry.slug == model.slug
-                            && (entry.dir == model.dir
-                                || std::fs::canonicalize(&entry.dir).ok()
-                                    == std::fs::canonicalize(&model.dir).ok());
-                        if ui.selectable_label(selected, label).clicked() && !selected {
-                            out.commands.push(RigCommand::SwitchCharacter {
-                                character: entry.dir.to_string_lossy().into_owned(),
-                            });
-                        }
-                    }
-                });
-            if ui
-                .add(quiet_button("↻"))
-                .on_hover_text(tr(lang, "refresh_characters"))
-                .clicked()
-            {
-                out.refresh_characters = true;
-            }
-        });
-
-        ui.horizontal_wrapped(|ui| {
-            for candidate in Lang::ALL {
-                if selectable_chip(ui, candidate.button_label(), candidate == lang).clicked() {
-                    out.commands
-                        .push(RigCommand::SetLanguage(candidate.code().to_owned()));
-                }
-            }
-        });
-
         let motion_name = if sim.talking {
             motion_label(lang, MotionId::Talk)
         } else if let Some(active) = sim.active_motion {
@@ -426,45 +553,10 @@ fn draw_header(
 fn draw_overlay(
     ui: &mut egui::Ui,
     win_state: &WindowState,
-    sim: &RigSimulation,
     lang: Lang,
     out: &mut ControlPanelOutput,
 ) {
     section_card(ui, Some(tr(lang, "sec_overlay")), |ui| {
-        overlay_toggle(
-            ui,
-            win_state.transparent_overlay,
-            tr(lang, "ov_transparent"),
-            true,
-            |value| {
-                out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                    transparent_overlay: Some(value),
-                    ..Default::default()
-                }));
-            },
-        );
-
-        ui.add_space(2.0);
-        ui.label(RichText::new(tr(lang, "tb_bg")).small().color(TEXT_MUTED));
-        ui.horizontal_wrapped(|ui| {
-            for bg in BackgroundMode::ALL {
-                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
-                    out.commands.push(RigCommand::PatchToggles {
-                        mode: None,
-                        blink: None,
-                        breath: None,
-                        physics: None,
-                        idle: None,
-                        wire: None,
-                        layers: None,
-                        bg: Some(bg),
-                        global_cursor: None,
-                    });
-                }
-            }
-        });
-        ui.add_space(2.0);
-
         overlay_toggle(
             ui,
             win_state.click_through,
@@ -799,14 +891,7 @@ fn draw_parts(ui: &mut egui::Ui, sim: &RigSimulation, lang: Lang, out: &mut Cont
     });
 }
 
-fn draw_footer(
-    ui: &mut egui::Ui,
-    lang: Lang,
-    api_url: Option<&str>,
-    copied_active: bool,
-    out: &mut ControlPanelOutput,
-    mark_copied: &mut bool,
-) {
+fn draw_footer(ui: &mut egui::Ui, lang: Lang, out: &mut ControlPanelOutput) {
     ui.horizontal(|ui| {
         if ui.add(quiet_button(tr(lang, "reset_all"))).clicked() {
             out.commands.push(RigCommand::Reset {
@@ -814,27 +899,433 @@ fn draw_footer(
                 params: true,
             });
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(url) = api_url {
-                let btn_text = if copied_active {
-                    tr(lang, "copied")
-                } else {
-                    tr(lang, "copy_url")
-                };
-                if ui.add(quiet_button(btn_text)).clicked() {
-                    out.copy_api_url = true;
-                    *mark_copied = true;
+    });
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "renders all CLI-equivalent settings cards in one cohesive Settings tab"
+)]
+fn draw_settings(
+    ui: &mut egui::Ui,
+    model: &CharacterModel,
+    characters: &[CharacterEntry],
+    sim: &RigSimulation,
+    win_state: &WindowState,
+    lang: Lang,
+    status: &RuntimeServerStatus<'_>,
+    draft: &mut SettingsDraft,
+    copied_active: Option<&str>,
+    out: &mut ControlPanelOutput,
+    mark_copied: &mut Option<String>,
+) {
+    // 1. General & Startup
+    section_card(ui, Some(tr(lang, "sec_startup")), |ui| {
+        ui.label(
+            RichText::new(tr(lang, "set_language"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.horizontal_wrapped(|ui| {
+            for candidate in Lang::ALL {
+                if selectable_chip(ui, candidate.button_label(), candidate == lang).clicked() {
+                    out.commands
+                        .push(RigCommand::SetLanguage(candidate.code().to_owned()));
                 }
-                ui.label(RichText::new(url).small().color(TEXT_MUTED));
-            } else {
-                ui.label(
-                    RichText::new(tr(lang, "api_disabled"))
-                        .small()
-                        .color(TEXT_MUTED),
-                );
+            }
+        });
+
+        ui.add_space(2.0);
+        overlay_toggle(
+            ui,
+            win_state.open_control_panel_on_startup,
+            tr(lang, "set_open_panel_startup"),
+            true,
+            |value| {
+                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                    open_control_panel_on_startup: Some(value),
+                    ..Default::default()
+                }));
+            },
+        );
+
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(tr(lang, "set_appearance"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        overlay_toggle(
+            ui,
+            win_state.transparent_overlay,
+            tr(lang, "ov_transparent"),
+            true,
+            |value| {
+                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                    transparent_overlay: Some(value),
+                    ..Default::default()
+                }));
+            },
+        );
+        ui.horizontal_wrapped(|ui| {
+            for bg in BackgroundMode::ALL {
+                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
+                    out.commands.push(RigCommand::PatchToggles {
+                        mode: None,
+                        blink: None,
+                        breath: None,
+                        physics: None,
+                        idle: None,
+                        wire: None,
+                        layers: None,
+                        bg: Some(bg),
+                        global_cursor: None,
+                    });
+                }
+            }
+        });
+
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(tr(lang, "set_drag_mode"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.horizontal_wrapped(|ui| {
+            for (mode, label_key) in [
+                (WindowDragMode::Window, "drag_window"),
+                (WindowDragMode::Pan, "drag_pan"),
+            ] {
+                if selectable_chip(ui, tr(lang, label_key), win_state.window_drag_mode == mode)
+                    .clicked()
+                {
+                    out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                        window_drag_mode: Some(mode),
+                        ..Default::default()
+                    }));
+                }
             }
         });
     });
+
+    // 2. Character selection & custom path
+    section_card(ui, Some(tr(lang, "sec_character")), |ui| {
+        let char_name = resolve_char_name(model, lang);
+        ui.horizontal(|ui| {
+            let combo_width = (ui.available_width() - 36.0).max(120.0);
+            egui::ComboBox::from_id_salt("settings_character_selector")
+                .selected_text(char_name)
+                .width(combo_width)
+                .show_ui(ui, |ui| {
+                    for entry in characters {
+                        let label = character_display_name(&entry.slug, entry.name.as_ref(), lang);
+                        let selected = entry.slug == model.slug
+                            && (entry.dir == model.dir
+                                || std::fs::canonicalize(&entry.dir).ok()
+                                    == std::fs::canonicalize(&model.dir).ok());
+                        if ui.selectable_label(selected, label).clicked() && !selected {
+                            out.commands.push(RigCommand::SwitchCharacter {
+                                character: entry.dir.to_string_lossy().into_owned(),
+                            });
+                        }
+                    }
+                });
+            if ui
+                .add(quiet_button("↻"))
+                .on_hover_text(tr(lang, "refresh_characters"))
+                .clicked()
+            {
+                out.refresh_characters = true;
+            }
+        });
+
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(tr(lang, "set_character_path"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        let mut submit_char = false;
+        ui.horizontal(|ui| {
+            let btn_w = 72.0;
+            let edit_w = (ui.available_width() - btn_w - 8.0).max(120.0);
+            let resp = ui.add_sized(
+                [edit_w, 26.0],
+                egui::TextEdit::singleline(&mut draft.character_path)
+                    .hint_text(tr(lang, "set_character_path_hint")),
+            );
+            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                submit_char = true;
+            }
+            if ui
+                .add_sized([btn_w, 26.0], quiet_button(tr(lang, "btn_load_character")))
+                .clicked()
+            {
+                submit_char = true;
+            }
+        });
+        if submit_char {
+            let trimmed = draft.character_path.trim();
+            if !trimmed.is_empty() {
+                out.load_character_path = Some(trimmed.to_owned());
+            }
+        }
+        if let Some(err) = status.character_error {
+            ui.label(RichText::new(err).small().color(TEXT_ERROR));
+        }
+
+        if let Some(user_dir) = status.user_characters_dir {
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(tr(lang, "set_user_chars_dir"))
+                        .small()
+                        .color(TEXT_MUTED),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(quiet_button(tr(lang, "btn_open_folder"))).clicked() {
+                        out.open_characters_dir = true;
+                    }
+                });
+            });
+            ui.label(
+                RichText::new(user_dir.to_string_lossy())
+                    .monospace()
+                    .size(11.0)
+                    .color(TEXT_MUTED),
+            );
+        }
+    });
+
+    // 3. REST API Server
+    section_card(ui, Some(tr(lang, "sec_rest_api")), |ui| {
+        draw_server_status_row(ui, lang, status.api_url, copied_active, out, mark_copied);
+        overlay_toggle(
+            ui,
+            draft.rest_enabled,
+            tr(lang, "set_rest_enabled"),
+            true,
+            |v| draft.rest_enabled = v,
+        );
+
+        ui.label(
+            RichText::new(tr(lang, "set_bind_addr"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.add_enabled(
+            draft.rest_enabled,
+            egui::TextEdit::singleline(&mut draft.rest_bind_addr)
+                .desired_width(f32::INFINITY)
+                .hint_text("127.0.0.1:7780"),
+        );
+
+        overlay_toggle(
+            ui,
+            draft.rest_cors,
+            tr(lang, "set_api_cors"),
+            draft.rest_enabled,
+            |v| draft.rest_cors = v,
+        );
+
+        ui.label(
+            RichText::new(tr(lang, "set_api_token"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.horizontal(|ui| {
+            let toggle_w = 58.0;
+            let edit_w = (ui.available_width() - toggle_w - 8.0).max(120.0);
+            ui.add_sized(
+                [edit_w, 26.0],
+                egui::TextEdit::singleline(&mut draft.api_token)
+                    .hint_text(tr(lang, "set_api_token_hint"))
+                    .password(!draft.show_token),
+            );
+            let eye_label = if draft.show_token {
+                tr(lang, "btn_hide")
+            } else {
+                tr(lang, "btn_show")
+            };
+            if ui
+                .add_sized([toggle_w, 26.0], quiet_button(eye_label))
+                .clicked()
+            {
+                draft.show_token = !draft.show_token;
+            }
+        });
+        if status.env_token_override {
+            ui.label(
+                RichText::new(tr(lang, "set_env_token_override"))
+                    .small()
+                    .color(TEXT_WARN),
+            );
+        }
+    });
+
+    // 4. gRPC API Server
+    section_card(ui, Some(tr(lang, "sec_grpc_api")), |ui| {
+        draw_server_status_row(ui, lang, status.grpc_addr, copied_active, out, mark_copied);
+        overlay_toggle(
+            ui,
+            draft.grpc_enabled,
+            tr(lang, "set_grpc_enabled"),
+            true,
+            |v| draft.grpc_enabled = v,
+        );
+
+        ui.label(
+            RichText::new(tr(lang, "set_grpc_bind_addr"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.add_enabled(
+            draft.grpc_enabled,
+            egui::TextEdit::singleline(&mut draft.grpc_bind_addr)
+                .desired_width(f32::INFINITY)
+                .hint_text("127.0.0.1:7781"),
+        );
+    });
+
+    // 5. Apply & Save bar + warnings/notices
+    let non_loopback_exposed = ((draft.rest_enabled && is_non_loopback(&draft.rest_bind_addr))
+        || (draft.grpc_enabled && is_non_loopback(&draft.grpc_bind_addr)))
+        && draft.api_token.trim().is_empty()
+        && !status.env_token_override;
+    if non_loopback_exposed {
+        ui.label(
+            RichText::new(tr(lang, "warn_non_loopback_no_token"))
+                .small()
+                .color(TEXT_WARN),
+        );
+    }
+
+    if draft.has_pending_api_changes(status.active_api) {
+        ui.label(
+            RichText::new(tr(lang, "settings_unsaved_hint"))
+                .small()
+                .color(TEXT_WARN),
+        );
+    }
+
+    ui.horizontal(|ui| {
+        if ui
+            .add_sized([132.0, 30.0], chip_button(tr(lang, "btn_apply_save"), true))
+            .clicked()
+        {
+            out.apply_api_config = Some(draft.to_api_config());
+        }
+        if ui
+            .add_sized([120.0, 30.0], quiet_button(tr(lang, "btn_reset_defaults")))
+            .clicked()
+        {
+            draft.reset_api_defaults();
+            out.apply_api_config = Some(ApiConfig::default());
+        }
+    });
+
+    if let Some(notice) = status.notice {
+        match notice {
+            ServerNotice::Saved => {
+                ui.label(
+                    RichText::new(tr(lang, "settings_saved"))
+                        .small()
+                        .color(TEXT_SUCCESS),
+                );
+            }
+            ServerNotice::Error(err) => {
+                ui.label(RichText::new(err).small().color(TEXT_ERROR));
+            }
+        }
+    }
+
+    // 6. App Info
+    section_card(ui, Some(tr(lang, "sec_app_info")), |ui| {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(tr(lang, "set_version"))
+                    .small()
+                    .color(TEXT_MUTED),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(status.version)
+                        .monospace()
+                        .small()
+                        .color(TEXT_PRIMARY),
+                );
+            });
+        });
+
+        if let Some(cfg_path) = status.config_path {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(tr(lang, "set_config_file"))
+                        .small()
+                        .color(TEXT_MUTED),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(quiet_button(tr(lang, "btn_reveal_file"))).clicked() {
+                        out.reveal_config_file = true;
+                    }
+                });
+            });
+            ui.label(
+                RichText::new(cfg_path.to_string_lossy())
+                    .monospace()
+                    .size(11.0)
+                    .color(TEXT_MUTED),
+            );
+        }
+    });
+}
+
+fn draw_server_status_row(
+    ui: &mut egui::Ui,
+    lang: Lang,
+    addr: Option<&str>,
+    copied_active: Option<&str>,
+    out: &mut ControlPanelOutput,
+    mark_copied: &mut Option<String>,
+) {
+    ui.horizontal(|ui| {
+        if let Some(endpoint) = addr {
+            ui.label(
+                RichText::new(format!("● {}", tr(lang, "status_running")))
+                    .small()
+                    .color(TEXT_SUCCESS),
+            );
+            ui.label(
+                RichText::new(endpoint)
+                    .monospace()
+                    .small()
+                    .color(TEXT_PRIMARY),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let btn_text = if copied_active == Some(endpoint) {
+                    tr(lang, "copied")
+                } else {
+                    tr(lang, "copy_addr")
+                };
+                if ui.add(quiet_button(btn_text)).clicked() {
+                    out.copy_text = Some(endpoint.to_owned());
+                    *mark_copied = Some(endpoint.to_owned());
+                }
+            });
+        } else {
+            ui.label(
+                RichText::new(format!("○ {}", tr(lang, "status_stopped")))
+                    .small()
+                    .color(TEXT_MUTED),
+            );
+        }
+    });
+}
+
+fn is_non_loopback(raw: &str) -> bool {
+    raw.trim()
+        .parse::<SocketAddr>()
+        .is_ok_and(|addr| !addr.ip().is_loopback())
 }
 
 fn overlay_toggle(

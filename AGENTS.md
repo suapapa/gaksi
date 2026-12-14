@@ -16,9 +16,17 @@ Guidance for coding agents working in **Ravatar** — a pure Rust, macOS-first, 
 
 ```text
 ravatar/
+├── .github/workflows/release.yml      # Tag `v*` -> signed/notarized DMG release + homebrew-tools cask bump
 ├── Cargo.toml                         # Workspace root (excludes rust/units/rig-core-rs)
+├── Makefile                           # Dev, check, test, macOS .app/.dmg/.zip build, sign & install
 ├── DESIGN.md                          # Architecture, WGSL shaders, Tray/Overlay, Control UI & REST API spec
 ├── AGENTS.md                          # Repository guardrails and conventions
+├── packaging/
+│   └── macos/                         # app-icon.svg, AppIcon.icns, Info.plist.in, Entitlements.plist
+├── scripts/
+│   ├── generate-icon.sh               # Renders AppIcon.icns from app-icon.svg via magick + iconutil
+│   └── update-homebrew-cask.sh        # Updates suapapa/homebrew-tools Casks/ravatar.rb
+├── docs/                              # API.md, GRPC.md, PACKAGING.md
 ├── .agents/
 │   └── skills.json                    # Auto-discovers local workspace skills under skills/
 ├── skills/
@@ -76,6 +84,7 @@ Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ra
 | Document | Read when working on… |
 | --- | --- |
 | [`DESIGN.md`](DESIGN.md) | Full technical specification: crate layout, WGSL shaders, tray/overlay, control panel, REST API, CLI & config |
+| [`docs/PACKAGING.md`](docs/PACKAGING.md) | macOS `.app`/`.dmg` packaging, codesigning, notarization, icon generation, and Homebrew cask release |
 | [`rust/MAP.md`](rust/MAP.md) | Implementation wave breakdown and progress tracking |
 | [`rust/DECISIONS.md`](rust/DECISIONS.md) | Architectural choices (`ADR-001` – `ADR-008`) |
 | [`rust/GLOSSARY.md`](rust/GLOSSARY.md) | Exact mapping between JS viewer concepts and Rust symbols |

@@ -35,6 +35,8 @@ pub struct WindowState {
     pub global_cursor: bool,
     pub ignore_keyboard: bool,
     pub ignore_mouse_follow: bool,
+    #[serde(default)]
+    pub open_control_panel_on_startup: bool,
     pub control_panel_open: bool,
     pub window_drag_mode: WindowDragMode,
     pub x: i32,
@@ -60,6 +62,7 @@ impl WindowState {
             global_cursor: cfg.global_cursor,
             ignore_keyboard: cfg.ignore_keyboard,
             ignore_mouse_follow: cfg.ignore_mouse_follow,
+            open_control_panel_on_startup: cfg.open_control_panel_on_startup,
             control_panel_open: false,
             window_drag_mode: cfg.window_drag_mode,
             x: cfg.x.unwrap_or(0),
@@ -88,6 +91,7 @@ impl WindowState {
             global_cursor: self.global_cursor,
             ignore_keyboard: self.ignore_keyboard,
             ignore_mouse_follow: self.ignore_mouse_follow,
+            open_control_panel_on_startup: self.open_control_panel_on_startup,
             bg,
             window_drag_mode: self.window_drag_mode,
         }
@@ -105,6 +109,10 @@ pub struct WindowPatch {
     pub global_cursor: Option<bool>,
     pub ignore_keyboard: Option<bool>,
     pub ignore_mouse_follow: Option<bool>,
+    #[serde(default)]
+    pub open_control_panel_on_startup: Option<bool>,
+    #[serde(default)]
+    pub window_drag_mode: Option<WindowDragMode>,
     pub control_panel_open: Option<bool>,
     pub x: Option<i32>,
     pub y: Option<i32>,
@@ -453,6 +461,14 @@ pub fn apply_command(
                     sim.pointer = None;
                 }
                 outcome.window_changed = true;
+                outcome.config_dirty = true;
+            }
+            if let Some(v) = patch.open_control_panel_on_startup {
+                window.open_control_panel_on_startup = v;
+                outcome.config_dirty = true;
+            }
+            if let Some(mode) = patch.window_drag_mode {
+                window.window_drag_mode = mode;
                 outcome.config_dirty = true;
             }
             if let Some(v) = patch.control_panel_open {
