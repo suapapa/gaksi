@@ -1,4 +1,4 @@
-package ravartar
+package ravatar
 
 import (
 	"context"
@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	ravartarv1 "github.com/suapapa/ravartar/packages/go/ravartarv1"
+	ravatarv1 "github.com/suapapa/ravatar/packages/go/ravatarv1"
 )
 
 func TestLiveGRPCServer(t *testing.T) {
-	addr := os.Getenv("RAVARTAR_GRPC_ADDR")
+	addr := os.Getenv("RAVATAR_GRPC_ADDR")
 	if addr == "" {
-		t.Skip("RAVARTAR_GRPC_ADDR is not set")
+		t.Skip("RAVATAR_GRPC_ADDR is not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
@@ -43,7 +43,7 @@ func TestLiveGRPCServer(t *testing.T) {
 		t.Fatalf("motion: %v", err)
 	}
 
-	talk, err := client.Talk(ctx, &ravartarv1.TalkRequest{
+	talk, err := client.Talk(ctx, &ravatarv1.TalkRequest{
 		Open:  Float64(0.75),
 		Form:  Float64(0.2),
 		TtlMs: Uint64(180),

@@ -1,10 +1,10 @@
 # Architecture Decision Records
 
-## ADR-001: Directory `ravartar` & Cargo Workspace Layout
+## ADR-001: Directory `ravatar` & Cargo Workspace Layout
 Status: accepted (2026-12-13)
-Context: Extracting the Live2D-style web viewer into a standalone Rust desktop application without modifying `../virtuber`. The parent directory `/Users/suapapa/ws_suapapa/ravartar` already existed as the target directory.
-Decision: Use `/Users/suapapa/ws_suapapa/ravartar` as the project root with workspace crates `crates/ravartar-rig`, `crates/ravartar-core`, and `crates/ravartar-app` (binary `ravartar`). Keep `rust/units/rig-core-rs` outside `[workspace].members` as the `rust-anything` verification scaffold.
-Consequences: `../virtuber` stays clean and read-only; acyclic dependency chain `ravartar-rig` <- `ravartar-core` <- `ravartar-app` enforces clean separation between math, IO/API, and GPU/OS UI.
+Context: Extracting the Live2D-style web viewer into a standalone Rust desktop application without modifying `../virtuber`. The parent directory `/Users/suapapa/ws_suapapa/ravatar` already existed as the target directory.
+Decision: Use `/Users/suapapa/ws_suapapa/ravatar` as the project root with workspace crates `crates/ravatar-rig`, `crates/ravatar-core`, and `crates/ravatar-app` (binary `ravatar`). Keep `rust/units/rig-core-rs` outside `[workspace].members` as the `rust-anything` verification scaffold.
+Consequences: `../virtuber` stays clean and read-only; acyclic dependency chain `ravatar-rig` <- `ravatar-core` <- `ravatar-app` enforces clean separation between math, IO/API, and GPU/OS UI.
 
 ## ADR-002: Cropped WebP + `model.json` Runtime Asset Format
 Status: accepted (2026-12-13)
@@ -27,19 +27,19 @@ Consequences: Clean floating character silhouette with zero rectangular desktop 
 ## ADR-005: `axum` Local REST API & Tokio-to-Winit Channel Bridge
 Status: accepted (2026-12-13)
 Context: External scripts, TTS lip-sync engines, and automation tools need programmatic read/write control over the avatar without stalling the 60 FPS render loop or introducing executor conflicts.
-Decision: `ravartar-core` runs an `axum` HTTP server (`127.0.0.1:7780` default) on a dedicated Tokio runtime, validates JSON requests, dispatches `RigCommand`s over an async/crossbeam channel, wakes the `winit` event loop via `EventLoopProxy<AppEvent>`, and serves reads from `Arc<RwLock<RigSnapshot>>`. Optional Bearer auth is enabled via `RAVARTAR_API_TOKEN`.
+Decision: `ravatar-core` runs an `axum` HTTP server (`127.0.0.1:7780` default) on a dedicated Tokio runtime, validates JSON requests, dispatches `RigCommand`s over an async/crossbeam channel, wakes the `winit` event loop via `EventLoopProxy<AppEvent>`, and serves reads from `Arc<RwLock<RigSnapshot>>`. Optional Bearer auth is enabled via `RAVATAR_API_TOKEN`.
 Consequences: Sub-millisecond API response times, lock-free rendering frames, and live external TTS mouth-open streaming (`POST /api/v1/talk` with `ttl_ms` auto-decay).
 
 ## ADR-006: `rust-anything` Hybrid Verification Scope (`--float-tolerance 1e-6`)
 Status: accepted (2026-12-13)
 Context: Floating-point trig (`sin`/`cos`/`exp`) and FMA rounding between V8/JS and Rust `f64` may differ by ~1e-15 ULPs, and `runtime.js` mixes pure math with DOM/WebGL side effects.
-Decision: Isolate all 17 pure mathematical/preset functions in `ref/rig-js/rig_core.mjs` with `rig_core.d.ts` (using inline object types and `Record` contracts so all 17/17 exports are bridgeable), and verify the Rust port in `rust/units/rig-core-rs` using `rust-anything` with `--float-tolerance 1e-6` and `--from-tests -- node test_smoke.mjs` before lifting into `crates/ravartar-rig`.
+Decision: Isolate all 17 pure mathematical/preset functions in `ref/rig-js/rig_core.mjs` with `rig_core.d.ts` (using inline object types and `Record` contracts so all 17/17 exports are bridgeable), and verify the Rust port in `rust/units/rig-core-rs` using `rust-anything` with `--float-tolerance 1e-6` and `--from-tests -- node test_smoke.mjs` before lifting into `crates/ravatar-rig`.
 Consequences: Deterministic, machine-checked equivalence against the original web viewer formulas without brittle bit-identical float assertions.
 
 ## ADR-007: Local Atomic Config Persistence & `--headless` Test Mode
 Status: accepted (2026-12-13)
 Context: Overlay position/flags and API settings must survive restarts safely, and CI/automated tests need to verify the REST API and simulation without requiring a macOS GUI session.
-Decision: Store `config.json` under `directories::ProjectDirs::from("io", "ravartar", "ravartar")` using atomic temp-file + rename writes. Add a `--headless` CLI flag that runs `RigSimulation` and the `axum` REST server in a fixed-timestep loop without opening `winit` or `tray-icon`.
+Decision: Store `config.json` under `directories::ProjectDirs::from("io", "ravatar", "ravatar")` using atomic temp-file + rename writes. Add a `--headless` CLI flag that runs `RigSimulation` and the `axum` REST server in a fixed-timestep loop without opening `winit` or `tray-icon`.
 Consequences: Crash-safe settings persistence and fast, reliable integration testing of all REST endpoints.
 
 ## ADR-008: i18n (`ko`/`en`/`ja`/`zh`), Terminology Rule & Wave 0–5 Verification Bar

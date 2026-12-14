@@ -1,9 +1,9 @@
-# `ravartar-rig-ref` (JS Reference Core)
+# `ravatar-rig-ref` (JS Reference Core)
 
 Pure, deterministic mathematical reference extracted directly from:
 `../virtuber/.agents/skills/nano-banana-live2d/assets/viewer/runtime.js`
 
-This package serves as the ground-truth behavioral specification for porting the Live2D-style web rig math, mesh deformation, spring physics, expression presets, and view transforms into `crates/ravartar-rig` using `rust-anything`.
+This package serves as the ground-truth behavioral specification for porting the Live2D-style web rig math, mesh deformation, spring physics, expression presets, and view transforms into `crates/ravatar-rig` using `rust-anything`.
 
 > Note: This implements a Live2D-style 2D mesh-deformed web/desktop character rig (using Nano Banana 3 separated layers). It is **not** affiliated with Live2D Inc. and does not use the Cubism SDK or `.moc3` format.
 
@@ -15,7 +15,7 @@ node test_smoke.mjs
 
 ## `rust-anything` Verification Workflow
 
-Run from `/Users/suapapa/ws_suapapa/ravartar`:
+Run from `/Users/suapapa/ws_suapapa/ravatar`:
 
 ```sh
 rust-anything analyze ref/rig-js --json

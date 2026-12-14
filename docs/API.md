@@ -13,24 +13,24 @@ Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON
 
 ```sh
 # GUI 오버레이 + 트레이 + REST API 함께 실행 (기본 127.0.0.1:7780)
-./target/release/ravartar
+./target/release/ravatar
 
 # 다른 포트/주소에 바인딩
-./target/release/ravartar --api-bind 127.0.0.1:17780
+./target/release/ravatar --api-bind 127.0.0.1:17780
 
 # GUI·트레이 없이 시뮬레이션 + REST API만 실행 (자동화/TTS 워커/CI용)
-./target/release/ravartar --headless --api-bind 127.0.0.1:7780
+./target/release/ravatar --headless --api-bind 127.0.0.1:7780
 
 # 브라우저 앱(localhost 웹 대시보드 등)에서 호출할 수 있도록 CORS 허용
-./target/release/ravartar --api-cors
+./target/release/ravatar --api-cors
 
 # REST API 서버 비활성화 (GUI 단독 실행)
-./target/release/ravartar --no-api
+./target/release/ravatar --no-api
 ```
 
 ### `config.json` 설정
 
-macOS에서는 기본 설정 파일이 `~/Library/Application Support/io.ravartar.ravartar/config.json`에 저장됩니다.
+macOS에서는 기본 설정 파일이 `~/Library/Application Support/io.ravatar.ravatar/config.json`에 저장됩니다.
 
 ```json
 {
@@ -56,11 +56,11 @@ macOS에서는 기본 설정 파일이 `~/Library/Application Support/io.ravarta
 
 기본값은 인증 비활성 상태(루프백 전용)입니다. 다음 중 하나가 비어 있지 않은 문자열로 설정되면 **`GET /api/v1/health`를 제외한 모든 엔드포인트**에 `Authorization: Bearer <token>` 헤더가 필요합니다.
 
-1. 환경 변수 `RAVARTAR_API_TOKEN` (최우선)
+1. 환경 변수 `RAVATAR_API_TOKEN` (최우선)
 2. `config.json`의 `api.api_token`
 
 ```sh
-RAVARTAR_API_TOKEN="my-secret-token" ./target/release/ravartar
+RAVATAR_API_TOKEN="my-secret-token" ./target/release/ravatar
 
 curl -s http://127.0.0.1:7780/api/v1/state \
   -H "Authorization: Bearer my-secret-token" | jq
@@ -532,7 +532,7 @@ import time
 import urllib.request
 
 BASE = "http://127.0.0.1:7780"
-TOKEN = None  # RAVARTAR_API_TOKEN 사용 시 문자열 설정
+TOKEN = None  # RAVATAR_API_TOKEN 사용 시 문자열 설정
 
 
 def api(method: str, path: str, body: dict | None = None) -> dict:

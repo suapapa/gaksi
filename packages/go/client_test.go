@@ -1,4 +1,4 @@
-package ravartar
+package ravatar
 
 import (
 	"context"

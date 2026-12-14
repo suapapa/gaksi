@@ -1,0 +1,103 @@
+# QA: static audit, package validation, native WebGPU QA, failure handling
+
+## Contents
+- Static audit (A1–A8)
+- Failure → fix
+- Ravatar package validation (V1–V4)
+- Native WebGPU & REST API QA (R1–R5 + headless)
+- Directory layouts
+
+## Static audit
+
+`node $P audit --dir .` reads `reports/clean.json`, `reports/lock.json` and `rig.yaml`, writes
+`reports/audit.json`, and exits with code `3` on any `FATAL`.
+
+| Gate | Check | PASS | WARN | FATAL |
+| --- | --- | --- | --- | --- |
+| A1 | Every layer present, native RGBA, same canvas | all true | a layer needed background keying / was resized | missing layer |
+| A2 | Holes: master character pixels covered by rest-pose layers | < 1.2% | 1.2 to 3% | > 3% |
+| A3 | Registration: mean colour diff on owned 3×3 interior pixels vs master | ≤ 12 | 12 to 25 | > 25 |
+| A4 | Irises: height/width ≥ 0.9, sizes within 20% | true | false | two irises not found |
+| A5 | Both eyes inside head, level within 0.8% of canvas height | true | 0.8 to 2% | > 2% or outside head |
+| A6 | Mouth below eyes, horizontally centred | true | – | false |
+| A7 | Open-mouth patch centred on closed mouth | < 8% of head width | ≥ 8% | – |
+| A8 | Calibration problems (`eye_white`/`iris` missing, etc.) | none | – | any |
+
+Measured healthy baseline: A3 `1`–`8` per layer; re-composite mean diff (`sheet`) `1`–`2.5` out of `255`;
+holes `0.2%`–`0.9%`.
+
+## Failure → fix
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A3 for one layer is 25–90 and breakdown looks zoomed/shifted | Re-framed small part | Ensure `profile.json` sets `faceBox`; move bad file to `layers/rejected/`, run `layers --plan plan.json --only <id> --force`, rerun from `clean` |
+| `eyes_closed` or `mouth_open` raw file is opaque full scene | Expected for `edit-cut` layers | Nothing; `clean` cuts the diff patch |
+| `cutout` or `mouth_open` missing twin tails or headwear | `removeHint` leaked into utility/edit layer | Verify `plan.json` prompts for `cutout` and `edit-cut` lack `Also remove` |
+| Back hair or body invents extra hair/clothing outside master | Amodal completion beyond silhouette | `lock` clips to `cutout`; check `sheets/recomposite-vs-master.jpg` for additions inside the silhouette |
+| Gemini API returns HTTP 400 about `imageConfig.background` | Selected Gemini preview model rejects `background` field | `ravatar_pipeline.mjs` automatically drops `background` and retries once; `clean` keys the backdrop cleanly (`A1 WARN keyedFallback`) |
+| `A1 WARN keyedFallback` | Model returned opaque backdrop on a transparent layer | Inspect `sheets/layers-breakdown.jpg`; accept if edges are clean, otherwise redo `<id>` |
+| `A4 WARN` iris `h/w < 0.9` | Half-closed eyes in master cut iris top | Inspect `qa/R3-gaze.jpg`; accept if barely visible, else redo `iris` |
+| Bang outlines or mouth line printed on `head_base` | `--color-lock` enabled or model left sketch lines | Keep `--color-lock` off; redo `head_base` if needed |
+| `nose` appears both on `head_base` and `nose` layer | Missing `removeFrom` / `removeHint` on `nose` extra | Add `"removeFrom": ["head_base"]` and `"removeHint": "the nose line and nose shadow"`, rerun `plan`, regenerate `head_base`, rerun from `clean` |
+| Jawline moves when mouth opens | Mouth edit shifted jaw | Already masked to eroded `head_base` interior in `clean`; redo `mouth_open` if still visible |
+| `master.png` has bangs over eyes, hands by face, turned torso | Master prompt too loose | Regenerate `master.png` in step 1 before splitting |
+
+## Ravatar package validation (`validate`)
+
+`node $P validate --dir <character-dir>` checks the exact runtime contract enforced by `ravatar-core`
+(`CharacterModel::load`) and `ravatar-rig` (`ModelSpec`), exiting with code `3` on `FAIL`:
+
+| Gate | Check | PASS | WARN | FAIL |
+| --- | --- | --- | --- | --- |
+| V1 | `model.yaml` readable, `schema` string, positive finite `width`/`height` | `schema === "ravatar-character/v1"` | non-default schema string | missing/invalid YAML or bad canvas dims |
+| V2 | Required landmarks (`head`, `headCenter`, `face`, `headPivot`, `neckY`) & optional rects/numbers valid | all finite & positive | – | missing or malformed landmark |
+| V3 | Non-empty `parts[]`, unique `id`, valid `crop`, safe relative `src` (no `data:` / `..` / `\`), WebP exists with alpha & exact `crop.w×crop.h` | all parts verified | – | duplicate ID, unsafe path, missing file, no alpha, size mismatch |
+| V4 | `master.png` matches `model.width × model.height` for tray icon crop | exact match | `master.png` absent (falls back to `head_base`) | unreadable or mismatched dimensions |
+
+## Native WebGPU & REST API QA (`qa_ravatar.mjs`)
+
+```bash
+node $Q --character <character-dir> --out qa [--ravatar path/to/ravatar] [--skip-headless]
+```
+
+`qa_ravatar.mjs` drives the real `ravatar` Rust binary (`--render-snapshot` + `--snapshot-params` +
+`--headless`), requiring **no browser or Playwright**:
+
+| Output / Check | Verification |
+| --- | --- |
+| `R1-neutral-transparent.png`, `R1-neutral-dark.png` | At rest matches `master.png`; top-left and top-right pixels have `alpha === 0` and opaque character silhouette `> 5%` |
+| `R2-turn-matrix.jpg` | 9 head turns (`ax, ay ∈ [-1, 0, 1]`): depth parallax, `nose` foreground depth (`0.62`), no gaps at face edge, forehead, or neck |
+| `R2b-tilt.jpg` | `±12°` tilt: hair hangs via gravity fade instead of rotating stiffly |
+| `R3-gaze.jpg` | 9 gaze directions: irises clipped cleanly inside `eye_white` alpha & luma mask |
+| `R4-eyes-mouth.jpg` | Eye open `1.0 / 0.5 / 0.0`, mouth open `0.5 / 1.0`, cheek blush (`cheek: 1`) |
+| `R4b-expressions.jpg` | All 8 expressions (`normal`, `smile`, `tsun`, `shy`, `wink`, `surprised`, `sleepy`, `angry`) settled cleanly |
+| `R5-layers-exploded.png`, `R5-layers-exploded-wire.png`, `R5-wireframe.png` | Exploded stack (`1000×750`) and per-role triangle mesh wireframes |
+| Headless REST API (`--headless`) | Binds ephemeral localhost port, verifies `GET /api/v1/health`, `GET /api/v1/model` part count, `GET /api/v1/state`, and `POST /api/v1/expression` |
+| `qa.json` | Records `verdict: "PASS" | "FAIL"`, `transparentOverlay`, `headlessApi`, `snapshots`, and `errors: []` |
+
+## Directory layouts
+
+### Working folder (keep separate from `assets/characters/`)
+
+```text
+<work-dir>/
+  master.png  profile.json  plan.json  rig.yaml  generation-tasks.jsonl
+  layers/raw/        Nano Banana 3 output (uncropped onto 1752×2336)
+  layers/raw_crop/   raw output generated on head crop
+  layers/clean/      after clean (RGBA + edit-cut patches)
+  layers/locked/     after silhouette clipping (input for build)
+  layers/rejected/   discarded generations kept out of the build
+  reports/           clean.json, lock.json, audit.json, sheet.json, holes.png, face-crop-preview.jpg
+  sheets/            layers-breakdown.jpg, recomposite-vs-master.jpg
+  qa/                R1-R5 snapshots & contact sheets, qa.json
+```
+
+### Packaged Ravatar character directory (`assets/characters/<slug>/`)
+
+```text
+assets/characters/<slug>/
+  model.yaml         Runtime schema ("ravatar-character/v1"), landmarks, tuning, relative part paths
+  rig.yaml           Calibrated landmarks & metadata reference
+  master.png         1752×2336 reference portrait (used for macOS tray icon head crop)
+  parts/*.webp       Cropped RGBA WebP layer textures
+```

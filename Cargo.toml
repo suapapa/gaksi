@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/ravartar-rig",
-    "crates/ravartar-core",
-    "crates/ravartar-app",
+    "crates/ravatar-rig",
+    "crates/ravatar-core",
+    "crates/ravatar-app",
 ]
 exclude = [
     "rust/units/rig-core-rs",

@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    subgraph Core["crates/ravartar-core"]
+    subgraph Core["crates/ravatar-core"]
         Assets["Model & WebP Loader"]
         Config["Atomic config.json"]
         Bus["Command Channel + Arc<RwLock<RigSnapshot>>"]
@@ -28,13 +28,13 @@ flowchart LR
         Bus -->|Read Snapshot| API
     end
 
-    subgraph Rig["crates/ravartar-rig (#![forbid(unsafe_code)])"]
+    subgraph Rig["crates/ravatar-rig (#![forbid(unsafe_code)])"]
         Math["Deform / Blink / Head / Body / Hair Math"]
         Phys["4-Substep Springs & Auto Blink/Breath/Talk"]
         Presets["EXPR / MOTIONS / GRID / DEPTH / SPRING_K"]
     end
 
-    subgraph App["crates/ravartar-app (Main Thread)"]
+    subgraph App["crates/ravatar-app (Main Thread)"]
         Loop["winit EventLoop + EventLoopProxy<AppEvent>"]
         Overlay["Avatar Overlay Window (wgpu WGSL, Transparent, Click-Through)"]
         Panel["Control Panel Window (egui + egui-wgpu + egui-winit)"]
@@ -48,9 +48,9 @@ flowchart LR
     Overlay -->|Deform vertices| Rig
 ```
 
-Dependency order is strictly acyclic: **`ravartar-rig` <- `ravartar-core` <- `ravartar-app`**.
+Dependency order is strictly acyclic: **`ravatar-rig` <- `ravatar-core` <- `ravatar-app`**.
 
-### 2.1 `crates/ravartar-rig`
+### 2.1 `crates/ravatar-rig`
 - `#![forbid(unsafe_code)]`, zero I/O, zero GPU/windowing dependencies.
 - Holds the verified math lifted from `rust/units/rig-core-rs/src/port.rs`, plus stateful frame simulation (`RigSimulation`):
   - 14 interpolated parameters (`ax`, `ay`, `az`, `bx`, `bz`, `eyeL`, `eyeR`, `ebx`, `eby`, `browY`, `browA`, `mOpen`, `mForm`, `cheek`).
@@ -60,7 +60,7 @@ Dependency order is strictly acyclic: **`ravartar-rig` <- `ravartar-core` <- `ra
   - Auto blink, breathing sine wave (`3.6s` period), random idle gaze saccades, procedural `talk` mouth cadence, and external TTS `talk_level` override with `ttl_ms` decay.
   - Triangle-grid mesh builder (`build_mesh`) generating `rest`, `uv`, `tri`, and `line` index buffers per `PartSpec`.
 
-### 2.2 `crates/ravartar-core`
+### 2.2 `crates/ravatar-core`
 - `#![forbid(unsafe_code)]`.
 - **Asset discovery & loading**: Reads `assets/characters/<slug>/model.yaml`, decodes WebP textures (`image` crate with `webp` feature) into RGBA8 pixel buffers, and computes premultiplied alpha upload buffers for `wgpu` (matching WebGL's `UNPACK_PREMULTIPLY_ALPHA_WEBGL = true`).
 - **Concurrency bridge**:
@@ -68,10 +68,10 @@ Dependency order is strictly acyclic: **`ravartar-rig` <- `ravartar-core` <- `ra
   - `Arc<RwLock<RigSnapshot>>` updated at the end of each simulation tick (or synchronously inside `--headless` loop) so `GET /api/v1/state` is lock-fast and non-blocking.
   - Wakes the GUI event loop immediately on external API commands via a generic callback / `Notifier` trait wrapping `EventLoopProxy<AppEvent>`.
 - **Tokio + `axum` REST Server**: Dedicated Tokio multi-thread (2 workers) runtime owned by `CoreRuntime`, independent of the `winit` main thread.
-- **Persistence**: Atomic write (`.json.tmp` -> rename) to `directories::ProjectDirs::from("io", "ravartar", "ravartar")/config.json`.
+- **Persistence**: Atomic write (`.json.tmp` -> rename) to `directories::ProjectDirs::from("io", "ravatar", "ravatar")/config.json`.
 
-### 2.3 `crates/ravartar-app`
-- Binary crate (`ravartar`).
+### 2.3 `crates/ravatar-app`
+- Binary crate (`ravatar`).
 - Owns `winit::event_loop::EventLoop<AppEvent>`, shared `wgpu::Instance` / `Adapter` / `Device` / `Queue`, two windows (Avatar Overlay + lazy/toggleable Control Panel), macOS `tray-icon` + `muda`, and macOS `objc2` window/cursor integration (`NSWindow::setHasShadow(false)`, `setOpaque(false)`, `setIgnoresMouseEvents`, `NSEvent::mouseLocation`).
 
 ---
@@ -82,7 +82,7 @@ Default runtime assets live under `assets/characters/go-gopher/`:
 
 ```text
 assets/characters/go-gopher/
-├── model.yaml     # Rig schema ("ravartar-character/v1"), 1752×2336 canvas, landmarks, tuning, 10 parts
+├── model.yaml     # Rig schema ("ravatar-character/v1"), 1752×2336 canvas, landmarks, tuning, 10 parts
 ├── rig.yaml       # Source calibration output (reference)
 ├── master.png     # Original 1752×2336 master illustration (reference / thumbnail)
 └── parts/         # 10 cropped RGBA WebP textures
@@ -99,7 +99,7 @@ assets/characters/go-gopher/
 ```
 
 ### `model.yaml` Contract
-- `width: 1752`, `height: 2336`, `schema: "ravartar-character/v1"`.
+- `width: 1752`, `height: 2336`, `schema: "ravatar-character/v1"`.
 - `parts[]`: each item contains `{ id, role, z, rest, crop: { x, y, w, h }, src: "parts/<id>.webp", depth?, swing?, label? }`.
 - `src` uses **relative file paths** (`parts/<id>.webp`), never embedded `data:image/...` URIs.
 - **Multi-character discovery**: On startup, scan `assets/characters/*/` (and optional user data dir `characters/*/`) for directories containing `model.yaml`, making character switching clean in future waves.
@@ -108,7 +108,7 @@ assets/characters/go-gopher/
 
 ## 4. WGSL Shader Parity Specification
 
-The `wgpu` renderer in `ravartar-app` reproduces the exact WebGL 1 shaders and pipeline state of `runtime.js` (`VS`, `FS`, `LVS`, `LFS`).
+The `wgpu` renderer in `ravatar-app` reproduces the exact WebGL 1 shaders and pipeline state of `runtime.js` (`VS`, `FS`, `LVS`, `LFS`).
 
 ### 4.1 Render Pipeline & Blending
 - **Format**: Surface format with alpha support (e.g., `Bgra8UnormSrgb` or `Bgra8Unorm`; decode textures consistently so sRGB gamma matches browser Canvas2D/WebGL).
@@ -282,13 +282,13 @@ To preserve full interactive control without polluting the transparent avatar ov
 
 ### 7.1 Server Lifecycle & Threading
 - Bound address defaults to `127.0.0.1:7780` (configurable via `--api-bind` or `config.json`; disable with `--no-api`).
-- Spawned on `ravartar-core`'s dedicated Tokio runtime.
+- Spawned on `ravatar-core`'s dedicated Tokio runtime.
 - **Write path**: Handlers validate JSON payloads -> enqueue `RigCommand` on the command channel -> call `notifier.wake()` (`EventLoopProxy::send_event(AppEvent::Wake)` in GUI mode, or immediate tick in `--headless` mode) -> wait briefly (or apply immediately via shared state ack) -> return updated snapshot or confirmation.
 - **Read path**: Handlers read `Arc<RwLock<RigSnapshot>>` directly without blocking the render thread.
 
 ### 7.2 Security & Validation
 - Loopback-only (`127.0.0.1`) by default.
-- Optional Bearer authentication: if `RAVARTAR_API_TOKEN` env var (or config `api_token`) is non-empty, require `Authorization: Bearer <token>` on all endpoints except `GET /api/v1/health`.
+- Optional Bearer authentication: if `RAVATAR_API_TOKEN` env var (or config `api_token`) is non-empty, require `Authorization: Bearer <token>` on all endpoints except `GET /api/v1/health`.
 - Strict validation: unknown expression/motion/part IDs, NaN/Inf floats, or out-of-range numbers return `400 Bad Request` (`404 Not Found` for unknown `part_id`) with JSON `{ "error": { "code": "...", "message": "..." } }`.
 - CORS: disabled by default; opt-in via `--api-cors` / `config.json` for local browser dashboards.
 
@@ -321,7 +321,7 @@ When `open` (`0.0..=1.0`) is supplied with optional `form` (`-1.0..=1.0`) and `t
 ## 8. Persistence & CLI
 
 ### 8.1 Config (`config.json`)
-Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_dir().join("config.json")` via atomic temp-file + rename:
+Stored at `directories::ProjectDirs::from("io", "ravatar", "ravatar").config_dir().join("config.json")` via atomic temp-file + rename:
 - `character_dir`: path to active character (defaults to `assets/characters/go-gopher`)
 - `language`: `"ko"` | `"en"` | `"ja"` | `"zh"` (default `"ko"`)
 - `window`: `{ x, y, width, height, transparent_overlay, click_through, always_on_top, visible, global_cursor, bg }`
@@ -329,7 +329,7 @@ Stored at `directories::ProjectDirs::from("io", "ravartar", "ravartar").config_d
 
 ### 8.2 CLI Flags (`clap`)
 ```text
-ravartar [OPTIONS]
+ravatar [OPTIONS]
   --character <SLUG_OR_DIR>  Character slug or directory containing model.yaml [default: assets/characters/go-gopher]
   --list-characters     Print discovered character slugs and paths, then exit
   --api-bind <ADDR>     REST API bind address [default: 127.0.0.1:7780]
@@ -350,8 +350,8 @@ ravartar [OPTIONS]
    - `rust-anything bridge ref/rig-js rig_core.mjs --end-state scaffold -o rust/units/rig-core-rs`
    - `rust-anything record rust/units/rig-core-rs --float-tolerance 1e-6 --from-tests -- node test_smoke.mjs`
    - `rust-anything build` -> `diff` (100% pass) -> `gate` (PASS)
-   - Lift pure math into `crates/ravartar-rig`.
-2. **Wave 2 (`ravartar-core` & REST API Tests)**:
+   - Lift pure math into `crates/ravatar-rig`.
+2. **Wave 2 (`ravatar-core` & REST API Tests)**:
    - Unit tests for WebP asset decoding, `model.yaml` parsing, config atomic writes, validation errors (`400`/`404`), bearer auth (`401`), and `axum::Router` `tower::ServiceExt::oneshot` coverage of all 14 endpoints + `POST /api/v1/talk` `ttl_ms` decay.
    - `cargo test --workspace` + `--headless` integration smoke test via HTTP.
 3. **Wave 3–4 (WGSL Renderer, Overlay, Tray & Control Panel)**:
@@ -361,4 +361,4 @@ ravartar [OPTIONS]
    - `cargo fmt --all --check`
    - `cargo clippy --workspace --all-targets -- -D warnings`
    - `cargo test --workspace`
-   - `cargo build --release -p ravartar-app`
+   - `cargo build --release -p ravatar-app`

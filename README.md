@@ -6,27 +6,27 @@ Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application b
 
 ## Architecture
 
-- [`crates/ravartar-rig`](crates/ravartar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
-- [`crates/ravartar-core`](crates/ravartar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
-- [`crates/ravartar-app`](crates/ravartar-app): Native `ravartar` binary using `wgpu`, `winit`, `egui`, `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
+- [`crates/ravatar-rig`](crates/ravatar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
+- [`crates/ravatar-core`](crates/ravatar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
+- [`crates/ravatar-app`](crates/ravatar-app): Native `ravatar` binary using `wgpu`, `winit`, `egui`, `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
 
 ## Quick Start
 
 ```sh
 # Build release binary
-cargo build --release -p ravartar-app
+cargo build --release -p ravatar-app
 
 # Launch transparent character-only desktop overlay + tray + REST API
-./target/release/ravartar
+./target/release/ravatar
 
 # Open with the native egui control panel immediately
-./target/release/ravartar --control-panel
+./target/release/ravatar --control-panel
 
 # Run headless simulation + REST API (for automation / CI)
-./target/release/ravartar --headless --api-bind 127.0.0.1:7780
+./target/release/ravatar --headless --api-bind 127.0.0.1:7780
 
 # Render an offscreen PNG snapshot
-./target/release/ravartar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
+./target/release/ravatar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
 ```
 
 ## CLI Flags
@@ -58,7 +58,7 @@ cargo build --release -p ravartar-app
 
 ## REST API (`127.0.0.1:7780`)
 
-Set `RAVARTAR_API_TOKEN` (or `api.api_token` in `config.json`) to require `Authorization: Bearer <token>` on all endpoints except `GET /api/v1/health`.
+Set `RAVATAR_API_TOKEN` (or `api.api_token` in `config.json`) to require `Authorization: Bearer <token>` on all endpoints except `GET /api/v1/health`.
 
 ```sh
 # Check health & full state
@@ -89,17 +89,17 @@ go test ./...
 
 ## Creating Custom Characters (Agent Skill)
 
-Ravatar ships with a dedicated agent skill at [`skills/ravartar-character`](skills/ravartar-character/SKILL.md) (auto-discovered in this repository via [`.agents/skills.json`](.agents/skills.json)) for turning a character idea or illustration into a Ravatar character package using Nano Banana 3 separated layers.
+Ravatar ships with a dedicated agent skill at [`skills/ravatar-character`](skills/ravatar-character/SKILL.md) (auto-discovered in this repository via [`.agents/skills.json`](.agents/skills.json)) for turning a character idea or illustration into a Ravatar character package using Nano Banana 3 separated layers.
 
 - **Install globally or in another workspace**:
   ```sh
-  npx skills add suapapa/ravartar --skill ravartar-character
+  npx skills add suapapa/ravatar --skill ravatar-character
   ```
 - **Pipeline overview**:
-  1. Set `GEMINI_API_KEY` (Google Gemini API) and install script dependencies (`cd skills/ravartar-character/scripts && npm install`).
-  2. Run `ravartar_pipeline.mjs` (`generate` / `prepare` -> `plan` -> `layers` -> `clean` -> `lock` -> `calibrate` -> `audit` -> `sheet` -> `build` -> `validate`) to output `model.yaml`, cropped `parts/*.webp`, `master.png`, and `rig.yaml` into `assets/characters/<slug>/`.
-  3. Run `qa_ravartar.mjs` to verify `R1`–`R5` native WebGPU snapshots (including transparent silhouette bounds) and `--headless` REST API endpoints.
-  4. Launch directly with `./target/release/ravartar --character assets/characters/<slug>`.
+  1. Set `GEMINI_API_KEY` (Google Gemini API) and install script dependencies (`cd skills/ravatar-character/scripts && npm install`).
+  2. Run `ravatar_pipeline.mjs` (`generate` / `prepare` -> `plan` -> `layers` -> `clean` -> `lock` -> `calibrate` -> `audit` -> `sheet` -> `build` -> `validate`) to output `model.yaml`, cropped `parts/*.webp`, `master.png`, and `rig.yaml` into `assets/characters/<slug>/`.
+  3. Run `qa_ravatar.mjs` to verify `R1`–`R5` native WebGPU snapshots (including transparent silhouette bounds) and `--headless` REST API endpoints.
+  4. Launch directly with `./target/release/ravatar --character assets/characters/<slug>`.
 
 ## Verification
 

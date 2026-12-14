@@ -10,13 +10,13 @@ import (
 	"fmt"
 	"log"
 
-	ravartar "github.com/suapapa/ravartar/packages/go"
-	ravartarv1 "github.com/suapapa/ravartar/packages/go/ravartarv1"
+	ravatar "github.com/suapapa/ravatar/packages/go"
+	ravatarv1 "github.com/suapapa/ravatar/packages/go/ravatarv1"
 )
 
 func main() {
 	ctx := context.Background()
-	client, err := ravartar.Dial(ctx, ravartar.DefaultAddr)
+	client, err := ravatar.Dial(ctx, ravatar.DefaultAddr)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -34,24 +34,24 @@ func main() {
 	if _, err := client.PlayMotion(ctx, "nod"); err != nil {
 		log.Fatal(err)
 	}
-	if _, err := client.Talk(ctx, &ravartarv1.TalkRequest{
-		Open:  ravartar.Float64(0.75),
-		Form:  ravartar.Float64(0.2),
-		TtlMs: ravartar.Uint64(180),
+	if _, err := client.Talk(ctx, &ravatarv1.TalkRequest{
+		Open:  ravatar.Float64(0.75),
+		Form:  ravatar.Float64(0.2),
+		TtlMs: ravatar.Uint64(180),
 	}); err != nil {
 		log.Fatal(err)
 	}
 }
 ```
 
-When `RAVARTAR_API_TOKEN` is set, pass the same token with `ravartar.WithToken(token)`. `Health` stays callable without it.
+When `RAVATAR_API_TOKEN` is set, pass the same token with `ravatar.WithToken(token)`. `Health` stays callable without it.
 
-Generated stubs live in `ravartarv1` and come from `proto/ravartar/v1/ravartar.proto`. Regenerate them with:
+Generated stubs live in `ravatarv1` and come from `proto/ravatar/v1/ravatar.proto`. Regenerate them with:
 
 ```sh
 PATH="$(go env GOPATH)/bin:$PATH" protoc \
   --proto_path=../../proto \
-  --go_out=. --go_opt=module=github.com/suapapa/ravartar/packages/go \
-  --go-grpc_out=. --go-grpc_opt=module=github.com/suapapa/ravartar/packages/go \
-  ravartar/v1/ravartar.proto
+  --go_out=. --go_opt=module=github.com/suapapa/ravatar/packages/go \
+  --go-grpc_out=. --go-grpc_opt=module=github.com/suapapa/ravatar/packages/go \
+  ravatar/v1/ravatar.proto
 ```

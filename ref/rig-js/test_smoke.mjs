@@ -25,7 +25,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const YAML = require('../../skills/ravartar-character/scripts/node_modules/yaml');
+const YAML = require('../../skills/ravatar-character/scripts/node_modules/yaml');
 const modelPath = path.resolve(__dirname, '../../assets/characters/go-gopher/model.yaml');
 const model = YAML.parse(fs.readFileSync(modelPath, 'utf8'));
 

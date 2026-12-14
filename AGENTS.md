@@ -10,23 +10,23 @@ Guidance for coding agents working in **Ravatar** — a pure Rust, macOS-first, 
 2. **Exact Rig Parity**: Mathematical transforms, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and `nose` foreground parallax (`depth = 0.62`) must match [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) and the original web viewer (`../virtuber/.agents/skills/nano-banana-live2d/assets/viewer/runtime.js`).
 3. **Read-Only Reference**: `../virtuber` is a read-only sibling repository; never modify files inside it.
 4. **Zero WebView / Zero Tauri**: Render directly via `wgpu` + `winit` + `egui` (no Electron, Tauri, or embedded browser runtime).
-5. **Localhost-Only REST Security**: Default `axum` API bind is `127.0.0.1:7780`. Optional bearer token via `RAVARTAR_API_TOKEN`. Validate every request cleanly with `400 Bad Request` JSON errors.
+5. **Localhost-Only REST Security**: Default `axum` API bind is `127.0.0.1:7780`. Optional bearer token via `RAVATAR_API_TOKEN`. Validate every request cleanly with `400 Bad Request` JSON errors.
 
 ## Workspace Layout
 
 ```text
-ravartar/
+ravatar/
 ├── Cargo.toml                         # Workspace root (excludes rust/units/rig-core-rs)
 ├── DESIGN.md                          # Architecture, WGSL shaders, Tray/Overlay, Control UI & REST API spec
 ├── AGENTS.md                          # Repository guardrails and conventions
 ├── .agents/
 │   └── skills.json                    # Auto-discovers local workspace skills under skills/
 ├── skills/
-│   └── ravartar-character/            # Shareable skill: Nano Banana 3 (Gemini) -> Ravatar package + QA
+│   └── ravatar-character/            # Shareable skill: Nano Banana 3 (Gemini) -> Ravatar package + QA
 │       ├── SKILL.md
 │       ├── .env.example
 │       ├── references/                # layer-prompts.md, qa.md, runtime.md, evals.md
-│       └── scripts/                   # ravartar_pipeline.mjs & qa_ravartar.mjs (sharp only)
+│       └── scripts/                   # ravatar_pipeline.mjs & qa_ravatar.mjs (sharp only)
 ├── assets/
 │   └── characters/
 │       └── go-gopher/                 # Default runtime character assets
@@ -42,9 +42,9 @@ ravartar/
 │       ├── rig_core.d.ts              # Typed contracts for rust-anything bridge
 │       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.yaml
 ├── crates/
-│   ├── ravartar-rig/                  # Pure math, deformation, physics, presets (verified by rust-anything)
-│   ├── ravartar-core/                 # Asset loader, WebP decode, state/command bus, config, axum REST API
-│   └── ravartar-app/                  # Binary `ravartar`: wgpu overlay, egui control panel, tray-icon, global cursor
+│   ├── ravatar-rig/                  # Pure math, deformation, physics, presets (verified by rust-anything)
+│   ├── ravatar-core/                 # Asset loader, WebP decode, state/command bus, config, axum REST API
+│   └── ravatar-app/                  # Binary `ravatar`: wgpu overlay, egui control panel, tray-icon, global cursor
 └── rust/
     ├── MAP.md                         # Wave plan and status
     ├── DECISIONS.md                   # Architecture Decision Records (ADR-001 .. ADR-008)
@@ -55,16 +55,16 @@ ravartar/
         └── rig-core-rs/               # rust-anything napi-rs verification crate (excluded from Cargo workspace)
 ```
 
-Dependency direction is strictly acyclic: `ravartar-rig` <- `ravartar-core` <- `ravartar-app`.
+Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ravatar-app`.
 
 ## Coding Standards & Guardrails
 
 - **Clippy & Formatting**: Keep `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean. Prefer `#[expect(clippy::..., reason = "...")]` over `#[allow(...)]`.
-- **Error Handling**: Return `Result` in all fallible library/engine functions (`thiserror` in `ravartar-rig`/`ravartar-core`, `anyhow` in `ravartar-app`). Never use `.unwrap()` or `.expect()` in fallible production paths.
-- **No Unaudited `unsafe`**: Keep `ravartar-rig` and `ravartar-core` `#![forbid(unsafe_code)]`. Any macOS Objective-C window/cursor calls in `ravartar-app` should use safe `objc2` / `objc2-app-kit` wrappers (or isolated, documented `// SAFETY:` blocks if raw FFI is unavoidable).
+- **Error Handling**: Return `Result` in all fallible library/engine functions (`thiserror` in `ravatar-rig`/`ravatar-core`, `anyhow` in `ravatar-app`). Never use `.unwrap()` or `.expect()` in fallible production paths.
+- **No Unaudited `unsafe`**: Keep `ravatar-rig` and `ravatar-core` `#![forbid(unsafe_code)]`. Any macOS Objective-C window/cursor calls in `ravatar-app` should use safe `objc2` / `objc2-app-kit` wrappers (or isolated, documented `// SAFETY:` blocks if raw FFI is unavoidable).
 - **Threading & Executor Boundaries**:
   - `winit` event loop, `wgpu` surface presentation, `egui` context, `tray-icon::TrayIcon`, and `muda::Menu` MUST stay on the main thread.
-  - `axum` REST API runs on a dedicated Tokio runtime spawned by `ravartar-core`, sending `RigCommand` messages over `async_channel` / `crossbeam_channel`, waking the main loop via `winit::event_loop::EventLoopProxy<AppEvent>`, and serving reads from `Arc<RwLock<RigSnapshot>>`.
+  - `axum` REST API runs on a dedicated Tokio runtime spawned by `ravatar-core`, sending `RigCommand` messages over `async_channel` / `crossbeam_channel`, waking the main loop via `winit::event_loop::EventLoopProxy<AppEvent>`, and serving reads from `Arc<RwLock<RigSnapshot>>`.
 - **macOS Transparent Overlay Rules**:
   - Request `with_transparent(true)` and `with_decorations(false)` on the avatar `winit::Window`.
   - Select `CompositeAlphaMode::PostMultiplied` (or `PreMultiplied` fallback) and clear with `wgpu::Color::TRANSPARENT`.

@@ -1,0 +1,14 @@
+{
+  "name": "ravatar-character-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "One image or one idea -> Nano Banana 3 (Google Gemini API) RGBA part layers -> Ravatar character package (model.yaml + WebP parts) + native WebGPU QA.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "yaml": "^2.9.1"
+  }
+}
