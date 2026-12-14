@@ -93,7 +93,7 @@ Ravatar ships with a dedicated agent skill at [`skills/ravartar-character`](skil
 
 - **Install globally or in another workspace**:
   ```sh
-  npx skills add <owner>/ravartar --skill ravartar-character
+  npx skills add suapapa/ravartar --skill ravartar-character
   ```
 - **Pipeline overview**:
   1. Set `EVOLINK_API_KEY` (EvoLink) or `GEMINI_API_KEY` (Google Gemini API) and install `sharp` (`cd skills/ravartar-character/scripts && npm install`).
