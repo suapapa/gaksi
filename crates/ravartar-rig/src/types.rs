@@ -245,6 +245,9 @@ pub struct Tuning {
     pub hair_swing: f64,
     #[serde(default = "default_one")]
     pub breath: f64,
+    /// When true, show either the closed mouth or the open mouth, never both.
+    #[serde(rename = "mouthExclusive", default)]
+    pub mouth_exclusive: bool,
 }
 
 fn default_one() -> f64 {
@@ -257,6 +260,7 @@ impl Default for Tuning {
             head_turn: 1.0,
             hair_swing: 1.0,
             breath: 1.0,
+            mouth_exclusive: false,
         }
     }
 }
@@ -346,6 +350,7 @@ impl ModelSpec {
             head_turn: self.tuning.head_turn,
             breath_tuning: self.tuning.breath,
             hair_swing_tuning: self.tuning.hair_swing,
+            mouth_exclusive: self.tuning.mouth_exclusive,
             front_hair_root,
             front_hair_len,
             back_hair_root,
@@ -391,6 +396,7 @@ pub struct ModelMetrics {
     pub head_turn: f64,
     pub breath_tuning: f64,
     pub hair_swing_tuning: f64,
+    pub mouth_exclusive: bool,
     pub front_hair_root: f64,
     pub front_hair_len: f64,
     pub back_hair_root: f64,

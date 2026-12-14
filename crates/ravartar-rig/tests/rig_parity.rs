@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use ravartar_rig::{
     DeformFlags, DeformPhys, ExpressionId, ModelSpec, MotionId, ParamKey, PartRole, PointerInput,
-    RigMode, RigParams, RigSimulation, Spring, blink_xform, compute_iris_gaze, deform_vertex,
+    Rect, RigMode, RigParams, RigSimulation, Spring, blink_xform, compute_iris_gaze, deform_vertex,
     inv_blink_xform, role_defaults,
 };
 
@@ -115,6 +115,55 @@ fn nose_depth_and_iris_mask_uv_match_contract() {
     assert!((0.0..=1.0).contains(&alpha));
     assert!(mu > 0.0 && mu < 1.0, "mu out of bounds: {mu}");
     assert!(mv > 0.0 && mv < 1.0, "mv out of bounds: {mv}");
+}
+
+#[test]
+fn exclusive_mouth_restores_closed_lips_after_speech_decay() {
+    let model = load_gopher_model();
+    let mut metrics = model.metrics();
+    metrics.mouth_exclusive = true;
+    let metrics = metrics;
+    let mouth = model
+        .parts
+        .iter()
+        .find(|p| p.role == PartRole::MouthOpen)
+        .expect("open mouth part")
+        .crop;
+    let phys = DeformPhys {
+        t: 0.0,
+        blink_f: 1.0,
+        breath_v: 0.0,
+        breath_setting: 1.0,
+        hair_setting: 1.0,
+        wind: 0.0,
+        hair_sx: 0.0,
+        hair_yx: 0.0,
+        hop_x: 0.0,
+        neck_dx: 0.0,
+        neck_dy: 0.0,
+    };
+    let flags = DeformFlags {
+        has_eye_white: true,
+        has_closed: true,
+        has_open: true,
+        explode: 0.0,
+    };
+
+    let alpha_at = |role: &PartRole, crop: Rect, m_open: f64| {
+        let mut params = RigParams::zero();
+        params.m_open = m_open;
+        deform_vertex(
+            role, crop.x, crop.y, None, None, crop, 0.0, 0.0, &metrics, &params, &phys, &flags,
+        )
+        .2
+    };
+
+    assert_eq!(alpha_at(&PartRole::MouthClosed, mouth, 0.0), 1.0);
+    assert_eq!(alpha_at(&PartRole::MouthOpen, mouth, 0.0), 0.0);
+    assert_eq!(alpha_at(&PartRole::MouthClosed, mouth, 0.001), 1.0);
+    assert_eq!(alpha_at(&PartRole::MouthOpen, mouth, 0.001), 0.0);
+    assert_eq!(alpha_at(&PartRole::MouthClosed, mouth, 0.12), 0.0);
+    assert_eq!(alpha_at(&PartRole::MouthOpen, mouth, 0.12), 1.0);
 }
 
 #[test]

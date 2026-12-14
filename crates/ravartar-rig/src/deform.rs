@@ -76,6 +76,13 @@ pub fn smoothstep(e0: f64, e1: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Speech decay approaches rest openness asymptotically and stays slightly above it.
+const MOUTH_EXCLUSIVE_SHUT: f64 = 0.01;
+
+fn mouth_exclusive_open(m_open: f64) -> bool {
+    m_open > MOUTH_EXCLUSIVE_SHUT
+}
+
 /// Torso lean, twist, breath rise, and hop displacement (`bodyXform` in `rig_core.mjs`).
 #[expect(
     clippy::too_many_arguments,
@@ -592,7 +599,13 @@ pub fn deform_vertex(
                 let u = (vx - metrics.mouth_cx) / (metrics.mouth_w * 0.5);
                 vy -= params.m_form * metrics.mouth_w * 0.07 * (u * u - 0.35);
             }
-            alpha = if flags.has_open {
+            alpha = if flags.has_open && metrics.mouth_exclusive {
+                if mouth_exclusive_open(params.m_open) {
+                    0.0
+                } else {
+                    1.0
+                }
+            } else if flags.has_open {
                 1.0 - smoothstep(0.06, 0.25, params.m_open)
             } else {
                 1.0
@@ -610,7 +623,15 @@ pub fn deform_vertex(
                 let u = (vx - metrics.mouth_open_cx) / (mo.w * 0.5);
                 vy -= params.m_form * mo.w * 0.05 * (u * u - 0.35);
             }
-            alpha = smoothstep(0.04, 0.2, params.m_open);
+            alpha = if metrics.mouth_exclusive {
+                if mouth_exclusive_open(params.m_open) {
+                    1.0
+                } else {
+                    0.0
+                }
+            } else {
+                smoothstep(0.04, 0.2, params.m_open)
+            };
         }
         PartRole::HeadBase | PartRole::Nose | PartRole::Unknown(_) => {}
     }
