@@ -22,7 +22,7 @@ ravartar/
 ├── .agents/
 │   └── skills.json                    # Auto-discovers local workspace skills under skills/
 ├── skills/
-│   └── ravartar-character/            # Shareable skill: Nano Banana 3 (EvoLink/Gemini) -> Ravatar package + QA
+│   └── ravartar-character/            # Shareable skill: Nano Banana 3 (Gemini) -> Ravatar package + QA
 │       ├── SKILL.md
 │       ├── .env.example
 │       ├── references/                # layer-prompts.md, qa.md, runtime.md, evals.md

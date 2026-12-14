@@ -96,7 +96,7 @@ Ravatar ships with a dedicated agent skill at [`skills/ravartar-character`](skil
   npx skills add suapapa/ravartar --skill ravartar-character
   ```
 - **Pipeline overview**:
-  1. Set `EVOLINK_API_KEY` (EvoLink) or `GEMINI_API_KEY` (Google Gemini API) and install `sharp` (`cd skills/ravartar-character/scripts && npm install`).
+  1. Set `GEMINI_API_KEY` (Google Gemini API) and install `sharp` (`cd skills/ravartar-character/scripts && npm install`).
   2. Run `ravartar_pipeline.mjs` (`generate` / `prepare` -> `plan` -> `layers` -> `clean` -> `lock` -> `calibrate` -> `audit` -> `sheet` -> `build` -> `validate`) to output `model.json`, cropped `parts/*.webp`, `master.png`, and `rig.json` into `assets/characters/<slug>/`.
   3. Run `qa_ravartar.mjs` to verify `R1`–`R5` native WebGPU snapshots (including transparent silhouette bounds) and `--headless` REST API endpoints.
   4. Launch directly with `./target/release/ravartar --character assets/characters/<slug>`.

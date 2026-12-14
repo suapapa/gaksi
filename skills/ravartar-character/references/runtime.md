@@ -16,7 +16,7 @@ discovered by `ravartar-core::discover_characters()` (such as `assets/characters
   "meta": {
     "name": { "ko": "…", "en": "…", "ja": "…", "zh": "…" },
     "intro": { "ko": "…", "en": "…", "ja": "…", "zh": "…" },
-    "generatedBy": "Nano Banana 3 via EvoLink API",
+    "generatedBy": "Nano Banana 3 via Gemini API",
     "tier": "standard"
   },
   "landmarks": {

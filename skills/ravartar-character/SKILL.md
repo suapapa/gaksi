@@ -3,7 +3,7 @@ name: ravartar-character
 description: >-
   Turns one character image or a one-line idea into a Ravatar desktop avatar
   character package (model.json + cropped RGBA WebP parts + master.png + rig.json)
-  ready for `ravartar --character <dir>`. Nano Banana 3 (through EvoLink or direct
+  ready for `ravartar --character <dir>`. Nano Banana 3 (through the direct
   Google Gemini API) splits the character into pixel-registered transparent part
   layers, scripts calibrate, audit, and package them, and `ravartar` runs native
   WebGPU snapshot + headless REST API QA. Use when the user asks to create a new
@@ -17,7 +17,7 @@ metadata:
   based_on: EvoLinkAI/Awesome-Nano-Banana-3-prompt-library (nano-banana-live2d)
   target: ravatar
   version: "1.0.0"
-  models: gemini-nano-banana-3 via EvoLink or Google Gemini API
+  models: gemini-nano-banana-3 via Google Gemini API
 ---
 
 # Ravatar Character Pipeline
@@ -45,9 +45,7 @@ native Rust WebGPU transparent desktop overlay:
 cd <skill-root>/scripts && npm install          # sharp only (zero Playwright / browser needed)
 ```
 
-- **API key (choose either provider)**:
-  - **EvoLink API** (default when both keys exist): set `EVOLINK_API_KEY` (or `--provider evolink`)
-  - **Google Gemini API**: set `GEMINI_API_KEY` or `GOOGLE_API_KEY` (or `--provider gemini`)
+- **API key**: set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for the Google Gemini API.
   - Pass via `node --env-file=<.env> ...`; see `.env.example`.
 - **Ravatar binary** (needed for native WebGPU QA in step 5 and launching):
   - Build once from the Ravatar workspace root: `cargo build --release -p ravartar-app`
@@ -56,16 +54,16 @@ cd <skill-root>/scripts && npm install          # sharp only (zero Playwright / 
   Use one working folder per character (outside `assets/characters/`) and run the commands inside it;
   `build` writes only the lightweight runtime package into `assets/characters/<slug>/` (or `dist/<slug>/`).
 
-## Cost and time (2K, 3:4, EvoLink measured baseline)
+## Cost and time (2K, 3:4)
 
-| Tier | Calls | Billed (EvoLink) | Layer generation (4 in parallel) |
-| --- | --- | --- | --- |
-| standard (default) | master 1 + cutout 1 + 10 parts + 0 to 2 extras = 12 to 14 | $0.72 to $0.85 | about 100 s |
-| lite | master 1 + cutout 1 + 7 parts = 9 | about $0.49 | about 55 s |
-| uploaded image | plus 1 normalize pass | +$0.06 | +35 s |
+| Tier | Calls | Layer generation (4 in parallel) |
+| --- | --- | --- |
+| standard (default) | master 1 + cutout 1 + 10 parts + 0 to 2 extras = 12 to 14 | about 100 s |
+| lite | master 1 + cutout 1 + 7 parts = 9 | about 55 s |
+| uploaded image | plus 1 normalize pass | +35 s |
 
-Each call takes ~24 to 56 s (~$0.05 to $0.076 on EvoLink; Google Gemini API bills directly to your
-Google AI / Cloud project). `layers` stops at `--budget` (use `1.2` per character). Check
+Each call takes ~24 to 56 s. Google Gemini API bills directly to your
+Google AI / Cloud project. `layers` stops at `--budget` (use `1.2` per character). Check
 `generation-tasks.jsonl` before re-generating anything.
 
 ## Workflow
@@ -117,8 +115,6 @@ Fill it in after inspecting `master.png`; fields are documented in
 node $P plan --profile profile.json --out plan.json           # writes reports/face-crop-preview.jpg: verify the red box covers the head
 node --env-file=.env $P layers --plan plan.json --concurrency 4 --budget 1.2
 ```
-Pass `--provider gemini` or `--provider evolink` if both API keys are present and you want to override
-auto-detection.
 
 ### 4. Post-process, audit, contact sheets
 ```bash
@@ -156,7 +152,7 @@ Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 # Or open the native egui Control Panel immediately:
 ./target/release/ravartar --character assets/characters/<slug> --control-panel
 ```
-Include a concise hand-off note: character package path, tier, provider, call count & cost
+Include a concise hand-off note: character package path, tier, call count & cost
 (`node $P cost --dir .`), audit & validate results, remaining WARNs, native QA verdict, and known limits.
 
 ## Rules

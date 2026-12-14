@@ -18,7 +18,7 @@ benchmark suite:
 Every update to `ravartar-character` must pass these offline & local-runtime gates:
 
 1. **Missing API key gate (`generate`)**:
-   - Run `generate` with both `EVOLINK_API_KEY` and `GEMINI_API_KEY` unset.
+   - Run `generate` with `GEMINI_API_KEY` and `GOOGLE_API_KEY` unset.
    - Must exit non-zero immediately with `Missing API key` before making any network request.
 2. **Ravatar package contract (`validate`)**:
    - Run `node $P validate --dir assets/characters/go-gopher`.

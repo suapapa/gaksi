@@ -2,7 +2,7 @@
 /**
  * ravartar-character pipeline
  *
- * One image or one idea -> Nano Banana 3 (EvoLink API or Google Gemini API)
+ * One image or one idea -> Nano Banana 3 (Google Gemini API)
  * pixel-registered RGBA part layers -> calibrated rig.json -> Ravatar character
  * package (model.json + parts/*.webp + master.png + rig.json).
  *
@@ -26,30 +26,22 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, promisify } from 'node:util';
-import { execFile } from 'node:child_process';
+import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const execFileAsync = promisify(execFile);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------------------
 // Canvas and model defaults
 // ---------------------------------------------------------------------------
-const DEFAULT_EVOLINK_MODEL = 'gemini-nano-banana-3';
 const DEFAULT_GEMINI_MODEL = 'gemini-nano-banana-3';
 const MASTER_RATIO = '3:4';
 const MASTER_QUALITY = '2K';
 const MASTER_W = 1752; // Nano Banana 3 returns 1752x2336 for 3:4 @ 2K
 const MASTER_H = 2336;
-const EVOLINK_API_BASE = process.env.EVOLINK_API_BASE || 'https://api.evolink.ai';
-const EVOLINK_FILES_BASE = process.env.EVOLINK_FILES_BASE || 'https://files-api.evolink.ai';
 const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com';
 const REQUEST_TIMEOUT_MS = 300_000;
-const TASK_TIMEOUT_MS = 900_000;
-const POLL_INTERVAL_MS = 4_000;
-const THINKING_TO_EVOLINK = { minimal: 'min', medium: 'medium', high: 'high' };
 const ESTIMATED_USD_PER_CALL = 0.06;
 
 // ---------------------------------------------------------------------------
@@ -181,167 +173,24 @@ function faceCropPx(fb) {
 }
 
 // ---------------------------------------------------------------------------
-// Provider resolution & API keys (EvoLink + Google Gemini)
+// API key (Google Gemini)
 // ---------------------------------------------------------------------------
-function getEvolinkKey() {
-  const key = process.env.EVOLINK_API_KEY || process.env.EVOLINK_AI_API || process.env.evolink_ai_api;
-  return key ? key.trim() : '';
-}
 function getGeminiKey() {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   return key ? key.trim() : '';
 }
 function resolveProvider(optProvider) {
   const raw = optProvider || process.env.RAVARTAR_IMAGE_PROVIDER || process.env.IMAGE_PROVIDER;
-  const ev = getEvolinkKey();
-  const gm = getGeminiKey();
   if (raw) {
     const p = raw.trim().toLowerCase();
-    if (p !== 'evolink' && p !== 'gemini') {
-      throw new Error(`Invalid provider "${raw}"; use evolink or gemini.`);
+    if (p !== 'gemini') {
+      throw new Error(`Invalid provider "${raw}"; use gemini.`);
     }
-    if (p === 'evolink' && !ev) {
-      throw new Error('Missing EVOLINK_API_KEY (or EVOLINK_AI_API) for provider evolink. Export it or pass --env-file=.env to node.');
-    }
-    if (p === 'gemini' && !gm) {
-      throw new Error('Missing GEMINI_API_KEY (or GOOGLE_API_KEY) for provider gemini. Export it or pass --env-file=.env to node.');
-    }
-    return p;
   }
-  if (ev) return 'evolink';
-  if (gm) return 'gemini';
-  throw new Error('Missing API key: set EVOLINK_API_KEY (EvoLink) or GEMINI_API_KEY (Google Gemini API). Export it or pass --env-file=.env to node.');
-}
-
-// ---------------------------------------------------------------------------
-// EvoLink client
-// ---------------------------------------------------------------------------
-async function evolinkJson(method, url, key, body) {
-  const res = await fetch(url, {
-    method,
-    headers: { Authorization: `Bearer ${key}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* keep raw */ }
-  if (!res.ok) {
-    const err = new Error(`HTTP ${res.status} ${method} ${url}: ${(json?.error?.message || text).slice(0, 300)}`);
-    err.status = res.status;
-    throw err;
+  if (!getGeminiKey()) {
+    throw new Error('Missing API key: set GEMINI_API_KEY (or GOOGLE_API_KEY). Export it or pass --env-file=.env to node.');
   }
-  return json;
-}
-
-// files-api sits behind Cloudflare, which rejects some non-curl clients, so uploads use curl.
-const uploadCache = new Map();
-async function uploadReference(refPath, key) {
-  const abs = path.resolve(refPath);
-  if (!fs.existsSync(abs)) throw new Error(`Reference image not found: ${refPath}`);
-  const stat = fs.statSync(abs);
-  const cacheKey = `${abs}:${stat.mtimeMs}:${stat.size}`;
-  if (uploadCache.has(cacheKey)) return uploadCache.get(cacheKey);
-  const ext = path.extname(abs).toLowerCase();
-  const mime = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[ext] || 'image/png';
-  const p = (async () => {
-    const { stdout } = await execFileAsync('curl', [
-      '-sS', '-m', '300', '-H', `Authorization: Bearer ${key}`,
-      '-F', `file=@${abs};type=${mime}`, `${EVOLINK_FILES_BASE}/api/v1/files/upload/stream`,
-    ], { maxBuffer: 8 * 1024 * 1024 });
-    let payload;
-    try { payload = JSON.parse(stdout); } catch { throw new Error(`Reference upload failed: ${stdout.slice(0, 300)}`); }
-    const data = payload?.data || payload;
-    const url = data?.file_url || data?.download_url;
-    if (!url) throw new Error(`Reference upload failed: ${JSON.stringify(payload).slice(0, 300)}`);
-    return url;
-  })();
-  uploadCache.set(cacheKey, p);
-  try { return await p; } catch (e) { uploadCache.delete(cacheKey); throw e; }
-}
-
-async function waitForTask(taskId, key, tag) {
-  const deadline = Date.now() + TASK_TIMEOUT_MS;
-  let last = '';
-  for (;;) {
-    const task = await evolinkJson('GET', `${EVOLINK_API_BASE}/v1/tasks/${taskId}`, key);
-    const state = `${task.status}`;
-    if (state !== last) { console.log(`  [${tag}] ${taskId}: ${state}`); last = state; }
-    if (['completed', 'succeeded', 'success'].includes(task.status)) return task;
-    if (['failed', 'cancelled', 'canceled'].includes(task.status)) {
-      const err = new Error(`Task ${taskId} ${task.status}: ${task?.error?.message || JSON.stringify(task?.error || {})}`);
-      err.status = 500;
-      throw err;
-    }
-    if (Date.now() > deadline) throw new Error(`Task ${taskId} still ${task.status} after ${TASK_TIMEOUT_MS / 1000}s`);
-    await sleep(POLL_INTERVAL_MS);
-  }
-}
-
-async function downloadBytes(url) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return Buffer.from(await res.arrayBuffer());
-  } catch {
-    const { stdout } = await execFileAsync('curl', ['-sSL', '-m', '300', url], { encoding: 'buffer', maxBuffer: 512 * 1024 * 1024 });
-    if (!stdout?.length) throw new Error(`Download failed: ${url}`);
-    return stdout;
-  }
-}
-
-async function generateImageEvolink(prompt, outPath, refPaths, opts) {
-  const {
-    model = process.env.EVOLINK_IMAGE_MODEL || DEFAULT_EVOLINK_MODEL,
-    ratio = MASTER_RATIO, quality = MASTER_QUALITY, background = 'auto', thinking = 'medium',
-    ledger, tag,
-  } = opts;
-  const key = getEvolinkKey();
-  if (!key) throw new Error('Missing EVOLINK_API_KEY (or EVOLINK_AI_API).');
-  const imageUrls = [];
-  for (const r of refPaths) imageUrls.push(await uploadReference(r, key));
-  const params = {
-    model, prompt, size: ratio, quality, background,
-    ...(imageUrls.length ? { image_urls: imageUrls } : {}),
-    model_params: { thinking_level: THINKING_TO_EVOLINK[thinking] },
-  };
-  const backoff = [0, 3000, 8000, 15000];
-  const started = Date.now();
-  let task = null; let bytes = null;
-  for (let i = 0; i < backoff.length; i++) {
-    if (backoff[i]) await sleep(backoff[i]);
-    try {
-      const created = await evolinkJson('POST', `${EVOLINK_API_BASE}/v1/images/generations`, key, params);
-      console.log(`  [${tag}] submitted ${created.id} (evolink/${model}, ${quality}, ${ratio}, background=${background})`);
-      task = await waitForTask(created.id, key, tag);
-    } catch (err) {
-      const c = err?.status;
-      if ((c >= 400 && c < 500 && ![408, 409, 429].includes(c)) || i === backoff.length - 1) throw err;
-      console.warn(`  [${tag}] attempt ${i + 1} failed: ${err.message}; retrying`);
-      continue;
-    }
-    const url = (task.results || [])[0];
-    if (url) { bytes = await downloadBytes(url); break; }
-    console.warn(`  [${tag}] task ${task.id} completed without an image; retrying`);
-  }
-  if (!bytes) throw new Error(`No image returned (task ${task?.id ?? 'unknown'})`);
-  return {
-    bytes,
-    seconds: Math.round((Date.now() - started) / 1000),
-    entry: {
-      provider: 'evolink',
-      task_id: task.id,
-      model,
-      quality,
-      size: ratio,
-      background,
-      refs: refPaths.length,
-      usd: task.usage?.cost?.usd ?? null,
-      usage: task.usage ?? null,
-      prompt,
-    },
-    ledger,
-  };
+  return 'gemini';
 }
 
 // ---------------------------------------------------------------------------
@@ -469,17 +318,13 @@ export async function generateImage(prompt, outPath, refPaths = [], opts = {}) {
     ratio = MASTER_RATIO,
     quality = MASTER_QUALITY,
     background = 'auto',
-    thinking = 'medium',
     ledger = path.join(path.dirname(path.resolve(outPath)), 'generation-tasks.jsonl'),
     tag = path.basename(outPath),
   } = opts;
   if (!['auto', 'transparent', 'opaque'].includes(background)) throw new Error(`Invalid background ${background}`);
-  if (!THINKING_TO_EVOLINK[thinking]) throw new Error(`Invalid thinking ${thinking}`);
 
   const provider = resolveProvider(optProvider);
-  const res = provider === 'gemini'
-    ? await generateImageGemini(prompt, refPaths, { model, ratio, quality, background, ledger, tag })
-    : await generateImageEvolink(prompt, outPath, refPaths, { model, ratio, quality, background, thinking, ledger, tag });
+  const res = await generateImageGemini(prompt, refPaths, { model, ratio, quality, background, ledger, tag });
 
   await fsp.mkdir(path.dirname(path.resolve(outPath)), { recursive: true });
   await fsp.writeFile(outPath, res.bytes);
@@ -540,9 +385,7 @@ function inferGeneratedBy(baseDir) {
       } catch { /* skip */ }
     }
   }
-  if (providers.has('gemini') && providers.has('evolink')) return 'Nano Banana 3 via EvoLink & Gemini API';
   if (providers.has('gemini')) return 'Nano Banana 3 via Gemini API';
-  if (providers.has('evolink')) return 'Nano Banana 3 via EvoLink API';
   return 'Nano Banana 3';
 }
 
@@ -1583,12 +1426,12 @@ function cmdCost(v) {
 // ---------------------------------------------------------------------------
 const HELP = `ravartar_pipeline.mjs <command> [flags]
 
-  generate  --prompt <text> --out <png> [--ref <img>]... [--provider evolink|gemini]
+  generate  --prompt <text> --out <png> [--ref <img>]...
             [--model <id>] [--background opaque|transparent|auto] [--ratio 3:4]
-            [--size 2K] [--thinking medium] [--ledger <jsonl>]
+            [--size 2K] [--ledger <jsonl>]
   prepare   --input <img> --out <master.png>
   plan      --out <plan.json> [--profile profile.json] [--tier standard|lite] [--master master.png]
-  layers    --plan <plan.json> [--provider evolink|gemini] [--model <id>]
+  layers    --plan <plan.json> [--model <id>]
             [--concurrency 4] [--budget 1.5] [--only id,id] [--force]
   clean     --plan <plan.json>
   lock      --plan <plan.json> [--color-lock] [--tolerance 48] [--no-clip] [--clip-radius 2]
@@ -1599,7 +1442,7 @@ const HELP = `ravartar_pipeline.mjs <command> [flags]
   validate  --dir <character dir>
   cost      --ledger a.jsonl,b.jsonl  (or --dir <work dir>)
 
-API keys: EVOLINK_API_KEY (EvoLink) or GEMINI_API_KEY (Google Gemini), via env or --env-file=.env.`;
+API key: GEMINI_API_KEY (or GOOGLE_API_KEY), via env or --env-file=.env.`;
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -1626,7 +1469,7 @@ async function main() {
       await generateImage(v.prompt, v.out, v.ref || [], {
         provider: v.provider, model: v.model,
         background: v.background || 'opaque', ratio: v.ratio || MASTER_RATIO, quality: v.size || MASTER_QUALITY,
-        thinking: v.thinking || 'medium', ...(v.ledger ? { ledger: v.ledger } : {}),
+        ...(v.ledger ? { ledger: v.ledger } : {}),
       });
       break;
     case 'prepare': need('input', 'out'); await cmdPrepare(v); break;
