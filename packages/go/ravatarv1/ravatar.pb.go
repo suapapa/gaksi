@@ -3420,7 +3420,8 @@ var File_ravatar_v1_ravatar_proto protoreflect.FileDescriptor
 
 const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\n" +
-	"\x1aravatar/v1/ravatar.proto\x12\vravatar.v1\"\x0f\n" +
+	"\x18ravatar/v1/ravatar.proto\x12\n" +
+	"ravatar.v1\"\x0f\n" +
 	"\rHealthRequest\"|\n" +
 	"\x0eHealthResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x18\n" +
@@ -3499,14 +3500,14 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x03 \x01(\x01R\x01y\x12\x0e\n" +
 	"\x02nx\x18\x04 \x01(\x01R\x02nx\x12\x0e\n" +
-	"\x02ny\x18\x05 \x01(\x01R\x02ny\"\xb5\x01\n" +
+	"\x02ny\x18\x05 \x01(\x01R\x02ny\"\xb3\x01\n" +
 	"\x0ePartVisibility\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\f\n" +
 	"\x01z\x18\x03 \x01(\x01R\x01z\x12\x18\n" +
-	"\avisible\x18\x04 \x01(\bR\avisible\x12%\n" +
-	"\x04crop\x18\x05 \x01(\v2\x11.ravatar.v1.RectR\x04crop\x120\n" +
-	"\x05label\x18\x06 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x05label\"\x92\x06\n" +
+	"\avisible\x18\x04 \x01(\bR\avisible\x12$\n" +
+	"\x04crop\x18\x05 \x01(\v2\x10.ravatar.v1.RectR\x04crop\x12/\n" +
+	"\x05label\x18\x06 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\"\x8b\x06\n" +
 	"\x05State\x12\x1c\n" +
 	"\tcharacter\x18\x01 \x01(\tR\tcharacter\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x12\n" +
@@ -3516,95 +3517,95 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"react_expr\x18\x05 \x01(\tH\x00R\treactExpr\x88\x01\x01\x12(\n" +
 	"\ractive_motion\x18\x06 \x01(\tH\x01R\factiveMotion\x88\x01\x01\x12\x18\n" +
 	"\atalking\x18\a \x01(\bR\atalking\x12$\n" +
-	"\x0elive_talk_open\x18\b \x01(\x01R\fliveTalkOpen\x12.\n" +
-	"\x06params\x18\t \x01(\v2\x16.ravatar.v1.RigParamsR\x06params\x120\n" +
+	"\x0elive_talk_open\x18\b \x01(\x01R\fliveTalkOpen\x12-\n" +
+	"\x06params\x18\t \x01(\v2\x15.ravatar.v1.RigParamsR\x06params\x12/\n" +
 	"\x04pins\x18\n" +
-	" \x03(\v2\x1c.ravatar.v1.State.PinsEntryR\x04pins\x124\n" +
-	"\bsettings\x18\v \x01(\v2\x18.ravatar.v1.RigSettingsR\bsettings\x12*\n" +
-	"\x04auto\x18\f \x01(\v2\x16.ravatar.v1.AutoFlagsR\x04auto\x12\x12\n" +
+	" \x03(\v2\x1b.ravatar.v1.State.PinsEntryR\x04pins\x123\n" +
+	"\bsettings\x18\v \x01(\v2\x17.ravatar.v1.RigSettingsR\bsettings\x12)\n" +
+	"\x04auto\x18\f \x01(\v2\x15.ravatar.v1.AutoFlagsR\x04auto\x12\x12\n" +
 	"\x04wire\x18\r \x01(\bR\x04wire\x12\x16\n" +
 	"\x06layers\x18\x0e \x01(\bR\x06layers\x12\x18\n" +
 	"\aexplode\x18\x0f \x01(\x01R\aexplode\x12\x0e\n" +
-	"\x02bg\x18\x10 \x01(\tR\x02bg\x120\n" +
-	"\x06window\x18\x11 \x01(\v2\x18.ravatar.v1.WindowStateR\x06window\x12.\n" +
-	"\apointer\x18\x12 \x01(\v2\x14.ravatar.v1.PointerR\apointer\x121\n" +
-	"\x05parts\x18\x13 \x03(\v2\x1b.ravatar.v1.PartVisibilityR\x05parts\x12\x10\n" +
+	"\x02bg\x18\x10 \x01(\tR\x02bg\x12/\n" +
+	"\x06window\x18\x11 \x01(\v2\x17.ravatar.v1.WindowStateR\x06window\x12-\n" +
+	"\apointer\x18\x12 \x01(\v2\x13.ravatar.v1.PointerR\apointer\x120\n" +
+	"\x05parts\x18\x13 \x03(\v2\x1a.ravatar.v1.PartVisibilityR\x05parts\x12\x10\n" +
 	"\x03fps\x18\x14 \x01(\x02R\x03fps\x1a7\n" +
 	"\tPinsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01B\r\n" +
 	"\v_react_exprB\x10\n" +
-	"\x0e_active_motion\"\x98\x01\n" +
+	"\x0e_active_motion\"\x96\x01\n" +
 	"\vPartSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\f\n" +
-	"\x01z\x18\x03 \x01(\x01R\x01z\x12%\n" +
-	"\x04crop\x18\x04 \x01(\v2\x11.ravatar.v1.RectR\x04crop\x120\n" +
-	"\x05label\x18\x05 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x05label\"\xc8\x01\n" +
-	"\tModelMeta\x12.\n" +
-	"\x04name\x18\x01 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x04name\x120\n" +
-	"\x05intro\x18\x02 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x05intro\x12&\n" +
+	"\x01z\x18\x03 \x01(\x01R\x01z\x12$\n" +
+	"\x04crop\x18\x04 \x01(\v2\x10.ravatar.v1.RectR\x04crop\x12/\n" +
+	"\x05label\x18\x05 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\"\xc6\x01\n" +
+	"\tModelMeta\x12-\n" +
+	"\x04name\x18\x01 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x04name\x12/\n" +
+	"\x05intro\x18\x02 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05intro\x12&\n" +
 	"\fgenerated_by\x18\x03 \x01(\tH\x00R\vgeneratedBy\x88\x01\x01\x12\x17\n" +
 	"\x04tier\x18\x04 \x01(\tH\x01R\x04tier\x88\x01\x01B\x0f\n" +
 	"\r_generated_byB\a\n" +
-	"\x05_tier\"\x92\a\n" +
-	"\tLandmarks\x12%\n" +
-	"\x04head\x18\x01 \x01(\v2\x11.ravatar.v1.RectR\x04head\x123\n" +
-	"\vhead_center\x18\x02 \x01(\v2\x12.ravatar.v1.PointR\n" +
-	"headCenter\x12&\n" +
-	"\x04face\x18\x03 \x01(\v2\x12.ravatar.v1.RadiiR\x04face\x121\n" +
+	"\x05_tier\"\x80\a\n" +
+	"\tLandmarks\x12$\n" +
+	"\x04head\x18\x01 \x01(\v2\x10.ravatar.v1.RectR\x04head\x122\n" +
+	"\vhead_center\x18\x02 \x01(\v2\x11.ravatar.v1.PointR\n" +
+	"headCenter\x12%\n" +
+	"\x04face\x18\x03 \x01(\v2\x11.ravatar.v1.RadiiR\x04face\x120\n" +
 	"\n" +
-	"head_pivot\x18\x04 \x01(\v2\x12.ravatar.v1.PointR\theadPivot\x12\x1e\n" +
-	"\beye_line\x18\x05 \x01(\x01H\x00R\aeyeLine\x88\x01\x01\x12&\n" +
-	"\x05eye_l\x18\x06 \x01(\v2\x11.ravatar.v1.RectR\x04eyeL\x12&\n" +
-	"\x05eye_r\x18\a \x01(\v2\x11.ravatar.v1.RectR\x04eyeR\x12(\n" +
-	"\x06iris_l\x18\b \x01(\v2\x11.ravatar.v1.RectR\x05irisL\x12(\n" +
-	"\x06iris_r\x18\t \x01(\v2\x11.ravatar.v1.RectR\x05irisR\x12(\n" +
+	"head_pivot\x18\x04 \x01(\v2\x11.ravatar.v1.PointR\theadPivot\x12\x1e\n" +
+	"\beye_line\x18\x05 \x01(\x01H\x00R\aeyeLine\x88\x01\x01\x12%\n" +
+	"\x05eye_l\x18\x06 \x01(\v2\x10.ravatar.v1.RectR\x04eyeL\x12%\n" +
+	"\x05eye_r\x18\a \x01(\v2\x10.ravatar.v1.RectR\x04eyeR\x12'\n" +
+	"\x06iris_l\x18\b \x01(\v2\x10.ravatar.v1.RectR\x05irisL\x12'\n" +
+	"\x06iris_r\x18\t \x01(\v2\x10.ravatar.v1.RectR\x05irisR\x12'\n" +
 	"\x06brow_l\x18\n" +
-	" \x01(\v2\x11.ravatar.v1.RectR\x05browL\x12(\n" +
-	"\x06brow_r\x18\v \x01(\v2\x11.ravatar.v1.RectR\x05browR\x12,\n" +
-	"\bclosed_l\x18\f \x01(\v2\x11.ravatar.v1.RectR\aclosedL\x12,\n" +
-	"\bclosed_r\x18\r \x01(\v2\x11.ravatar.v1.RectR\aclosedR\x12'\n" +
-	"\x05mouth\x18\x0e \x01(\v2\x11.ravatar.v1.RectR\x05mouth\x120\n" +
+	" \x01(\v2\x10.ravatar.v1.RectR\x05browL\x12'\n" +
+	"\x06brow_r\x18\v \x01(\v2\x10.ravatar.v1.RectR\x05browR\x12+\n" +
+	"\bclosed_l\x18\f \x01(\v2\x10.ravatar.v1.RectR\aclosedL\x12+\n" +
+	"\bclosed_r\x18\r \x01(\v2\x10.ravatar.v1.RectR\aclosedR\x12&\n" +
+	"\x05mouth\x18\x0e \x01(\v2\x10.ravatar.v1.RectR\x05mouth\x12/\n" +
 	"\n" +
-	"mouth_open\x18\x0f \x01(\v2\x11.ravatar.v1.RectR\tmouthOpen\x12%\n" +
-	"\x04nose\x18\x10 \x01(\v2\x11.ravatar.v1.RectR\x04nose\x12%\n" +
-	"\x04body\x18\x11 \x01(\v2\x11.ravatar.v1.RectR\x04body\x12\x15\n" +
+	"mouth_open\x18\x0f \x01(\v2\x10.ravatar.v1.RectR\tmouthOpen\x12$\n" +
+	"\x04nose\x18\x10 \x01(\v2\x10.ravatar.v1.RectR\x04nose\x12$\n" +
+	"\x04body\x18\x11 \x01(\v2\x10.ravatar.v1.RectR\x04body\x12\x15\n" +
 	"\x06neck_y\x18\x12 \x01(\x01R\x05neckY\x12\x1e\n" +
-	"\bhair_top\x18\x13 \x01(\x01H\x01R\ahairTop\x88\x01\x01\x120\n" +
+	"\bhair_top\x18\x13 \x01(\x01H\x01R\ahairTop\x88\x01\x01\x12/\n" +
 	"\n" +
-	"front_hair\x18\x14 \x01(\v2\x11.ravatar.v1.RectR\tfrontHair\x12.\n" +
-	"\tback_hair\x18\x15 \x01(\v2\x11.ravatar.v1.RectR\bbackHairB\v\n" +
+	"front_hair\x18\x14 \x01(\v2\x10.ravatar.v1.RectR\tfrontHair\x12-\n" +
+	"\tback_hair\x18\x15 \x01(\v2\x10.ravatar.v1.RectR\bbackHairB\v\n" +
 	"\t_eye_lineB\v\n" +
 	"\t_hair_top\"\\\n" +
 	"\x06Tuning\x12\x1b\n" +
 	"\thead_turn\x18\x01 \x01(\x01R\bheadTurn\x12\x1d\n" +
 	"\n" +
 	"hair_swing\x18\x02 \x01(\x01R\thairSwing\x12\x16\n" +
-	"\x06breath\x18\x03 \x01(\x01R\x06breath\"\x8c\x02\n" +
+	"\x06breath\x18\x03 \x01(\x01R\x06breath\"\x88\x02\n" +
 	"\x05Model\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\tR\x06schema\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x01R\x05width\x12\x16\n" +
-	"\x06height\x18\x03 \x01(\x01R\x06height\x12*\n" +
-	"\x04meta\x18\x04 \x01(\v2\x16.ravatar.v1.ModelMetaR\x04meta\x124\n" +
-	"\tlandmarks\x18\x05 \x01(\v2\x16.ravatar.v1.LandmarksR\tlandmarks\x12+\n" +
-	"\x06tuning\x18\x06 \x01(\v2\x13.ravatar.v1.TuningR\x06tuning\x12.\n" +
-	"\x05parts\x18\a \x03(\v2\x18.ravatar.v1.PartSummaryR\x05parts\"\x93\x01\n" +
+	"\x06height\x18\x03 \x01(\x01R\x06height\x12)\n" +
+	"\x04meta\x18\x04 \x01(\v2\x15.ravatar.v1.ModelMetaR\x04meta\x123\n" +
+	"\tlandmarks\x18\x05 \x01(\v2\x15.ravatar.v1.LandmarksR\tlandmarks\x12*\n" +
+	"\x06tuning\x18\x06 \x01(\v2\x12.ravatar.v1.TuningR\x06tuning\x12-\n" +
+	"\x05parts\x18\a \x03(\v2\x17.ravatar.v1.PartSummaryR\x05parts\"\x91\x01\n" +
 	"\tCharacter\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x10\n" +
-	"\x03dir\x18\x02 \x01(\tR\x03dir\x12.\n" +
-	"\x04name\x18\x03 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x04name\x120\n" +
-	"\x05intro\x18\x04 \x01(\v2\x1a.ravatar.v1.LocalizedTextR\x05intro\"h\n" +
+	"\x03dir\x18\x02 \x01(\tR\x03dir\x12-\n" +
+	"\x04name\x18\x03 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x04name\x12/\n" +
+	"\x05intro\x18\x04 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05intro\"g\n" +
 	"\x16ListCharactersResponse\x12\x16\n" +
-	"\x06active\x18\x01 \x01(\tR\x06active\x126\n" +
+	"\x06active\x18\x01 \x01(\tR\x06active\x125\n" +
 	"\n" +
-	"characters\x18\x02 \x03(\v2\x16.ravatar.v1.CharacterR\n" +
+	"characters\x18\x02 \x03(\v2\x15.ravatar.v1.CharacterR\n" +
 	"characters\"6\n" +
 	"\x16SwitchCharacterRequest\x12\x1c\n" +
-	"\tcharacter\x18\x01 \x01(\tR\tcharacter\"a\n" +
+	"\tcharacter\x18\x01 \x01(\tR\tcharacter\"`\n" +
 	"\x17SwitchCharacterResponse\x12\x1c\n" +
-	"\tcharacter\x18\x01 \x01(\tR\tcharacter\x12(\n" +
-	"\x05model\x18\x02 \x01(\v2\x12.ravatar.v1.ModelR\x05model\"`\n" +
+	"\tcharacter\x18\x01 \x01(\tR\tcharacter\x12'\n" +
+	"\x05model\x18\x02 \x01(\v2\x11.ravatar.v1.ModelR\x05model\"`\n" +
 	"\x14SetExpressionRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12$\n" +
 	"\vduration_ms\x18\x02 \x01(\x04H\x00R\n" +
@@ -3624,24 +3625,24 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\vParamUpdate\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\x01H\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"\x87\x01\n" +
-	"\x12PatchParamsRequest\x120\n" +
-	"\x06params\x18\x01 \x03(\v2\x18.ravatar.v1.ParamUpdateR\x06params\x12\x15\n" +
+	"\x06_value\"\x86\x01\n" +
+	"\x12PatchParamsRequest\x12/\n" +
+	"\x06params\x18\x01 \x03(\v2\x17.ravatar.v1.ParamUpdateR\x06params\x12\x15\n" +
 	"\x03pin\x18\x02 \x01(\bH\x00R\x03pin\x88\x01\x01\x12\x17\n" +
 	"\x04mode\x18\x03 \x01(\tH\x01R\x04mode\x88\x01\x01B\x06\n" +
 	"\x04_pinB\a\n" +
-	"\x05_mode\"\xd2\x01\n" +
-	"\x13PatchParamsResponse\x12.\n" +
-	"\x06params\x18\x01 \x01(\v2\x16.ravatar.v1.RigParamsR\x06params\x12>\n" +
-	"\x04pins\x18\x02 \x03(\v2*.ravatar.v1.PatchParamsResponse.PinsEntryR\x04pins\x12\x12\n" +
+	"\x05_mode\"\xd0\x01\n" +
+	"\x13PatchParamsResponse\x12-\n" +
+	"\x06params\x18\x01 \x01(\v2\x15.ravatar.v1.RigParamsR\x06params\x12=\n" +
+	"\x04pins\x18\x02 \x03(\v2).ravatar.v1.PatchParamsResponse.PinsEntryR\x04pins\x12\x12\n" +
 	"\x04mode\x18\x03 \x01(\tR\x04mode\x1a7\n" +
 	"\tPinsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"&\n" +
 	"\x10ClearPinsRequest\x12\x12\n" +
-	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x8a\x01\n" +
-	"\x11ClearPinsResponse\x12<\n" +
-	"\x04pins\x18\x01 \x03(\v2(.ravatar.v1.ClearPinsResponse.PinsEntryR\x04pins\x1a7\n" +
+	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x89\x01\n" +
+	"\x11ClearPinsResponse\x12;\n" +
+	"\x04pins\x18\x01 \x03(\v2'.ravatar.v1.ClearPinsResponse.PinsEntryR\x04pins\x1a7\n" +
 	"\tPinsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xad\x01\n" +
@@ -3654,9 +3655,9 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\n" +
 	"\b_physicsB\a\n" +
 	"\x05_hairB\a\n" +
-	"\x05_wind\"M\n" +
-	"\x15PatchSettingsResponse\x124\n" +
-	"\bsettings\x18\x01 \x01(\v2\x18.ravatar.v1.RigSettingsR\bsettings\"\xf3\x02\n" +
+	"\x05_wind\"L\n" +
+	"\x15PatchSettingsResponse\x123\n" +
+	"\bsettings\x18\x01 \x01(\v2\x17.ravatar.v1.RigSettingsR\bsettings\"\xf3\x02\n" +
 	"\x13PatchTogglesRequest\x12\x17\n" +
 	"\x04mode\x18\x01 \x01(\tH\x00R\x04mode\x88\x01\x01\x12\x19\n" +
 	"\x05blink\x18\x02 \x01(\bH\x01R\x05blink\x88\x01\x01\x12\x1b\n" +
@@ -3676,10 +3677,10 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\x05_wireB\t\n" +
 	"\a_layersB\x05\n" +
 	"\x03_bgB\x10\n" +
-	"\x0e_global_cursor\"\xb7\x01\n" +
+	"\x0e_global_cursor\"\xb6\x01\n" +
 	"\x14PatchTogglesResponse\x12\x12\n" +
-	"\x04mode\x18\x01 \x01(\tR\x04mode\x12*\n" +
-	"\x04auto\x18\x02 \x01(\v2\x16.ravatar.v1.AutoFlagsR\x04auto\x12\x12\n" +
+	"\x04mode\x18\x01 \x01(\tR\x04mode\x12)\n" +
+	"\x04auto\x18\x02 \x01(\v2\x15.ravatar.v1.AutoFlagsR\x04auto\x12\x12\n" +
 	"\x04wire\x18\x03 \x01(\bR\x04wire\x12\x16\n" +
 	"\x06layers\x18\x04 \x01(\bR\x06layers\x12\x0e\n" +
 	"\x02bg\x18\x05 \x01(\tR\x02bg\x12#\n" +
@@ -3752,9 +3753,9 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\x03_nxB\x05\n" +
 	"\x03_nyB\x04\n" +
 	"\x02_xB\x04\n" +
-	"\x02_y\"D\n" +
-	"\x12SetPointerResponse\x12.\n" +
-	"\apointer\x18\x01 \x01(\v2\x14.ravatar.v1.PointerR\apointer\"X\n" +
+	"\x02_y\"C\n" +
+	"\x12SetPointerResponse\x12-\n" +
+	"\apointer\x18\x01 \x01(\v2\x13.ravatar.v1.PointerR\apointer\"X\n" +
 	"\fResetRequest\x12\x17\n" +
 	"\x04view\x18\x01 \x01(\bH\x00R\x04view\x88\x01\x01\x12\x1b\n" +
 	"\x06params\x18\x02 \x01(\bH\x01R\x06params\x88\x01\x01B\a\n" +
@@ -3762,31 +3763,31 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\a_params\"4\n" +
 	"\x11WatchStateRequest\x12\x1f\n" +
 	"\vinterval_ms\x18\x01 \x01(\rR\n" +
-	"intervalMs2\xe3\n" +
+	"intervalMs2\xbf\n" +
 	"\n" +
-	"\aRavatar\x12A\n" +
-	"\x06Health\x12\x1a.ravatar.v1.HealthRequest\x1a\x1b.ravatar.v1.HealthResponse\x12<\n" +
-	"\bGetState\x12\x1c.ravatar.v1.GetStateRequest\x1a\x12.ravatar.v1.State\x12<\n" +
-	"\bGetModel\x12\x1c.ravatar.v1.GetModelRequest\x1a\x12.ravatar.v1.Model\x12Y\n" +
-	"\x0eListCharacters\x12\".ravatar.v1.ListCharactersRequest\x1a#.ravatar.v1.ListCharactersResponse\x12\\\n" +
-	"\x0fSwitchCharacter\x12#.ravatar.v1.SwitchCharacterRequest\x1a$.ravatar.v1.SwitchCharacterResponse\x12V\n" +
-	"\rSetExpression\x12!.ravatar.v1.SetExpressionRequest\x1a\".ravatar.v1.SetExpressionResponse\x12M\n" +
+	"\aRavatar\x12?\n" +
+	"\x06Health\x12\x19.ravatar.v1.HealthRequest\x1a\x1a.ravatar.v1.HealthResponse\x12:\n" +
+	"\bGetState\x12\x1b.ravatar.v1.GetStateRequest\x1a\x11.ravatar.v1.State\x12:\n" +
+	"\bGetModel\x12\x1b.ravatar.v1.GetModelRequest\x1a\x11.ravatar.v1.Model\x12W\n" +
+	"\x0eListCharacters\x12!.ravatar.v1.ListCharactersRequest\x1a\".ravatar.v1.ListCharactersResponse\x12Z\n" +
+	"\x0fSwitchCharacter\x12\".ravatar.v1.SwitchCharacterRequest\x1a#.ravatar.v1.SwitchCharacterResponse\x12T\n" +
+	"\rSetExpression\x12 .ravatar.v1.SetExpressionRequest\x1a!.ravatar.v1.SetExpressionResponse\x12K\n" +
 	"\n" +
-	"PlayMotion\x12\x1e.ravatar.v1.PlayMotionRequest\x1a\x1f.ravatar.v1.PlayMotionResponse\x12P\n" +
-	"\vPatchParams\x12\x1f.ravatar.v1.PatchParamsRequest\x1a .ravatar.v1.PatchParamsResponse\x12J\n" +
-	"\tClearPins\x12\x1d.ravatar.v1.ClearPinsRequest\x1a\x1e.ravatar.v1.ClearPinsResponse\x12V\n" +
-	"\rPatchSettings\x12!.ravatar.v1.PatchSettingsRequest\x1a\".ravatar.v1.PatchSettingsResponse\x12S\n" +
-	"\fPatchToggles\x12 .ravatar.v1.PatchTogglesRequest\x1a!.ravatar.v1.PatchTogglesResponse\x12Y\n" +
-	"\x0eSetPartVisible\x12\".ravatar.v1.SetPartVisibleRequest\x1a#.ravatar.v1.SetPartVisibleResponse\x12;\n" +
-	"\x04Talk\x12\x18.ravatar.v1.TalkRequest\x1a\x19.ravatar.v1.TalkResponse\x12H\n" +
-	"\vPatchWindow\x12\x1f.ravatar.v1.PatchWindowRequest\x1a\x18.ravatar.v1.WindowState\x12M\n" +
+	"PlayMotion\x12\x1d.ravatar.v1.PlayMotionRequest\x1a\x1e.ravatar.v1.PlayMotionResponse\x12N\n" +
+	"\vPatchParams\x12\x1e.ravatar.v1.PatchParamsRequest\x1a\x1f.ravatar.v1.PatchParamsResponse\x12H\n" +
+	"\tClearPins\x12\x1c.ravatar.v1.ClearPinsRequest\x1a\x1d.ravatar.v1.ClearPinsResponse\x12T\n" +
+	"\rPatchSettings\x12 .ravatar.v1.PatchSettingsRequest\x1a!.ravatar.v1.PatchSettingsResponse\x12Q\n" +
+	"\fPatchToggles\x12\x1f.ravatar.v1.PatchTogglesRequest\x1a .ravatar.v1.PatchTogglesResponse\x12W\n" +
+	"\x0eSetPartVisible\x12!.ravatar.v1.SetPartVisibleRequest\x1a\".ravatar.v1.SetPartVisibleResponse\x129\n" +
+	"\x04Talk\x12\x17.ravatar.v1.TalkRequest\x1a\x18.ravatar.v1.TalkResponse\x12F\n" +
+	"\vPatchWindow\x12\x1e.ravatar.v1.PatchWindowRequest\x1a\x17.ravatar.v1.WindowState\x12K\n" +
 	"\n" +
-	"SetPointer\x12\x1e.ravatar.v1.SetPointerRequest\x1a\x1f.ravatar.v1.SetPointerResponse\x126\n" +
-	"\x05Reset\x12\x19.ravatar.v1.ResetRequest\x1a\x12.ravatar.v1.State\x12B\n" +
+	"SetPointer\x12\x1d.ravatar.v1.SetPointerRequest\x1a\x1e.ravatar.v1.SetPointerResponse\x124\n" +
+	"\x05Reset\x12\x18.ravatar.v1.ResetRequest\x1a\x11.ravatar.v1.State\x12@\n" +
 	"\n" +
-	"WatchState\x12\x1e.ravatar.v1.WatchStateRequest\x1a\x12.ravatar.v1.State0\x01\x12A\n" +
+	"WatchState\x12\x1d.ravatar.v1.WatchStateRequest\x1a\x11.ravatar.v1.State0\x01\x12?\n" +
 	"\n" +
-	"StreamTalk\x12\x16.ravatar.v1.TalkFrame\x1a\x19.ravatar.v1.TalkResponse(\x01B4Z2github.com/suapapa/ravatar/packages/go/ravatarv1b\x06proto3"
+	"StreamTalk\x12\x15.ravatar.v1.TalkFrame\x1a\x18.ravatar.v1.TalkResponse(\x01B2Z0github.com/suapapa/ravatar/packages/go/ravatarv1b\x06proto3"
 
 var (
 	file_ravatar_v1_ravatar_proto_rawDescOnce sync.Once
