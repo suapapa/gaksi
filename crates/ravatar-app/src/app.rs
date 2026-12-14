@@ -26,7 +26,9 @@ use crate::i18n::{Lang, character_display_name};
 use crate::platform;
 use crate::renderer::AvatarRenderer;
 use crate::tray::{RavatarTray, TrayAction};
-use crate::ui::{ControlPanelWindow, PanelTab, RuntimeServerStatus, ServerNotice};
+use crate::ui::{
+    ControlPanelHost, PanelFullState, PanelLiveTick, PanelTab, PanelToHost, ServerNotice,
+};
 
 /// GUI launch options resolved from `config.json` and CLI flags.
 pub struct GuiOptions {
@@ -53,8 +55,6 @@ impl WakeNotifier for EventLoopWakeNotifier {
 }
 
 struct GpuContext {
-    instance: wgpu::Instance,
-    adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
 }
@@ -99,7 +99,8 @@ struct RavatarApp {
     character_error: Option<String>,
     gpu: Option<GpuContext>,
     avatar: Option<AvatarSurface>,
-    panel: Option<ControlPanelWindow>,
+    panel: Option<ControlPanelHost>,
+    last_panel_tick: Instant,
     tray: Option<RavatarTray>,
     interaction: InteractionState,
     last_tick: Instant,
@@ -180,6 +181,7 @@ impl RavatarApp {
             gpu: None,
             avatar: None,
             panel: None,
+            last_panel_tick: Instant::now(),
             tray: None,
             interaction: InteractionState::default(),
             last_tick: Instant::now(),
@@ -295,12 +297,7 @@ impl RavatarApp {
 
         let renderer = AvatarRenderer::new(&device, &queue, &self.opts.model, &self.sim, format);
 
-        self.gpu = Some(GpuContext {
-            instance,
-            adapter,
-            device,
-            queue,
-        });
+        self.gpu = Some(GpuContext { device, queue });
         self.avatar = Some(AvatarSurface {
             window,
             surface,
@@ -381,7 +378,7 @@ impl RavatarApp {
         }
 
         if self.win_state.control_panel_open {
-            self.open_control_panel(event_loop, Some(PanelTab::Controls));
+            self.open_control_panel(Some(PanelTab::Controls));
         }
 
         Ok(())
@@ -404,39 +401,93 @@ impl RavatarApp {
         }
     }
 
-    fn open_control_panel(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        switch_to_tab: Option<PanelTab>,
-    ) {
-        if let Some(panel) = &mut self.panel {
-            if let Some(tab) = switch_to_tab {
-                panel.set_tab(tab);
-            }
-            panel.window().focus_window();
+    fn build_panel_full_state(&self) -> PanelFullState {
+        let snap = build_snapshot(
+            &self.opts.model.slug,
+            &self.language,
+            &self.sim,
+            &self.win_state,
+            self.fps,
+        );
+        let characters = self
+            .characters
+            .read()
+            .map_or_else(|_| Vec::new(), |g| g.clone());
+        PanelFullState {
+            model_slug: self.opts.model.slug.clone(),
+            model_dir: self.opts.model.dir.clone(),
+            model_meta: self.opts.model.spec.meta.clone(),
+            has_open: self.sim.metrics.has_open,
+            characters,
+            language: self.language.clone(),
+            snapshot: snap,
+            blink_f: self.sim.blink_f,
+            api_url: self.api_url.clone(),
+            grpc_addr: self.grpc_addr.clone(),
+            active_api: self.active_api_config.clone(),
+            env_token_override: self.env_token_override,
+            config_path: self.opts.config_path.clone(),
+            user_characters_dir: self.user_characters_dir.clone(),
+            version: self.opts.version.clone(),
+            notice: self.server_notice.clone(),
+            character_error: self.character_error.clone(),
+        }
+    }
+
+    fn build_panel_live_tick(&self, snap: &RigSnapshot) -> PanelLiveTick {
+        PanelLiveTick {
+            fps: snap.fps,
+            expr: snap.expr,
+            react_expr: snap.react_expr,
+            active_motion: snap.active_motion,
+            talking: snap.talking,
+            params: snap.params,
+            blink_f: self.sim.blink_f,
+            pins: snap.pins.clone(),
+            settings: snap.settings,
+            auto: snap.auto,
+            mode: snap.mode,
+            wire: snap.wire,
+            layers: snap.layers,
+            explode: snap.explode,
+            bg: snap.bg,
+            window: snap.window.clone(),
+        }
+    }
+
+    fn push_panel_full_state(&self) {
+        if let Some(panel) = &self.panel {
+            panel.send_full_state(self.build_panel_full_state());
+        }
+    }
+
+    fn close_control_panel(&mut self) {
+        self.win_state.control_panel_open = false;
+        if let Some(mut panel) = self.panel.take() {
+            panel.shutdown();
+        }
+    }
+
+    fn open_control_panel(&mut self, switch_to_tab: Option<PanelTab>) {
+        if let Some(panel) = &self.panel {
+            panel.focus(switch_to_tab);
             self.win_state.control_panel_open = true;
             return;
         }
-        let Some(gpu) = &self.gpu else {
-            return;
-        };
-        let lang = Lang::from_code(&self.language);
-        match ControlPanelWindow::new(
-            event_loop,
-            &gpu.instance,
-            &gpu.adapter,
-            &gpu.device,
-            lang,
+        self.win_state.control_panel_open = true;
+        let initial_state = self.build_panel_full_state();
+        match ControlPanelHost::spawn(
+            self.proxy.clone(),
             switch_to_tab.unwrap_or(PanelTab::Controls),
-            &self.active_api_config,
-            &self.opts.model.dir,
+            initial_state,
         ) {
             Ok(panel) => {
-                self.win_state.control_panel_open = true;
                 self.panel = Some(panel);
+                self.last_panel_tick = Instant::now();
             }
             Err(err) => {
-                tracing::error!(error = %err, "failed to open control panel window");
+                self.win_state.control_panel_open = false;
+                tracing::error!(error = %err, "failed to launch GPUI control panel subprocess");
             }
         }
     }
@@ -553,6 +604,7 @@ impl RavatarApp {
         } else {
             ServerNotice::Error(errors.join("\n"))
         });
+        self.push_panel_full_state();
     }
 
     fn open_user_characters_dir(&self) {
@@ -607,6 +659,7 @@ impl RavatarApp {
                 Lang::from_code(&self.language),
             );
         }
+        self.push_panel_full_state();
     }
 
     fn switch_character(&mut self, target: &str) -> std::result::Result<(), CoreError> {
@@ -667,6 +720,7 @@ impl RavatarApp {
 
         self.character_error = None;
         self.config_dirty_since = Some(Instant::now());
+        self.push_panel_full_state();
         Ok(())
     }
 
@@ -684,9 +738,10 @@ impl RavatarApp {
                     self.config_dirty_since = Some(Instant::now());
                 }
                 if outcome.window_changed {
-                    self.sync_window_properties(event_loop, prev_x, prev_y);
+                    self.sync_window_properties(prev_x, prev_y);
                 }
                 if outcome.quit {
+                    self.close_control_panel();
                     self.flush_config();
                     event_loop.exit();
                     return true;
@@ -699,7 +754,7 @@ impl RavatarApp {
         false
     }
 
-    fn sync_window_properties(&mut self, event_loop: &ActiveEventLoop, prev_x: i32, prev_y: i32) {
+    fn sync_window_properties(&mut self, prev_x: i32, prev_y: i32) {
         if let Some(av) = &self.avatar {
             let transparent_changed =
                 self.win_state.transparent_overlay != self.last_applied_transparent;
@@ -743,20 +798,28 @@ impl RavatarApp {
         }
 
         if self.win_state.control_panel_open {
-            self.open_control_panel(event_loop, None);
+            self.open_control_panel(None);
         } else {
-            self.panel = None;
+            self.close_control_panel();
         }
     }
 
     fn drain_external_commands(&mut self, event_loop: &ActiveEventLoop) -> bool {
         let mut replies = Vec::new();
         let mut window_changed = false;
+        let mut needs_panel_sync = false;
         let mut quit = false;
         let prev_x = self.win_state.x;
         let prev_y = self.win_state.y;
 
         while let Ok(env) = self.cmd_rx.try_recv() {
+            let discrete = !matches!(
+                &env.cmd,
+                RigCommand::SetPointer(_)
+                    | RigCommand::SetLiveTalk { .. }
+                    | RigCommand::PatchParams { .. }
+                    | RigCommand::PatchSettings { .. }
+            );
             match apply_command(
                 &mut self.sim,
                 &mut self.win_state,
@@ -778,6 +841,9 @@ impl RavatarApp {
                     if outcome.window_changed {
                         window_changed = true;
                     }
+                    if discrete || outcome.window_changed {
+                        needs_panel_sync = true;
+                    }
                     if outcome.quit {
                         quit = true;
                     }
@@ -794,7 +860,7 @@ impl RavatarApp {
         }
 
         if window_changed {
-            self.sync_window_properties(event_loop, prev_x, prev_y);
+            self.sync_window_properties(prev_x, prev_y);
         }
 
         let snap = build_snapshot(
@@ -812,9 +878,13 @@ impl RavatarApp {
         }
 
         if quit {
+            self.close_control_panel();
             self.flush_config();
             event_loop.exit();
             return true;
+        }
+        if needs_panel_sync {
+            self.push_panel_full_state();
         }
         false
     }
@@ -1039,7 +1109,7 @@ impl RavatarApp {
         let shift_down = self.interaction.modifiers.shift_key();
         match key {
             Key::Character(c) if super_down && c.as_str() == "," => {
-                self.open_control_panel(event_loop, Some(PanelTab::Settings));
+                self.open_control_panel(Some(PanelTab::Settings));
             }
             Key::Character(c) if super_down && shift_down && c.eq_ignore_ascii_case("t") => {
                 let _ = self.apply_and_sync(
@@ -1171,13 +1241,16 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                 if let Some(act) = action {
                     match act {
                         TrayAction::Command(cmd) => {
-                            let _ = self.apply_and_sync(event_loop, cmd);
+                            if self.apply_and_sync(event_loop, cmd) {
+                                return;
+                            }
+                            self.push_panel_full_state();
                         }
                         TrayAction::OpenControlPanel => {
-                            self.open_control_panel(event_loop, Some(PanelTab::Controls));
+                            self.open_control_panel(Some(PanelTab::Controls));
                         }
                         TrayAction::OpenSettings => {
-                            self.open_control_panel(event_loop, Some(PanelTab::Settings));
+                            self.open_control_panel(Some(PanelTab::Settings));
                         }
                         TrayAction::CopyApiUrl => {
                             if let Some(url) = self.api_url.clone() {
@@ -1194,9 +1267,58 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                 }
             }
             AppEvent::Tray(TrayIconEvent::DoubleClick { .. }) => {
-                self.open_control_panel(event_loop, Some(PanelTab::Controls));
+                self.open_control_panel(Some(PanelTab::Controls));
             }
             AppEvent::Tray(_) => {}
+            AppEvent::PanelMessage(msg) => match msg {
+                PanelToHost::Command(cmd) => {
+                    let is_continuous = matches!(
+                        &cmd,
+                        RigCommand::PatchParams { .. } | RigCommand::PatchSettings { .. }
+                    );
+                    if self.apply_and_sync(event_loop, cmd) {
+                        return;
+                    }
+                    if !is_continuous {
+                        self.push_panel_full_state();
+                    }
+                    self.publish_snapshot();
+                }
+                PanelToHost::CopyText(text) => {
+                    self.copy_to_clipboard(&text);
+                }
+                PanelToHost::RefreshCharacters => {
+                    self.refresh_characters();
+                }
+                PanelToHost::LoadCharacterPath(target) => {
+                    match self.switch_character(&target) {
+                        Ok(()) => self.flush_config(),
+                        Err(err) => {
+                            self.character_error = Some(err.to_string());
+                            self.push_panel_full_state();
+                        }
+                    }
+                    self.publish_snapshot();
+                }
+                PanelToHost::ApplyApiConfig(next_api) => {
+                    self.apply_api_config(next_api);
+                    self.push_panel_full_state();
+                }
+                PanelToHost::OpenCharactersDir => {
+                    self.open_user_characters_dir();
+                }
+                PanelToHost::RevealConfigFile => {
+                    self.reveal_config_file();
+                }
+                PanelToHost::Closed => {
+                    self.close_control_panel();
+                    self.publish_snapshot();
+                }
+            },
+            AppEvent::PanelDisconnected => {
+                self.close_control_panel();
+                self.publish_snapshot();
+            }
         }
     }
 
@@ -1212,118 +1334,6 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
             .is_some_and(|av| av.window.id() == window_id);
         if is_avatar {
             self.handle_avatar_window_event(event_loop, event);
-            return;
-        }
-
-        let is_panel = self
-            .panel
-            .as_ref()
-            .is_some_and(|p| p.window().id() == window_id);
-        if !is_panel {
-            return;
-        }
-
-        match event {
-            WindowEvent::CloseRequested => {
-                self.panel = None;
-                self.win_state.control_panel_open = false;
-                self.publish_snapshot();
-            }
-            WindowEvent::Resized(phys) => {
-                if let (Some(gpu), Some(panel)) = (&self.gpu, &mut self.panel) {
-                    panel.resize(&gpu.device, phys.width, phys.height);
-                    panel.on_window_event(&event);
-                }
-            }
-            WindowEvent::ModifiersChanged(mods) => {
-                self.interaction.modifiers = mods.state();
-                if let Some(panel) = &mut self.panel {
-                    panel.on_window_event(&event);
-                }
-            }
-            WindowEvent::KeyboardInput {
-                event: ref key_ev, ..
-            } if key_ev.state == ElementState::Pressed => {
-                let consumed = self
-                    .panel
-                    .as_mut()
-                    .is_some_and(|p| p.on_window_event(&event));
-                let wants_kb = self
-                    .panel
-                    .as_ref()
-                    .is_some_and(ControlPanelWindow::wants_keyboard_input);
-                if !consumed && !wants_kb && !self.win_state.ignore_keyboard {
-                    self.handle_shortcut(event_loop, &key_ev.logical_key);
-                }
-            }
-            WindowEvent::RedrawRequested => {
-                let mut ui_output = None;
-                let chars_snapshot = self
-                    .characters
-                    .read()
-                    .map_or_else(|_| Vec::new(), |g| g.clone());
-                let status = RuntimeServerStatus {
-                    api_url: self.api_url.as_deref(),
-                    grpc_addr: self.grpc_addr.as_deref(),
-                    active_api: &self.active_api_config,
-                    env_token_override: self.env_token_override,
-                    config_path: self.opts.config_path.as_deref(),
-                    user_characters_dir: self.user_characters_dir.as_deref(),
-                    version: &self.opts.version,
-                    notice: self.server_notice.as_ref(),
-                    character_error: self.character_error.as_deref(),
-                };
-                if let (Some(gpu), Some(panel)) = (&self.gpu, &mut self.panel) {
-                    match panel.render(
-                        &gpu.device,
-                        &gpu.queue,
-                        &self.opts.model,
-                        &chars_snapshot,
-                        &self.sim,
-                        &self.win_state,
-                        Lang::from_code(&self.language),
-                        self.fps,
-                        &status,
-                    ) {
-                        Ok(out) => ui_output = Some(out),
-                        Err(err) => tracing::warn!(error = %err, "control panel render error"),
-                    }
-                }
-                if let Some(out) = ui_output {
-                    if let Some(text) = out.copy_text {
-                        self.copy_to_clipboard(&text);
-                    }
-                    if out.refresh_characters {
-                        self.refresh_characters();
-                    }
-                    if let Some(target) = out.load_character_path {
-                        match self.switch_character(&target) {
-                            Ok(()) => self.flush_config(),
-                            Err(err) => self.character_error = Some(err.to_string()),
-                        }
-                    }
-                    if let Some(next_api) = out.apply_api_config {
-                        self.apply_api_config(next_api);
-                    }
-                    if out.open_characters_dir {
-                        self.open_user_characters_dir();
-                    }
-                    if out.reveal_config_file {
-                        self.reveal_config_file();
-                    }
-                    for cmd in out.commands {
-                        if self.apply_and_sync(event_loop, cmd) {
-                            return;
-                        }
-                    }
-                    self.publish_snapshot();
-                }
-            }
-            other => {
-                if let Some(panel) = &mut self.panel {
-                    panel.on_window_event(&other);
-                }
-            }
         }
     }
 
@@ -1372,6 +1382,14 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
 
         self.publish_snapshot();
 
+        if let Some(panel) = &self.panel
+            && now.duration_since(self.last_panel_tick) >= Duration::from_millis(33)
+            && let Ok(guard) = self.snapshot.read()
+        {
+            panel.send_live_tick(self.build_panel_live_tick(&guard));
+            self.last_panel_tick = now;
+        }
+
         if let Some(dirty_at) = self.config_dirty_since
             && now.duration_since(dirty_at) >= Duration::from_millis(400)
         {
@@ -1383,12 +1401,11 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
         {
             av.window.request_redraw();
         }
-        if let Some(panel) = &self.panel {
-            panel.window().request_redraw();
-        }
 
-        let pace = if self.win_state.visible || self.panel.is_some() {
+        let pace = if self.win_state.visible {
             Duration::from_nanos(16_666_667)
+        } else if self.panel.is_some() {
+            Duration::from_millis(33)
         } else {
             Duration::from_millis(100)
         };
@@ -1396,6 +1413,7 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.close_control_panel();
         self.flush_config();
     }
 }

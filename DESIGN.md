@@ -9,7 +9,7 @@
 ## 1. Goals & Scope
 
 1. **Character-Only Transparent Desktop Overlay + Tray Control**: Float the animated character directly over any desktop application with zero window chrome, zero drop shadow, full alpha transparency outside the character silhouette, optional click-through, and a macOS menu bar tray icon (`tray-icon` + `muda`).
-2. **Full Web-Viewer Control Parity (Native Control Window)**: Expose every expression, motion, toggle, parameter slider (live tracking + drag-to-pin + double-click unpin), physics/wind setting, part visibility toggle, background mode, and exploded/wireframe inspection mode inside a dedicated secondary `egui` window—keeping the avatar overlay 100% unobstructed.
+2. **Full Web-Viewer Control Parity (Native Control Window)**: Expose every expression, motion, toggle, parameter slider (live tracking + drag-to-pin + double-click unpin), physics/wind setting, part visibility toggle, background mode, and exploded/wireframe inspection mode inside a dedicated GPUI (`gpui-kit`) master-detail window (`--ui-panel` subprocess)—keeping the avatar overlay 100% unobstructed.
 3. **Local REST API (`axum`)**: Provide a localhost-only HTTP/JSON API (`127.0.0.1:7780` by default) so external tools (TTS lip-sync, LLM agents, Stream Deck, shell scripts) can query state and drive expressions, motions, gaze, mouth openness, sliders, and window overlay flags in real time.
 4. **Verified Mathematical Parity (`rust-anything`)**: Port the deterministic deformation, spring physics, and projection math from [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) to Rust and prove equivalence via `rust-anything` (`bridge` -> `record --float-tolerance 1e-6` -> `diff` -> `gate`).
 
@@ -37,7 +37,7 @@ flowchart LR
     subgraph App["crates/ravatar-app (Main Thread)"]
         Loop["winit EventLoop + EventLoopProxy<AppEvent>"]
         Overlay["Avatar Overlay Window (wgpu WGSL, Transparent, Click-Through)"]
-        Panel["Control Panel Window (egui + egui-wgpu + egui-winit)"]
+        Panel["Control & Settings Panel (--ui-panel GPUI / gpui-kit subprocess)"]
         Tray["macOS Menu Bar Tray (tray-icon + muda)"]
         Cursor["Global Cursor Tracker (NSEvent::mouseLocation)"]
     end
@@ -184,7 +184,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 ### 4.3 Secondary Passes & Wireframe (`wire.wgsl`)
 1. **Brows Through Bangs**: After rendering all visible parts in ascending `z` order (`10..60`), if `brows.visible && front_hair.visible && explode < 0.05`, draw `brows` a second time with `alpha_mul = 0.5`.
 2. **Wireframe Overlay**: When `wire == true`, draw each part's `bLine` buffer (`PrimitiveTopology::LineList`) using `ROLE_COLOR[role]` at `alpha = 0.55` (`vec4(color.rgb * 0.55, 0.55)`).
-3. **Exploded View**: When `explode > 0.0`, smoothly interpolate `explode` toward `explode_target` (`1 - exp(-dt * 5)`), scale view by `1 - 0.56 * explode`, offset each part diagonally via `explode_offset(i, n, W, H, explode)`, and draw part labels (`egui` overlay or floating tags when not in pure tray overlay mode).
+3. **Exploded View**: When `explode > 0.0`, smoothly interpolate `explode` toward `explode_target` (`1 - exp(-dt * 5)`), scale view by `1 - 0.56 * explode`, offset each part diagonally via `explode_offset(i, n, W, H, explode)`, and inspect individual part toggles from the GPUI panel.
 
 ---
 
@@ -251,30 +251,31 @@ Always stays alive on the main thread for the entire process lifetime:
 
 ---
 
-## 6. Feature 2 — Native Control Panel (`egui` Window)
+## 6. Feature 2 — Native Control & Settings Panel (GPUI `gpui-kit` Window)
 
-To preserve full interactive control without polluting the transparent avatar overlay, Ravatar provides a dedicated **Control Panel Window** (`380 × 760` logical px, opened on demand via Tray or `Cmd+,`, or `--control-panel` flag) rendered with `egui` + `egui-wgpu` + `egui-winit` on the same `wgpu::Device`.
+To preserve full interactive control without polluting the transparent avatar overlay, Ravatar launches a dedicated **Control & Settings Window** (`760 × 640` logical px, min `640 × 480`, opened on demand via Tray or `Cmd+,`, or `--control-panel` flag) rendered with GPUI (`gpui-kit`) inside an isolated `--ui-panel` subprocess (`ActivationPolicy::Accessory` on macOS, private local Unix socket IPC with the main `winit` process).
 
 ### Full Parity with Web Viewer (`template.html` + `runtime.js` + `i18n.js`)
-1. **Header & Character Card**:
-   - Localized app title + live FPS pill (`-- FPS`), character name & intro (`ko` default, `en`, `ja`, `zh` selector), and a "Live2D-style rig (Nano Banana 3 layers)" credit line.
-2. **Overlay & Window Controls**:
-   - Toggles: `Transparent Overlay`, `Click-Through`, `Always on Top`, `Global Cursor Follow`, `Show Avatar Window`.
-   - Window presets / size (`Compact 400×530`, `Default 520×680`, `Large 720×960`), `Reset View`.
-3. **Expressions Grid (8 buttons, active highlight)**:
-   - `normal`, `smile`, `tsun`, `shy`, `wink`, `surprised`, `angry`, `sleepy`.
-4. **Motions Bar (5 buttons, playing highlight)**:
-   - `nod`, `tilt`, `talk` (persistent toggle), `breeze`, `hop`.
-5. **Behavior & View Toolbar**:
-   - `Mouse Follow`, `Auto Blink`, `Breathing`, `Physics`, `Show Mesh (w)`, `Layer Breakdown (e)`, `Background` (`transparent`, `dark`, `studio`, `green`).
-6. **Grouped Parameter Sliders (Live Sync + Pinning)**:
-   - **Head & Face Angle (`ANGLE`)**: `ax` (`-1..1`), `ay` (`-1..1`), `az` (`-15..15`).
-   - **Eyes & Face (`EYES & FACE`)**: `eyeL` (`0..1.2`), `eyeR` (`0..1.2`), `ebx` (`-1..1`), `eby` (`-1..1`), `browY` (`-1..1`), `browA` (`-1..1`), `mOpen` (`0..1`, hidden if model lacks `mouth_open`), `mForm` (`-1..1`), `cheek` (`0..1`).
-   - **Body & Physics (`BODY & PHYSICS`)**: `bx` (`-1..1`), `bz` (`-1..1`), `s:breath` (`0..2`), `s:physics` (`0..2`), `s:hair` (`0..2`), `s:wind` (`0..1.5`).
-   - **Pinning interaction**: Dragging a parameter slider marks it pinned (`📌` accent indicator) and locks it against expressions/idle/follow; double-clicking the slider row unpins it (or resets a setting to default `S0`).
-7. **Part Layers Checklist (`PARTS`)**:
-   - Listed in reverse `z` order (`front_hair` down to `back_hair`), showing localized part name, checkbox visibility toggle, and cropped pixel dimensions (`711×644` etc.).
-8. **Reset Button** + **REST API Status Footer** (showing bound address `http://127.0.0.1:7780`).
+1. **Master-Detail Layout & Persistent Live Header**:
+   - Left non-collapsible `Sidebar` grouped into **Controls** (`Pose & Mood`, `Parameters`, `Parts`) and **Settings** (`General`, `Overlay`, `Character`, `API Servers`, `App Info`) with a persistent `Reset All` footer button.
+   - Persistent `LiveHeaderBar` showing localized character name & intro, live active expression pill, active motion/talk badge, and real-time `FPS` readout.
+2. **Pose & Mood (`Controls`)**:
+   - **Expressions Grid (8 choices, active highlight)**: `normal`, `smile`, `tsun`, `shy`, `wink`, `surprised`, `angry`, `sleepy`.
+   - **Motions Bar (5 choices, playing highlight)**: `nod`, `tilt`, `talk` (persistent toggle), `breeze`, `hop`.
+   - **Behavior & View Switches**: `Mouse Follow`, `Auto Blink`, `Breathing`, `Physics`, `Show Mesh (w)`, `Layer Breakdown (e)`.
+3. **Grouped Parameter Sliders (`Controls` -> `Parameters`, Live Sync + Pinning)**:
+   - **Head & Face Angle**: `ax` (`-1..1`), `ay` (`-1..1`), `az` (`-15..15`).
+   - **Eyes & Face**: `eyeL` (`0..1.2`), `eyeR` (`0..1.2`), `ebx` (`-1..1`), `eby` (`-1..1`), `browY` (`-1..1`), `browA` (`-1..1`), `mOpen` (`0..1`, hidden if model lacks `mouth_open`), `mForm` (`-1..1`), `cheek` (`0..1`).
+   - **Body & Physics**: `bx` (`-1..1`), `bz` (`-1..1`), `s:breath` (`0..2`), `s:physics` (`0..2`), `s:hair` (`0..2`), `s:wind` (`0..1.5`).
+   - **Pinning interaction**: Dragging a parameter slider marks it pinned (`📌` indicator) and locks it against expressions/idle/follow; double-clicking the slider row (or clicking unpin / `Clear Pins`) unpins it (or resets a setting to default `S0`).
+4. **Part Layers Checklist (`Controls` -> `Parts`)**:
+   - Listed in reverse `z` order (`front_hair` down to `back_hair`), showing localized part name, role badge, switch visibility toggle, and cropped pixel dimensions (`711×644` etc.).
+5. **Settings Panes (`Settings`)**:
+   - **General**: Language (`ko` default, `en`, `ja`, `zh`), open control panel on startup, and panel appearance (`Dark` / `Light` / `System`).
+   - **Overlay**: Display toggles (`Transparent Overlay`, `Click-Through`, `Always on Top`, `Global Cursor Follow`, `Show Avatar Window`), background mode (`transparent`, `dark`, `studio`, `green`), size presets (`400×530`, `520×680`, `720×960`), `Reset View`, and input/drag mode toggles.
+   - **Character**: Searchable discovered character selector, custom path loader, refresh button, and `Open Characters Folder`.
+   - **API Servers**: Live REST/gRPC server status pills with copy buttons, enable/CORS/bind address inputs, shared Bearer token masked input, `Apply & Save`, and `Reset Defaults`.
+   - **App Info**: Version readout, `config.json` path reveal button, and Nano Banana 3 attribution banner.
 
 ---
 
@@ -336,7 +337,7 @@ ravatar [OPTIONS]
   --no-api              Disable the REST API server
   --api-cors            Enable permissive localhost CORS headers
   --headless            Run rig simulation + REST API without opening GUI/tray (for CI & automated API tests)
-  --control-panel       Open the native egui control panel window immediately on startup
+  --control-panel       Open the GPUI control panel window immediately on startup
   --transparent         Start in transparent character-only overlay mode
   --opaque              Start with opaque window and dark background
 ```

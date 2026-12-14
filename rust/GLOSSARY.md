@@ -17,6 +17,6 @@
 | `explodeOffset` (`explode`) | Diagonal layer breakdown offset & alpha lift (`layers` toggle) | `ravatar_rig::deform::explode_offset` |
 | `VS` / `FS` & `LVS` / `LFS` | Textured mesh WebGL shader (iris mask + Gaussian blush) and wireframe shader | `ravatar_app::renderer::shaders::{part.wgsl, wire.wgsl}` |
 | `state` + `live2d` JS API | Combined runtime state, auto toggles, pins, and window overlay flags | `ravatar_core::state::{RigSnapshot, RigCommand, WindowState}` |
-| `template.html` `#left`/`#right`/`#toolbar` | Web viewer UI panels & parameter sliders | `ravatar_app::ui::ControlPanelWindow` (`egui`) |
+| `template.html` `#left`/`#right`/`#toolbar` | Web viewer UI panels & parameter sliders | `ravatar_app::ui::ControlPanelHost` / `RavatarPanelRoot` (GPUI `gpui-kit`) |
 | `TrayIcon` + `muda` | macOS menu bar tray icon and quick-control menu | `ravatar_app::tray::RavatarTray` |
 | `axum` REST Server | Local HTTP/JSON control & state API (`127.0.0.1:7780`) | `ravatar_core::api::ApiServer` |

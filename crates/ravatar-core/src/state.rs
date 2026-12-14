@@ -117,7 +117,7 @@ impl WindowState {
 }
 
 /// Partial update for `PATCH /api/v1/window`.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WindowPatch {
     pub transparent_overlay: Option<bool>,
@@ -142,7 +142,7 @@ pub struct WindowPatch {
 }
 
 /// Pointer update sent via `POST /api/v1/pointer`.
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum PointerPatch {
     Clear,
     Normalized([f64; 2]),
@@ -150,7 +150,7 @@ pub enum PointerPatch {
 }
 
 /// Serialized pointer coordinates in `RigSnapshot` and `POST /api/v1/pointer`.
-#[derive(Copy, Clone, Debug, PartialEq, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PointerSnapshot {
     Screen { x: f64, y: f64 },
@@ -158,7 +158,7 @@ pub enum PointerSnapshot {
 }
 
 /// Part layer visibility entry in `RigSnapshot`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartVisibilitySnapshot {
     pub id: String,
     pub role: PartRole,
@@ -170,7 +170,7 @@ pub struct PartVisibilitySnapshot {
 }
 
 /// Complete live rig, overlay, and FPS snapshot returned by `GET /api/v1/state`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RigSnapshot {
     pub character: String,
     pub language: String,
@@ -245,7 +245,7 @@ impl ModelSummary {
 }
 
 /// Commands dispatched from REST API, Tray, or Control Panel to the simulation owner.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum RigCommand {
     SetExpression {
         expr: ExpressionId,

@@ -2,7 +2,7 @@
 
 # Ravatar
 
-Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application built on **Nano Banana 3 separated layers** (`model.yaml` + cropped RGBA WebP parts), featuring a borderless transparent desktop overlay, macOS menu bar tray, native `egui` control panel, and localhost `axum` REST API.
+Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application built on **Nano Banana 3 separated layers** (`model.yaml` + cropped RGBA WebP parts), featuring a borderless transparent desktop overlay, macOS menu bar tray, native GPUI (`gpui-kit`) control panel, and localhost `axum` REST API.
 
 > **Terminology Note**: Ravatar implements a custom 2D triangle-grid WebGPU rig over Nano Banana 3 separated layer images. It is **not** affiliated with Live2D Inc. and does not use the Live2D Cubism SDK or `.moc3` files.
 
@@ -10,7 +10,7 @@ Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application b
 
 - [`crates/ravatar-rig`](crates/ravatar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
 - [`crates/ravatar-core`](crates/ravatar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
-- [`crates/ravatar-app`](crates/ravatar-app): Native `ravatar` binary using `wgpu`, `winit`, `egui`, `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
+- [`crates/ravatar-app`](crates/ravatar-app): Native `ravatar` binary using `wgpu`, `winit`, GPUI (`gpui-kit` subprocess for Control & Settings), `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
 
 ## Install (Homebrew)
 
@@ -62,7 +62,7 @@ cargo build --release -p ravatar-app
 # Launch transparent character-only desktop overlay + tray + REST API
 ./target/release/ravatar
 
-# Open with the native egui control panel immediately
+# Open with the native GPUI control panel immediately
 ./target/release/ravatar --control-panel
 
 # Run headless simulation + REST API (for automation / CI)
@@ -84,7 +84,7 @@ Most startup flags can also be configured interactively from the **Settings** ta
 - `--no-grpc` — Disable the gRPC API server (also toggleable in Settings)
 - `--api-cors` — Enable permissive CORS headers (also toggleable in Settings)
 - `--headless` — Run rig simulation and REST API without GUI or system tray
-- `--control-panel` — Open the native `egui` control panel immediately on startup (persisted option available in Settings)
+- `--control-panel` — Open the native GPUI control panel immediately on startup (persisted option available in Settings)
 - `--transparent` / `--opaque` — Start in transparent character-only overlay or opaque window mode (also toggleable in Settings)
 - `--render-snapshot <PATH>` — Render a single offscreen PNG snapshot and exit (`--snapshot-expr`, `--snapshot-params`, `--snapshot-bg`, `--snapshot-wire`, `--snapshot-layers`, `--snapshot-width`, `--snapshot-height`)
 

@@ -12,10 +12,10 @@ Context: `../virtuber/characters/rs-homin-bob` contains ~150+ MB of generation/e
 Decision: Extract the 13 cropped WebP parts from `dist/index.html` into `assets/characters/rs-homin-bob/parts/<id>.webp`, rewrite `part.src` to relative paths in `assets/characters/rs-homin-bob/model.json` (zero inline base64), and transfer `rig.json` and `master.png` as calibration/preview references.
 Consequences: Lightweight runtime footprint (~5.7 MB total including `master.png`), fast startup decoding via `image`, and clean multi-character directory layout under `assets/characters/<slug>/`.
 
-## ADR-003: Pure Rust Native Stack (`wgpu` + `winit` + `egui`), Zero WebView/Tauri
-Status: accepted (2026-12-13)
+## ADR-003: Pure Rust Native Stack (`wgpu` + `winit`), Zero WebView/Tauri
+Status: accepted (2026-12-13; control panel UI updated by ADR-009 on 2026-12-15)
 Context: Running WebGL inside an embedded WebView adds Chromium/WebKit memory overhead and complicates transparent click-through hit-testing and frame-accurate API synchronization.
-Decision: Implement rendering directly in `wgpu` (WGSL shaders matching `runtime.js` 1:1), windowing in `winit`, and the secondary control panel in `egui` (`egui-wgpu` + `egui-winit`) sharing the same `wgpu::Device`. Do not use Tauri, wry, or Electron.
+Decision: Implement rendering directly in `wgpu` (WGSL shaders matching `runtime.js` 1:1) and avatar overlay windowing in `winit` (originally with an `egui` secondary window, later migrated to a native GPUI `gpui-kit` subprocess in ADR-009). Do not use Tauri, wry, or Electron.
 Consequences: Single small binary, low memory/CPU idle footprint, native Metal acceleration on macOS, and direct programmatic control over every parameter and render pass.
 
 ## ADR-004: macOS-First Transparent Overlay, Shadow Removal, Click-Through, Tray & Global Cursor
@@ -47,3 +47,9 @@ Status: accepted (2026-12-13)
 Context: The original viewer supports `zh`/`en`/`ja`; Korean (`ko`) is the user's primary language, and the `nano-banana-live2d` skill enforces strict non-Cubism attribution.
 Decision: Support `ko` (default), `en`, `ja`, and `zh` in the Control Panel and Tray labels, always describe the model as a Live2D-style rig using Nano Banana 3 separated layers (never official Live2D/Cubism `.moc3`), and require `rust-anything gate`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and visual/overlay checks before declaring completion.
 Consequences: Consistent localization, compliant terminology, and an enforceable definition of done.
+
+## ADR-009: GPUI (`gpui-kit`) Subprocess Control & Settings Panel
+Status: accepted (2026-12-15)
+Context: `egui` required manual custom layouting for growing Settings/Controls tabs, while GPUI (`gpui-kit`) owns its own NSApplication event loop (`Application::run`) which cannot cleanly coexist in-process with `winit` + `tray-icon` + `muda` on the same macOS main thread.
+Decision: Replace `egui*` crates with `gpui-kit` rendered in an isolated `--ui-panel` subprocess of the single `ravatar` binary (`ControlPanelHost` in the main `winit` process, `RavatarPanelRoot` in the GPUI child). The GPUI child sets `ActivationPolicy::Accessory` (no duplicate Dock icon) and `QuitMode::LastWindowClosed`, communicating over a private `0600` Unix domain socket (loopback TCP fallback on non-Unix) carrying newline-delimited JSON (`PanelFullState` on connect/discrete edits, ~30 Hz coalesced `PanelLiveTick`, and typed `PanelToHost` actions). The window uses a native macOS `TitleBar` and master-detail `Sidebar` layout (`Controls`: Pose & Mood, Parameters, Parts; `Settings`: General, Overlay, Character, API Servers, App Info) with `Dark` / `Light` / `System` appearance support.
+Consequences: Native GPU-accelerated Zed-style Control & Settings UX with complete event-loop isolation from the `winit` transparent avatar overlay, zero WebView overhead, and zero extra binaries to package.

@@ -7,6 +7,7 @@ use clap::Parser;
 use image::RgbaImage;
 use ravatar_app::app::{GuiOptions, run_gui};
 use ravatar_app::renderer::AvatarRenderer;
+use ravatar_app::ui::{PanelTab, run_gpui_panel};
 use ravatar_core::{
     ApiConfig, ApiContext, AppConfig, CharacterModel, HeadlessConfig,
     default_character_search_roots, default_config_path, discover_characters,
@@ -54,9 +55,21 @@ struct Cli {
     #[arg(long)]
     headless: bool,
 
-    /// Open the native egui control panel window immediately on startup
+    /// Open the GPUI control panel window immediately on startup
     #[arg(long)]
     control_panel: bool,
+
+    /// Internal subprocess mode launching the GPUI Control & Settings window
+    #[arg(long, hide = true)]
+    ui_panel: bool,
+
+    /// Local IPC socket/endpoint address for the GPUI panel subprocess
+    #[arg(long, hide = true, value_name = "ADDR")]
+    panel_ipc: Option<String>,
+
+    /// Initial top-level tab for the GPUI panel subprocess (`controls` or `settings`)
+    #[arg(long, hide = true, value_name = "TAB")]
+    panel_tab: Option<String>,
 
     /// Start in transparent character-only overlay mode
     #[arg(long, conflicts_with = "opaque")]
@@ -101,9 +114,24 @@ struct Cli {
 
 fn main() -> Result<()> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+    let _ = tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_env_filter(filter)
+        .try_init();
 
     let cli = Cli::parse();
+
+    if cli.ui_panel {
+        let ipc_addr = cli
+            .panel_ipc
+            .context("--panel-ipc is required when running with --ui-panel")?;
+        let initial_tab = cli
+            .panel_tab
+            .as_deref()
+            .and_then(PanelTab::parse)
+            .unwrap_or(PanelTab::Controls);
+        return run_gpui_panel(ipc_addr, initial_tab);
+    }
 
     let search_roots = default_character_search_roots(None);
     if cli.list_characters {
@@ -410,5 +438,22 @@ mod tests {
         assert_eq!(grpc, Some("127.0.0.1:7781".parse().expect("valid addr")));
         assert!(err.is_some());
         assert!(resolve_server_addrs(&cli_default, &api_cfg, true).is_err());
+    }
+
+    #[test]
+    fn cli_parses_internal_ui_panel_flags() {
+        let cli = Cli::try_parse_from([
+            "ravatar",
+            "--ui-panel",
+            "--panel-ipc",
+            "/tmp/ravatar-test.sock",
+            "--panel-tab",
+            "settings",
+        ])
+        .expect("parse hidden ui-panel flags");
+        assert!(cli.ui_panel);
+        assert_eq!(cli.panel_ipc.as_deref(), Some("/tmp/ravatar-test.sock"));
+        assert_eq!(cli.panel_tab.as_deref(), Some("settings"));
+        assert_eq!(PanelTab::parse("settings"), Some(PanelTab::Settings));
     }
 }

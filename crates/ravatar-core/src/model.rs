@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use image::imageops::FilterType;
 use image::{ImageReader, RgbaImage};
 use ravatar_rig::{LocalizedText, ModelSpec, PartSpec};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 
@@ -24,7 +24,7 @@ pub struct LoadedPart {
 }
 
 /// Discovered character summary under `assets/characters/*/model.yaml`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CharacterEntry {
     pub slug: String,
     pub dir: PathBuf,

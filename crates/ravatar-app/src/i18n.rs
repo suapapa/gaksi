@@ -532,6 +532,88 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "copy_addr") => "コピー",
         (Lang::Zh, "copy_addr") => "复制",
 
+        // GPUI sidebar navigation & helpers
+        (Lang::Ko, "nav_pose_mood") => "표정 · 모션",
+        (Lang::En, "nav_pose_mood") => "Pose & Mood",
+        (Lang::Ja, "nav_pose_mood") => "表情・モーション",
+        (Lang::Zh, "nav_pose_mood") => "表情与动作",
+
+        (Lang::Ko, "nav_parameters") => "파라미터",
+        (Lang::En, "nav_parameters") => "Parameters",
+        (Lang::Ja, "nav_parameters") => "パラメータ",
+        (Lang::Zh, "nav_parameters") => "参数",
+
+        (Lang::Ko, "nav_parts") => "파츠 레이어",
+        (Lang::En, "nav_parts") => "Part Layers",
+        (Lang::Ja, "nav_parts") => "パーツレイヤー",
+        (Lang::Zh, "nav_parts") => "部件图层",
+
+        (Lang::Ko, "nav_general") => "일반",
+        (Lang::En, "nav_general") => "General",
+        (Lang::Ja, "nav_general") => "一般",
+        (Lang::Zh, "nav_general") => "常规",
+
+        (Lang::Ko, "nav_overlay") => "오버레이",
+        (Lang::En, "nav_overlay") => "Overlay & Window",
+        (Lang::Ja, "nav_overlay") => "オーバーレイ",
+        (Lang::Zh, "nav_overlay") => "悬浮窗",
+
+        (Lang::Ko, "nav_character") => "캐릭터",
+        (Lang::En, "nav_character") => "Character",
+        (Lang::Ja, "nav_character") => "キャラクター",
+        (Lang::Zh, "nav_character") => "角色",
+
+        (Lang::Ko, "nav_api_servers") => "API 서버",
+        (Lang::En, "nav_api_servers") => "API Servers",
+        (Lang::Ja, "nav_api_servers") => "API サーバー",
+        (Lang::Zh, "nav_api_servers") => "API 服务器",
+
+        (Lang::Ko, "nav_app_info") => "앱 정보",
+        (Lang::En, "nav_app_info") => "App Info",
+        (Lang::Ja, "nav_app_info") => "アプリ情報",
+        (Lang::Zh, "nav_app_info") => "应用信息",
+
+        (Lang::Ko, "btn_clear_pins") => "모든 핀 해제",
+        (Lang::En, "btn_clear_pins") => "Clear All Pins",
+        (Lang::Ja, "btn_clear_pins") => "固定をすべて解除",
+        (Lang::Zh, "btn_clear_pins") => "取消全部固定",
+
+        (Lang::Ko, "status_pinned") => "고정됨",
+        (Lang::En, "status_pinned") => "Pinned",
+        (Lang::Ja, "status_pinned") => "固定",
+        (Lang::Zh, "status_pinned") => "已固定",
+
+        (Lang::Ko, "set_theme") => "패널 테마",
+        (Lang::En, "set_theme") => "Panel Theme",
+        (Lang::Ja, "set_theme") => "パネルテーマ",
+        (Lang::Zh, "set_theme") => "面板主题",
+
+        (Lang::Ko, "theme_dark") => "다크",
+        (Lang::En, "theme_dark") => "Dark",
+        (Lang::Ja, "theme_dark") => "ダーク",
+        (Lang::Zh, "theme_dark") => "深色",
+
+        (Lang::Ko, "theme_light") => "라이트",
+        (Lang::En, "theme_light") => "Light",
+        (Lang::Ja, "theme_light") => "ライト",
+        (Lang::Zh, "theme_light") => "浅色",
+
+        (Lang::Ko, "theme_system") => "시스템",
+        (Lang::En, "theme_system") => "System",
+        (Lang::Ja, "theme_system") => "システム",
+        (Lang::Zh, "theme_system") => "跟随系统",
+
+        (Lang::Ko, "parts_visible_summary") => "표시 중인 레이어",
+        (Lang::En, "parts_visible_summary") => "Visible layers",
+        (Lang::Ja, "parts_visible_summary") => "表示中のレイヤー",
+        (Lang::Zh, "parts_visible_summary") => "可见图层",
+
+        (Lang::Ko, "no_characters_found") => "검색된 캐릭터가 없습니다",
+        (Lang::En, "no_characters_found") => "No characters discovered",
+        (Lang::Ja, "no_characters_found") => "キャラクターが見つかりません",
+        (Lang::Zh, "no_characters_found") => "未找到角色",
+
+        (Lang::En, _) => "",
         _ => tr(Lang::En, key),
     }
 }
@@ -871,6 +953,23 @@ mod tests {
             "btn_reveal_file",
             "set_version",
             "copy_addr",
+            "nav_pose_mood",
+            "nav_parameters",
+            "nav_parts",
+            "nav_general",
+            "nav_overlay",
+            "nav_character",
+            "nav_api_servers",
+            "nav_app_info",
+            "btn_clear_pins",
+            "status_pinned",
+            "set_theme",
+            "theme_dark",
+            "theme_light",
+            "theme_system",
+            "parts_visible_summary",
+            "no_characters_found",
+            "reset_all",
         ];
 
         for lang in Lang::ALL {
@@ -879,5 +978,11 @@ mod tests {
                 assert!(!text.is_empty(), "empty translation for ({lang:?}, {key})");
             }
         }
+    }
+
+    #[test]
+    fn unknown_key_does_not_recurse_infinitely() {
+        assert!(tr(Lang::Ko, "__nonexistent__").is_empty());
+        assert!(tr(Lang::En, "__nonexistent__").is_empty());
     }
 }
