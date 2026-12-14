@@ -48,6 +48,51 @@ fn offscreen_transparent_silhouette_and_expressions_render_distinctly() {
         "expected substantial character silhouette, got {opaque_count} opaque pixels"
     );
 
+    // Top row must remain transparent (hat not clipped at top edge).
+    let top_row_opaque = normal[..520 * 4]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[3] > 10)
+        .count();
+    assert_eq!(
+        top_row_opaque, 0,
+        "expected top row to be empty so hat is not clipped"
+    );
+
+    // Character torso should sit flush at the bottom of the 520x680 viewport.
+    let max_opaque_y = (0..680usize)
+        .rev()
+        .find(|&y| {
+            let row = &normal[y * 520 * 4..(y + 1) * 520 * 4];
+            row.as_chunks::<4>().0.iter().any(|px| px[3] > 200)
+        })
+        .unwrap_or(0);
+    assert!(
+        max_opaque_y >= 675,
+        "expected character bottom flush near y=679, got max_opaque_y={max_opaque_y}"
+    );
+
+    // Even at peak inhale (t = 0.9s -> breath_v = 1.0) with max breath strength (2.0),
+    // the character's bottom edge must stay flush against the bottom row (y = 679).
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    let mut peak_sim = RigSimulation::from_model(&model.spec);
+    peak_sim.auto.blink = false;
+    peak_sim.settings.breath = 2.0;
+    peak_sim.settle(0.9, [520.0, 680.0], [0.0, 0.0, 0.0]);
+    let peak = AvatarRenderer::render_offscreen_rgba8(&model, &mut peak_sim, 520, 680)
+        .expect("offscreen peak-inhale render succeeds");
+    let bottom_row_opaque = peak[679 * 520 * 4..680 * 520 * 4]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[3] > 200)
+        .count();
+    assert!(
+        bottom_row_opaque > 100,
+        "expected bottom row to stay grounded during peak inhale, got {bottom_row_opaque} opaque px"
+    );
+
     let wink = render_expr(ExpressionId::Wink, BackgroundMode::Transparent);
     let surprised = render_expr(ExpressionId::Surprised, BackgroundMode::Transparent);
     let smile = render_expr(ExpressionId::Smile, BackgroundMode::Transparent);

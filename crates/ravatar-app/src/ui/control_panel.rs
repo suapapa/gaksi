@@ -353,7 +353,6 @@ impl ControlPanelWindow {
                             match self.active_tab {
                                 PanelTab::Controls => {
                                     draw_header(ui, model, lang, fps, sim);
-                                    draw_overlay(ui, win_state, lang, &mut out);
                                     draw_expressions(ui, sim, lang, &mut out);
                                     draw_motions(ui, sim, lang, &mut out);
                                     draw_behavior(ui, sim, lang, &mut out);
@@ -552,19 +551,21 @@ fn draw_header(
 
 fn draw_overlay(
     ui: &mut egui::Ui,
+    sim: &RigSimulation,
     win_state: &WindowState,
     lang: Lang,
     out: &mut ControlPanelOutput,
 ) {
     section_card(ui, Some(tr(lang, "sec_overlay")), |ui| {
+        group_label(ui, tr(lang, "ov_group_display"));
         overlay_toggle(
             ui,
-            win_state.click_through,
-            tr(lang, "ov_click_through"),
+            win_state.visible,
+            tr(lang, "ov_show_avatar"),
             true,
             |value| {
                 out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                    click_through: Some(value),
+                    visible: Some(value),
                     ..Default::default()
                 }));
             },
@@ -583,12 +584,66 @@ fn draw_overlay(
         );
         overlay_toggle(
             ui,
-            win_state.global_cursor,
-            tr(lang, "ov_global_cursor"),
-            !win_state.ignore_mouse_follow,
+            win_state.transparent_overlay,
+            tr(lang, "ov_transparent"),
+            true,
             |value| {
                 out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                    global_cursor: Some(value),
+                    transparent_overlay: Some(value),
+                    ..Default::default()
+                }));
+            },
+        );
+
+        ui.add_space(2.0);
+        ui.label(RichText::new(tr(lang, "tb_bg")).small().color(TEXT_MUTED));
+        ui.horizontal_wrapped(|ui| {
+            for bg in BackgroundMode::ALL {
+                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
+                    out.commands.push(RigCommand::PatchToggles {
+                        mode: None,
+                        blink: None,
+                        breath: None,
+                        physics: None,
+                        idle: None,
+                        wire: None,
+                        layers: None,
+                        bg: Some(bg),
+                        global_cursor: None,
+                    });
+                }
+            }
+        });
+
+        ui.add_space(2.0);
+        ui.label(RichText::new(tr(lang, "ov_size")).small().color(TEXT_MUTED));
+        ui.horizontal_wrapped(|ui| {
+            for (label_key, w, h) in [
+                ("ov_compact", 400u32, 530u32),
+                ("ov_default", 520u32, 680u32),
+                ("ov_large", 720u32, 960u32),
+            ] {
+                let active = win_state.width == w && win_state.height == h;
+                if selectable_chip(ui, tr(lang, label_key), active).clicked() {
+                    out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                        width: Some(w),
+                        height: Some(h),
+                        ..Default::default()
+                    }));
+                }
+            }
+        });
+
+        ui.add_space(4.0);
+        group_label(ui, tr(lang, "ov_group_input"));
+        overlay_toggle(
+            ui,
+            win_state.click_through,
+            tr(lang, "ov_click_through"),
+            true,
+            |value| {
+                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                    click_through: Some(value),
                     ..Default::default()
                 }));
             },
@@ -607,6 +662,18 @@ fn draw_overlay(
         );
         overlay_toggle(
             ui,
+            win_state.global_cursor,
+            tr(lang, "ov_global_cursor"),
+            !win_state.ignore_mouse_follow,
+            |value| {
+                out.commands.push(RigCommand::PatchWindow(WindowPatch {
+                    global_cursor: Some(value),
+                    ..Default::default()
+                }));
+            },
+        );
+        overlay_toggle(
+            ui,
             win_state.ignore_keyboard,
             tr(lang, "ov_ignore_keyboard"),
             true,
@@ -617,32 +684,23 @@ fn draw_overlay(
                 }));
             },
         );
-        overlay_toggle(
-            ui,
-            win_state.visible,
-            tr(lang, "ov_show_avatar"),
-            true,
-            |value| {
-                out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                    visible: Some(value),
-                    ..Default::default()
-                }));
-            },
-        );
 
         ui.add_space(2.0);
-        ui.label(RichText::new(tr(lang, "ov_size")).small().color(TEXT_MUTED));
+        ui.label(
+            RichText::new(tr(lang, "set_drag_mode"))
+                .small()
+                .color(TEXT_MUTED),
+        );
         ui.horizontal_wrapped(|ui| {
-            for (label_key, w, h) in [
-                ("ov_compact", 400u32, 530u32),
-                ("ov_default", 520u32, 680u32),
-                ("ov_large", 720u32, 960u32),
+            for (mode, label_key) in [
+                (WindowDragMode::Window, "drag_window"),
+                (WindowDragMode::Pan, "drag_pan"),
             ] {
-                let active = win_state.width == w && win_state.height == h;
-                if selectable_chip(ui, tr(lang, label_key), active).clicked() {
+                if selectable_chip(ui, tr(lang, label_key), win_state.window_drag_mode == mode)
+                    .clicked()
+                {
                     out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                        width: Some(w),
-                        height: Some(h),
+                        window_drag_mode: Some(mode),
                         ..Default::default()
                     }));
                 }
@@ -948,67 +1006,12 @@ fn draw_settings(
                 }));
             },
         );
-
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new(tr(lang, "set_appearance"))
-                .small()
-                .color(TEXT_MUTED),
-        );
-        overlay_toggle(
-            ui,
-            win_state.transparent_overlay,
-            tr(lang, "ov_transparent"),
-            true,
-            |value| {
-                out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                    transparent_overlay: Some(value),
-                    ..Default::default()
-                }));
-            },
-        );
-        ui.horizontal_wrapped(|ui| {
-            for bg in BackgroundMode::ALL {
-                if selectable_chip(ui, bg_label(lang, bg), sim.bg == bg).clicked() {
-                    out.commands.push(RigCommand::PatchToggles {
-                        mode: None,
-                        blink: None,
-                        breath: None,
-                        physics: None,
-                        idle: None,
-                        wire: None,
-                        layers: None,
-                        bg: Some(bg),
-                        global_cursor: None,
-                    });
-                }
-            }
-        });
-
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new(tr(lang, "set_drag_mode"))
-                .small()
-                .color(TEXT_MUTED),
-        );
-        ui.horizontal_wrapped(|ui| {
-            for (mode, label_key) in [
-                (WindowDragMode::Window, "drag_window"),
-                (WindowDragMode::Pan, "drag_pan"),
-            ] {
-                if selectable_chip(ui, tr(lang, label_key), win_state.window_drag_mode == mode)
-                    .clicked()
-                {
-                    out.commands.push(RigCommand::PatchWindow(WindowPatch {
-                        window_drag_mode: Some(mode),
-                        ..Default::default()
-                    }));
-                }
-            }
-        });
     });
 
-    // 2. Character selection & custom path
+    // 2. Overlay & Window
+    draw_overlay(ui, sim, win_state, lang, out);
+
+    // 3. Character selection & custom path
     section_card(ui, Some(tr(lang, "sec_character")), |ui| {
         let char_name = resolve_char_name(model, lang);
         ui.horizontal(|ui| {
@@ -1097,8 +1100,9 @@ fn draw_settings(
         }
     });
 
-    // 3. REST API Server
-    section_card(ui, Some(tr(lang, "sec_rest_api")), |ui| {
+    // 4. API Servers (REST, gRPC, Shared Auth, Apply/Save & Status)
+    section_card(ui, Some(tr(lang, "sec_api_server")), |ui| {
+        group_label(ui, tr(lang, "sec_rest_api"));
         draw_server_status_row(ui, lang, status.api_url, copied_active, out, mark_copied);
         overlay_toggle(
             ui,
@@ -1128,6 +1132,31 @@ fn draw_settings(
             |v| draft.rest_cors = v,
         );
 
+        ui.add_space(4.0);
+        group_label(ui, tr(lang, "sec_grpc_api"));
+        draw_server_status_row(ui, lang, status.grpc_addr, copied_active, out, mark_copied);
+        overlay_toggle(
+            ui,
+            draft.grpc_enabled,
+            tr(lang, "set_grpc_enabled"),
+            true,
+            |v| draft.grpc_enabled = v,
+        );
+
+        ui.label(
+            RichText::new(tr(lang, "set_grpc_bind_addr"))
+                .small()
+                .color(TEXT_MUTED),
+        );
+        ui.add_enabled(
+            draft.grpc_enabled,
+            egui::TextEdit::singleline(&mut draft.grpc_bind_addr)
+                .desired_width(f32::INFINITY)
+                .hint_text("127.0.0.1:7781"),
+        );
+
+        ui.add_space(4.0);
+        group_label(ui, tr(lang, "set_api_auth_group"));
         ui.label(
             RichText::new(tr(lang, "set_api_token"))
                 .small()
@@ -1161,85 +1190,61 @@ fn draw_settings(
                     .color(TEXT_WARN),
             );
         }
-    });
 
-    // 4. gRPC API Server
-    section_card(ui, Some(tr(lang, "sec_grpc_api")), |ui| {
-        draw_server_status_row(ui, lang, status.grpc_addr, copied_active, out, mark_copied);
-        overlay_toggle(
-            ui,
-            draft.grpc_enabled,
-            tr(lang, "set_grpc_enabled"),
-            true,
-            |v| draft.grpc_enabled = v,
-        );
-
-        ui.label(
-            RichText::new(tr(lang, "set_grpc_bind_addr"))
-                .small()
-                .color(TEXT_MUTED),
-        );
-        ui.add_enabled(
-            draft.grpc_enabled,
-            egui::TextEdit::singleline(&mut draft.grpc_bind_addr)
-                .desired_width(f32::INFINITY)
-                .hint_text("127.0.0.1:7781"),
-        );
-    });
-
-    // 5. Apply & Save bar + warnings/notices
-    let non_loopback_exposed = ((draft.rest_enabled && is_non_loopback(&draft.rest_bind_addr))
-        || (draft.grpc_enabled && is_non_loopback(&draft.grpc_bind_addr)))
-        && draft.api_token.trim().is_empty()
-        && !status.env_token_override;
-    if non_loopback_exposed {
-        ui.label(
-            RichText::new(tr(lang, "warn_non_loopback_no_token"))
-                .small()
-                .color(TEXT_WARN),
-        );
-    }
-
-    if draft.has_pending_api_changes(status.active_api) {
-        ui.label(
-            RichText::new(tr(lang, "settings_unsaved_hint"))
-                .small()
-                .color(TEXT_WARN),
-        );
-    }
-
-    ui.horizontal(|ui| {
-        if ui
-            .add_sized([132.0, 30.0], chip_button(tr(lang, "btn_apply_save"), true))
-            .clicked()
-        {
-            out.apply_api_config = Some(draft.to_api_config());
+        ui.add_space(4.0);
+        let non_loopback_exposed = ((draft.rest_enabled && is_non_loopback(&draft.rest_bind_addr))
+            || (draft.grpc_enabled && is_non_loopback(&draft.grpc_bind_addr)))
+            && draft.api_token.trim().is_empty()
+            && !status.env_token_override;
+        if non_loopback_exposed {
+            ui.label(
+                RichText::new(tr(lang, "warn_non_loopback_no_token"))
+                    .small()
+                    .color(TEXT_WARN),
+            );
         }
-        if ui
-            .add_sized([120.0, 30.0], quiet_button(tr(lang, "btn_reset_defaults")))
-            .clicked()
-        {
-            draft.reset_api_defaults();
-            out.apply_api_config = Some(ApiConfig::default());
-        }
-    });
 
-    if let Some(notice) = status.notice {
-        match notice {
-            ServerNotice::Saved => {
-                ui.label(
-                    RichText::new(tr(lang, "settings_saved"))
-                        .small()
-                        .color(TEXT_SUCCESS),
-                );
+        if draft.has_pending_api_changes(status.active_api) {
+            ui.label(
+                RichText::new(tr(lang, "settings_unsaved_hint"))
+                    .small()
+                    .color(TEXT_WARN),
+            );
+        }
+
+        ui.horizontal(|ui| {
+            if ui
+                .add_sized([132.0, 30.0], chip_button(tr(lang, "btn_apply_save"), true))
+                .clicked()
+            {
+                out.apply_api_config = Some(draft.to_api_config());
             }
-            ServerNotice::Error(err) => {
-                ui.label(RichText::new(err).small().color(TEXT_ERROR));
+            if ui
+                .add_sized([120.0, 30.0], quiet_button(tr(lang, "btn_reset_defaults")))
+                .clicked()
+            {
+                draft.reset_api_defaults();
+                out.apply_api_config = Some(ApiConfig::default());
+            }
+        });
+
+        if let Some(notice) = status.notice {
+            match notice {
+                ServerNotice::Saved => {
+                    ui.label(
+                        RichText::new(tr(lang, "settings_saved"))
+                            .small()
+                            .color(TEXT_SUCCESS),
+                    );
+                }
+                ServerNotice::Error(err) => {
+                    ui.label(RichText::new(err).small().color(TEXT_ERROR));
+                }
             }
         }
-    }
+    });
 
-    // 6. App Info
+    // 5. App Info
     section_card(ui, Some(tr(lang, "sec_app_info")), |ui| {
         ui.horizontal(|ui| {
             ui.label(

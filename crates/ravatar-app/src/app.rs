@@ -9,8 +9,8 @@ use ravatar_core::{
     ApiConfig, ApiContext, ApiServer, AppConfig, CharacterEntry, CharacterModel, CommandEnvelope,
     CoreError, GrpcServer, ModelSummary, RigCommand, RigSnapshot, WakeNotifier, WindowDragMode,
     WindowPatch, WindowState, apply_command, build_snapshot, default_character_search_roots,
-    default_user_characters_dir, discover_characters_with_active, reset_sim_for_new_model,
-    resolve_character_dir,
+    default_user_characters_dir, discover_characters_with_active, init_sim_from_config,
+    reset_sim_for_new_model, resolve_character_dir,
 };
 use ravatar_rig::{MotionId, PointerInput, RigMode, RigSimulation};
 use tray_icon::TrayIconEvent;
@@ -117,8 +117,7 @@ struct RavatarApp {
 
 impl RavatarApp {
     fn new(opts: GuiOptions, proxy: EventLoopProxy<AppEvent>) -> Self {
-        let mut sim = RigSimulation::from_model(&opts.model.spec);
-        sim.bg = opts.config.window.bg;
+        let sim = init_sim_from_config(&opts.model.spec, &opts.model.slug, &opts.config);
         let mut win_state = WindowState::from_config(&opts.config.window);
         if opts.open_control_panel {
             win_state.control_panel_open = true;
@@ -617,7 +616,16 @@ impl RavatarApp {
             message: err.to_string(),
         })?;
 
-        self.sim = reset_sim_for_new_model(&self.sim, &new_model.spec);
+        self.opts
+            .config
+            .rig
+            .capture_hidden_parts(&self.sim, &self.opts.model.slug);
+        let mut next_sim = reset_sim_for_new_model(&self.sim, &new_model.spec);
+        self.opts
+            .config
+            .rig
+            .apply_hidden_parts(&mut next_sim, &new_model.slug);
+        self.sim = next_sim;
         self.win_state.zoom = 1.0;
         self.win_state.pan_x = 0.0;
         self.win_state.pan_y = 0.0;
@@ -831,9 +839,23 @@ impl RavatarApp {
         let Some(path) = &self.opts.config_path else {
             return;
         };
+        if let Some(av) = &self.avatar
+            && let Ok(pos) = av.window.outer_position()
+        {
+            let scale = av.window.scale_factor();
+            self.win_state.x = (f64::from(pos.x) / scale).round() as i32;
+            self.win_state.y = (f64::from(pos.y) / scale).round() as i32;
+        }
+        self.win_state.zoom = self.sim.zoom;
+        self.win_state.pan_x = self.sim.pan_x;
+        self.win_state.pan_y = self.sim.pan_y;
+
         let mut updated = self.opts.config.clone();
         updated.language = self.language.clone();
         updated.window = self.win_state.to_config(self.sim.bg);
+        updated
+            .rig
+            .capture_from_sim(&self.sim, &self.opts.model.slug);
         if let Err(err) = updated.save_atomic(path) {
             tracing::warn!(error = %err, path = %path.display(), "failed to save config.json");
         } else {
@@ -895,6 +917,7 @@ impl RavatarApp {
                     self.sim.pan_y = py0 + (ly - ay);
                     self.win_state.pan_x = self.sim.pan_x;
                     self.win_state.pan_y = self.sim.pan_y;
+                    self.config_dirty_since = Some(Instant::now());
                     return;
                 }
 
@@ -940,7 +963,9 @@ impl RavatarApp {
                         }
                     }
                     (MouseButton::Right, ElementState::Released) => {
-                        self.interaction.pan_anchor = None;
+                        if self.interaction.pan_anchor.take().is_some() {
+                            self.config_dirty_since = Some(Instant::now());
+                        }
                     }
                     (MouseButton::Left, ElementState::Pressed) => {
                         let now = Instant::now();
@@ -978,7 +1003,9 @@ impl RavatarApp {
                         }
                         self.interaction.left_press_pos = None;
                         self.interaction.left_drag_started = false;
-                        self.interaction.pan_anchor = None;
+                        if self.interaction.pan_anchor.take().is_some() {
+                            self.config_dirty_since = Some(Instant::now());
+                        }
                     }
                     _ => {}
                 }
@@ -993,6 +1020,7 @@ impl RavatarApp {
                 };
                 self.sim.zoom = (self.sim.zoom * (dy * 0.0012).exp()).clamp(0.6, 3.0);
                 self.win_state.zoom = self.sim.zoom;
+                self.config_dirty_since = Some(Instant::now());
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if !self.win_state.ignore_keyboard {
@@ -1095,11 +1123,16 @@ impl RavatarApp {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("ravatar-avatar-encoder"),
             });
+        let scale = av.window.scale_factor();
+        let viewport_logical = [
+            (f64::from(av.config.width) / scale).max(1.0),
+            (f64::from(av.config.height) / scale).max(1.0),
+        ];
         av.renderer.render_to_view(
             &gpu.queue,
             &mut encoder,
             &view,
-            [av.config.width, av.config.height],
+            viewport_logical,
             &mut self.sim,
             [0.0; 3],
         );
@@ -1360,6 +1393,10 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
             Duration::from_millis(100)
         };
         event_loop.set_control_flow(ControlFlow::WaitUntil(now + pace));
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.flush_config();
     }
 }
 

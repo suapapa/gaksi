@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::deform::{
-    DeformFlags, DeformPhys, ViewTransform, compute_view, deform_part_mesh, view_uniform,
+    DeformFlags, DeformPhys, ViewTransform, compute_framed_view, deform_part_mesh, view_uniform,
 };
 use crate::mesh::{PartMesh, build_part_mesh};
 use crate::params::{AutoFlags, BackgroundMode, ParamKey, RigMode, RigParams, RigSettings};
@@ -204,13 +204,11 @@ impl RigSimulation {
     /// Computes camera transform for the current viewport and panel insets.
     #[must_use]
     pub fn compute_view_for(&self, viewport: [f64; 2], insets: [f64; 3]) -> ViewTransform {
-        compute_view(
+        compute_framed_view(
             viewport[0].max(1.0),
             viewport[1].max(1.0),
-            self.metrics.width,
-            self.metrics.height,
-            self.metrics.hc_x,
-            self.metrics.hc_y,
+            self.metrics.content_bounds,
+            self.metrics.bottom_bleed,
             insets[0],
             insets[1],
             insets[2],
@@ -665,6 +663,9 @@ impl RigSimulation {
         self.pins.clear();
         self.manual.clear();
         self.settings = RigSettings::default();
+        self.auto = AutoFlags::default();
+        self.wire = false;
+        self.explode_target = 0.0;
         self.active_motion = None;
         self.talking = false;
         self.live_talk = None;

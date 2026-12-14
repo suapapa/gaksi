@@ -1,9 +1,13 @@
+use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
-use ravatar_rig::BackgroundMode;
+use ravatar_rig::{
+    AutoFlags, BackgroundMode, ExpressionId, ParamKey, RigMode, RigSettings, RigSimulation,
+    SettingKey,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
@@ -18,13 +22,16 @@ pub enum WindowDragMode {
 }
 
 /// Persisted overlay & window geometry preferences.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowConfig {
     pub x: Option<i32>,
     pub y: Option<i32>,
     pub width: u32,
     pub height: u32,
+    pub zoom: f64,
+    pub pan_x: f64,
+    pub pan_y: f64,
     pub transparent_overlay: bool,
     pub click_through: bool,
     pub always_on_top: bool,
@@ -44,6 +51,9 @@ impl Default for WindowConfig {
             y: None,
             width: 520,
             height: 680,
+            zoom: 1.0,
+            pan_x: 0.0,
+            pan_y: 0.0,
             transparent_overlay: true,
             click_through: false,
             always_on_top: true,
@@ -55,6 +65,137 @@ impl Default for WindowConfig {
             bg: BackgroundMode::Transparent,
             window_drag_mode: WindowDragMode::Window,
         }
+    }
+}
+
+/// Persisted rig controls, physics/wind settings, pinned parameters, and per-character part visibility.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RigConfig {
+    pub mode: RigMode,
+    pub expr: ExpressionId,
+    pub auto: AutoFlags,
+    pub settings: RigSettings,
+    pub wire: bool,
+    pub layers: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pins: BTreeMap<ParamKey, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub manual: BTreeMap<ParamKey, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hidden_parts: BTreeMap<String, Vec<String>>,
+}
+
+impl Default for RigConfig {
+    fn default() -> Self {
+        Self {
+            mode: RigMode::Follow,
+            expr: ExpressionId::Normal,
+            auto: AutoFlags::default(),
+            settings: RigSettings::default(),
+            wire: false,
+            layers: false,
+            pins: BTreeMap::new(),
+            manual: BTreeMap::new(),
+            hidden_parts: BTreeMap::new(),
+        }
+    }
+}
+
+impl RigConfig {
+    /// Applies persisted rig settings, toggles, pins, manual values, and per-character hidden parts.
+    pub fn apply_to_sim(&self, sim: &mut RigSimulation, character_slug: &str) {
+        sim.mode = self.mode;
+        sim.expr = self.expr;
+        sim.auto = self.auto;
+
+        for key in [
+            SettingKey::Breath,
+            SettingKey::Physics,
+            SettingKey::Hair,
+            SettingKey::Wind,
+        ] {
+            let raw = self.settings.get(key);
+            let sanitized = if raw.is_finite() {
+                let (lo, hi) = key.api_range();
+                raw.clamp(lo, hi)
+            } else {
+                key.default_value()
+            };
+            sim.settings.set(key, sanitized);
+        }
+
+        sim.wire = self.wire;
+        let explode_val = if self.layers { 1.0 } else { 0.0 };
+        sim.explode_target = explode_val;
+        sim.explode = explode_val;
+
+        self.expr.apply_to(&mut sim.params);
+        self.expr.apply_to(&mut sim.targets);
+
+        sim.manual.clear();
+        for (&k, &v) in &self.manual {
+            if v.is_finite() {
+                let (lo, hi) = k.range();
+                let clamped = v.clamp(lo, hi);
+                sim.manual.insert(k, clamped);
+                if self.mode == RigMode::Manual {
+                    sim.params.set(k, clamped);
+                    sim.targets.set(k, clamped);
+                }
+            }
+        }
+
+        sim.pins.clear();
+        for (&k, &v) in &self.pins {
+            if v.is_finite() {
+                let (lo, hi) = k.range();
+                let clamped = v.clamp(lo, hi);
+                sim.pins.insert(k, clamped);
+                sim.params.set(k, clamped);
+                sim.targets.set(k, clamped);
+            }
+        }
+
+        self.apply_hidden_parts(sim, character_slug);
+    }
+
+    /// Applies only the persisted hidden-part list for `character_slug`.
+    pub fn apply_hidden_parts(&self, sim: &mut RigSimulation, character_slug: &str) {
+        if let Some(ids) = self.hidden_parts.get(character_slug) {
+            for id in ids {
+                let _ = sim.set_part_visible(id, false);
+            }
+        }
+    }
+
+    /// Captures hidden part IDs for `character_slug` from `sim`.
+    pub fn capture_hidden_parts(&mut self, sim: &RigSimulation, character_slug: &str) {
+        let mut hidden: Vec<String> = sim
+            .parts
+            .iter()
+            .filter(|p| !p.visible)
+            .map(|p| p.spec.id.clone())
+            .collect();
+        hidden.sort();
+        if hidden.is_empty() {
+            self.hidden_parts.remove(character_slug);
+        } else {
+            self.hidden_parts.insert(character_slug.to_owned(), hidden);
+        }
+    }
+
+    /// Captures all persistent rig controls and per-character hidden parts from `sim`.
+    pub fn capture_from_sim(&mut self, sim: &RigSimulation, character_slug: &str) {
+        self.mode = sim.mode;
+        self.expr = sim.expr;
+        self.auto = sim.auto;
+        self.settings = sim.settings;
+        self.wire = sim.wire;
+        self.layers = sim.explode_target > 0.5;
+        self.pins = sim.pins.clone();
+        self.manual = sim.manual.clone();
+        self.capture_hidden_parts(sim, character_slug);
     }
 }
 
@@ -85,12 +226,13 @@ impl Default for ApiConfig {
 }
 
 /// Top-level persisted application configuration (`config.json`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
     pub character_dir: PathBuf,
     pub language: String,
     pub window: WindowConfig,
+    pub rig: RigConfig,
     pub api: ApiConfig,
 }
 
@@ -100,6 +242,7 @@ impl Default for AppConfig {
             character_dir: PathBuf::from("assets/characters/go-gopher"),
             language: "ko".to_owned(),
             window: WindowConfig::default(),
+            rig: RigConfig::default(),
             api: ApiConfig::default(),
         }
     }

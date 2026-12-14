@@ -8,7 +8,7 @@ use ravatar_rig::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
-use crate::config::{WindowConfig, WindowDragMode};
+use crate::config::{AppConfig, WindowConfig, WindowDragMode};
 use crate::error::CoreError;
 use crate::model::CharacterModel;
 
@@ -54,6 +54,21 @@ impl WindowState {
     /// Initializes runtime window state from persisted `WindowConfig`.
     #[must_use]
     pub fn from_config(cfg: &WindowConfig) -> Self {
+        let zoom = if cfg.zoom.is_finite() {
+            cfg.zoom.clamp(0.6, 3.0)
+        } else {
+            1.0
+        };
+        let pan_x = if cfg.pan_x.is_finite() {
+            cfg.pan_x
+        } else {
+            0.0
+        };
+        let pan_y = if cfg.pan_y.is_finite() {
+            cfg.pan_y
+        } else {
+            0.0
+        };
         Self {
             transparent_overlay: cfg.transparent_overlay,
             click_through: cfg.click_through,
@@ -69,9 +84,9 @@ impl WindowState {
             y: cfg.y.unwrap_or(0),
             width: cfg.width.max(160),
             height: cfg.height.max(160),
-            zoom: 1.0,
-            pan_x: 0.0,
-            pan_y: 0.0,
+            zoom,
+            pan_x,
+            pan_y,
             api_pointer_override: false,
         }
     }
@@ -84,6 +99,9 @@ impl WindowState {
             y: Some(self.y),
             width: self.width,
             height: self.height,
+            zoom: self.zoom,
+            pan_x: self.pan_x,
+            pan_y: self.pan_y,
             transparent_overlay: self.transparent_overlay,
             click_through: self.click_through,
             always_on_top: self.always_on_top,
@@ -314,6 +332,7 @@ pub fn apply_command(
                 sim.trigger_react_expression(expr, ms);
             } else {
                 sim.set_expression(expr);
+                outcome.config_dirty = true;
             }
         }
         RigCommand::PlayMotion { motion } => {
@@ -346,19 +365,24 @@ pub fn apply_command(
                     }
                 }
             }
+            outcome.config_dirty = true;
         }
-        RigCommand::ClearPins { keys } => match keys {
-            Some(list) => {
-                for k in list {
-                    sim.pins.remove(&k);
+        RigCommand::ClearPins { keys } => {
+            match keys {
+                Some(list) => {
+                    for k in list {
+                        sim.pins.remove(&k);
+                    }
                 }
+                None => sim.pins.clear(),
             }
-            None => sim.pins.clear(),
-        },
+            outcome.config_dirty = true;
+        }
         RigCommand::PatchSettings { updates } => {
             for (k, v) in updates {
                 sim.settings.set(k, v);
             }
+            outcome.config_dirty = true;
         }
         RigCommand::PatchToggles {
             mode,
@@ -373,24 +397,31 @@ pub fn apply_command(
         } => {
             if let Some(m) = mode {
                 sim.set_mode(m);
+                outcome.config_dirty = true;
             }
             if let Some(v) = blink {
                 sim.auto.blink = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = breath {
                 sim.auto.breath = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = physics {
                 sim.auto.physics = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = idle {
                 sim.auto.idle = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = wire {
                 sim.wire = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = layers {
                 sim.explode_target = if v { 1.0 } else { 0.0 };
+                outcome.config_dirty = true;
             }
             if let Some(b) = bg {
                 sim.bg = b;
@@ -409,6 +440,7 @@ pub fn apply_command(
                     message: format!("unknown part id: {part_id}"),
                 });
             }
+            outcome.config_dirty = true;
         }
         RigCommand::SetTalking { talking } => {
             sim.talking = talking;
@@ -499,14 +531,17 @@ pub fn apply_command(
                 let z = v.clamp(0.6, 3.0);
                 window.zoom = z;
                 sim.zoom = z;
+                outcome.config_dirty = true;
             }
             if let Some(v) = patch.pan_x {
                 window.pan_x = v;
                 sim.pan_x = v;
+                outcome.config_dirty = true;
             }
             if let Some(v) = patch.pan_y {
                 window.pan_y = v;
                 sim.pan_y = v;
+                outcome.config_dirty = true;
             }
         }
         RigCommand::SetPointer(ptr) => match ptr {
@@ -529,10 +564,12 @@ pub fn apply_command(
                 window.zoom = 1.0;
                 window.pan_x = 0.0;
                 window.pan_y = 0.0;
+                outcome.config_dirty = true;
             }
             if params {
                 sim.reset_params();
                 window.api_pointer_override = false;
+                outcome.config_dirty = true;
             }
         }
         RigCommand::ClickHop => {
@@ -567,6 +604,34 @@ pub fn apply_command(
     Ok(outcome)
 }
 
+/// Builds a fresh `RigSimulation` for `spec` initialized from persisted `AppConfig`.
+#[must_use]
+pub fn init_sim_from_config(
+    spec: &ravatar_rig::ModelSpec,
+    character_slug: &str,
+    cfg: &AppConfig,
+) -> RigSimulation {
+    let mut sim = RigSimulation::from_model(spec);
+    sim.bg = cfg.window.bg;
+    sim.zoom = if cfg.window.zoom.is_finite() {
+        cfg.window.zoom.clamp(0.6, 3.0)
+    } else {
+        1.0
+    };
+    sim.pan_x = if cfg.window.pan_x.is_finite() {
+        cfg.window.pan_x
+    } else {
+        0.0
+    };
+    sim.pan_y = if cfg.window.pan_y.is_finite() {
+        cfg.window.pan_y
+    } else {
+        0.0
+    };
+    cfg.rig.apply_to_sim(&mut sim, character_slug);
+    sim
+}
+
 /// Builds a fresh `RigSimulation` for `spec` while preserving global user/view preferences from `prev`.
 #[must_use]
 pub fn reset_sim_for_new_model(
@@ -578,6 +643,9 @@ pub fn reset_sim_for_new_model(
     next.auto = prev.auto;
     next.settings = prev.settings;
     next.mode = prev.mode;
+    next.expr = prev.expr;
+    next.expr.apply_to(&mut next.params);
+    next.expr.apply_to(&mut next.targets);
     next.wire = prev.wire;
     next.explode_target = prev.explode_target;
     next.explode = prev.explode;

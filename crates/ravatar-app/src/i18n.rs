@@ -99,6 +99,16 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "sec_overlay") => "オーバーレイ・ウィンドウ",
         (Lang::Zh, "sec_overlay") => "透明悬浮窗",
 
+        (Lang::Ko, "ov_group_display") => "표시 · 스타일",
+        (Lang::En, "ov_group_display") => "Display & Style",
+        (Lang::Ja, "ov_group_display") => "表示・スタイル",
+        (Lang::Zh, "ov_group_display") => "显示与样式",
+
+        (Lang::Ko, "ov_group_input") => "입력 · 상호작용",
+        (Lang::En, "ov_group_input") => "Input & Interaction",
+        (Lang::Ja, "ov_group_input") => "入力・操作",
+        (Lang::Zh, "ov_group_input") => "输入与交互",
+
         (Lang::Ko, "sec_expr") => "표정",
         (Lang::En, "sec_expr") => "Expressions",
         (Lang::Ja, "sec_expr") => "表情",
@@ -314,6 +324,16 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::En, "sec_startup") => "General & Startup",
         (Lang::Ja, "sec_startup") => "一般・起動設定",
         (Lang::Zh, "sec_startup") => "常规与启动",
+
+        (Lang::Ko, "sec_api_server") => "API 서버",
+        (Lang::En, "sec_api_server") => "API Servers",
+        (Lang::Ja, "sec_api_server") => "API サーバー",
+        (Lang::Zh, "sec_api_server") => "API 服务器",
+
+        (Lang::Ko, "set_api_auth_group") => "공통 인증 (REST · gRPC)",
+        (Lang::En, "set_api_auth_group") => "Shared Auth (REST & gRPC)",
+        (Lang::Ja, "set_api_auth_group") => "共通認証 (REST・gRPC)",
+        (Lang::Zh, "set_api_auth_group") => "通用认证 (REST / gRPC)",
 
         (Lang::Ko, "sec_rest_api") => "REST API 서버",
         (Lang::En, "sec_rest_api") => "REST API Server",
@@ -811,6 +831,11 @@ mod tests {
             "grpc_disabled",
             "tray_quit",
             "sec_startup",
+            "sec_overlay",
+            "ov_group_display",
+            "ov_group_input",
+            "sec_api_server",
+            "set_api_auth_group",
             "sec_rest_api",
             "sec_grpc_api",
             "sec_app_info",

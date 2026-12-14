@@ -17,7 +17,7 @@ use crate::model::{
 };
 use crate::state::{
     CommandEnvelope, ModelSummary, NoopNotifier, RigSnapshot, WindowState, apply_command,
-    build_snapshot, reset_sim_for_new_model,
+    build_snapshot, init_sim_from_config, reset_sim_for_new_model,
 };
 
 /// Startup parameters for running Ravatar in `--headless` simulation + REST API mode.
@@ -36,8 +36,7 @@ pub fn run_headless(
     config: &AppConfig,
     opts: &HeadlessConfig,
 ) -> Result<(), CoreError> {
-    let mut sim = RigSimulation::from_model(&model.spec);
-    sim.bg = config.window.bg;
+    let mut sim = init_sim_from_config(&model.spec, &model.slug, config);
     let mut window = WindowState::from_config(&config.window);
     let mut language = config.language.clone();
     let mut active_character = model.slug.clone();
@@ -235,8 +234,7 @@ pub struct HeadlessWorker {
 /// Helper for tests that drive the headless command loop on a background thread.
 #[must_use]
 pub fn spawn_headless_worker(model: CharacterModel, config: AppConfig) -> HeadlessWorker {
-    let mut sim = RigSimulation::from_model(&model.spec);
-    sim.bg = config.window.bg;
+    let mut sim = init_sim_from_config(&model.spec, &model.slug, &config);
     let mut window = WindowState::from_config(&config.window);
     let mut language = config.language;
     let mut active_character = model.slug.clone();

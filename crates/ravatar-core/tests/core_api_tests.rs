@@ -9,9 +9,12 @@ use axum::http::{Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use ravatar_core::headless::spawn_headless_worker;
 use ravatar_core::{
-    ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, WindowDragMode, build_router,
-    character_search_roots_for_exe, discover_characters, resolve_character_dir,
+    ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, RigCommand, RigConfig,
+    WindowDragMode, WindowPatch, WindowState, apply_command, build_router,
+    character_search_roots_for_exe, discover_characters, init_sim_from_config,
+    resolve_character_dir,
 };
+use ravatar_rig::{ExpressionId, MotionId, ParamKey, RigMode, SettingKey};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -128,6 +131,20 @@ fn atomic_config_roundtrip() {
     cfg.window.open_control_panel_on_startup = true;
     cfg.window.window_drag_mode = WindowDragMode::Pan;
     cfg.window.x = Some(123);
+    cfg.window.zoom = 1.35;
+    cfg.window.pan_x = -42.5;
+    cfg.window.pan_y = 18.25;
+    cfg.rig.mode = RigMode::Idle;
+    cfg.rig.expr = ExpressionId::Smile;
+    cfg.rig.auto.blink = false;
+    cfg.rig.settings.wind = 1.25;
+    cfg.rig.wire = true;
+    cfg.rig.layers = true;
+    cfg.rig.pins.insert(ParamKey::Ax, 0.5);
+    cfg.rig.manual.insert(ParamKey::Ay, -0.3);
+    cfg.rig
+        .hidden_parts
+        .insert("go-gopher".to_owned(), vec!["santa_hat".to_owned()]);
     cfg.api.enabled = false;
     cfg.api.bind_addr = "127.0.0.1:7880".to_owned();
     cfg.api.cors_enabled = true;
@@ -139,6 +156,139 @@ fn atomic_config_roundtrip() {
     let loaded = AppConfig::load_from(&tmp).expect("reload config");
     assert_eq!(loaded, cfg);
     let _ = std::fs::remove_file(&tmp);
+}
+
+#[test]
+fn legacy_config_without_rig_or_pan_zoom_uses_defaults() {
+    let raw = r#"{"language":"en","window":{"x":100,"y":200}}"#;
+    let cfg: AppConfig = serde_json::from_str(raw).expect("parse legacy config");
+    assert_eq!(cfg.language, "en");
+    assert_eq!(cfg.window.x, Some(100));
+    assert_eq!(cfg.window.y, Some(200));
+    assert_eq!(cfg.window.zoom, 1.0);
+    assert_eq!(cfg.window.pan_x, 0.0);
+    assert_eq!(cfg.window.pan_y, 0.0);
+    assert_eq!(cfg.rig, RigConfig::default());
+}
+
+#[test]
+fn init_sim_from_config_restores_and_sanitizes_state() {
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    let mut cfg = AppConfig::default();
+    cfg.window.zoom = 1.4;
+    cfg.window.pan_x = 30.0;
+    cfg.window.pan_y = -15.0;
+    cfg.rig.mode = RigMode::Idle;
+    cfg.rig.expr = ExpressionId::Smile;
+    cfg.rig.auto.blink = false;
+    cfg.rig.settings.wind = 1.25;
+    cfg.rig.wire = true;
+    cfg.rig.layers = true;
+    cfg.rig.pins.insert(ParamKey::Ax, 0.45);
+    cfg.rig
+        .hidden_parts
+        .insert("go-gopher".to_owned(), vec!["santa_hat".to_owned()]);
+
+    let sim = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    assert_eq!(sim.zoom, 1.4);
+    assert_eq!(sim.pan_x, 30.0);
+    assert_eq!(sim.pan_y, -15.0);
+    assert_eq!(sim.mode, RigMode::Idle);
+    assert_eq!(sim.expr, ExpressionId::Smile);
+    assert!(!sim.auto.blink);
+    assert_eq!(sim.settings.wind, 1.25);
+    assert!(sim.wire);
+    assert_eq!(sim.explode_target, 1.0);
+    assert_eq!(sim.explode, 1.0);
+    assert_eq!(sim.pins.get(&ParamKey::Ax).copied(), Some(0.45));
+    let hat = sim
+        .parts
+        .iter()
+        .find(|p| p.spec.id == "santa_hat")
+        .expect("santa_hat part");
+    assert!(!hat.visible);
+
+    // Non-finite and out-of-range fields fall back / clamp safely.
+    cfg.window.zoom = f64::NAN;
+    cfg.window.pan_x = f64::INFINITY;
+    cfg.rig.settings.wind = 9.0;
+    cfg.rig.settings.hair = f64::INFINITY;
+    let sanitized = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    assert_eq!(sanitized.zoom, 1.0);
+    assert_eq!(sanitized.pan_x, 0.0);
+    assert_eq!(sanitized.settings.wind, 2.0);
+    assert_eq!(sanitized.settings.hair, 1.0);
+}
+
+#[test]
+fn apply_command_marks_config_dirty_for_persistent_rig_controls() {
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    let cfg = AppConfig::default();
+    let mut sim = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    let mut win = WindowState::from_config(&cfg.window);
+    let mut lang = cfg.language.clone();
+
+    let permanent_cmds = vec![
+        RigCommand::SetExpression {
+            expr: ExpressionId::Smile,
+            duration_ms: None,
+        },
+        RigCommand::PatchSettings {
+            updates: vec![(SettingKey::Wind, 0.9)],
+        },
+        RigCommand::PatchToggles {
+            mode: Some(RigMode::Idle),
+            blink: None,
+            breath: None,
+            physics: None,
+            idle: None,
+            wire: None,
+            layers: None,
+            bg: None,
+            global_cursor: None,
+        },
+        RigCommand::PatchParams {
+            updates: vec![(ParamKey::Ax, Some(0.3))],
+            pin: Some(true),
+            mode: None,
+        },
+        RigCommand::ClearPins { keys: None },
+        RigCommand::SetPartVisible {
+            part_id: "santa_hat".to_owned(),
+            visible: false,
+        },
+        RigCommand::PatchWindow(WindowPatch {
+            pan_x: Some(25.0),
+            ..Default::default()
+        }),
+        RigCommand::Reset {
+            view: true,
+            params: false,
+        },
+        RigCommand::Reset {
+            view: false,
+            params: true,
+        },
+    ];
+    for cmd in permanent_cmds {
+        let outcome = apply_command(&mut sim, &mut win, &mut lang, cmd).expect("apply cmd");
+        assert!(outcome.config_dirty, "expected config_dirty=true");
+    }
+
+    let transient_cmds = vec![
+        RigCommand::SetExpression {
+            expr: ExpressionId::Wink,
+            duration_ms: Some(500),
+        },
+        RigCommand::PlayMotion {
+            motion: MotionId::Nod,
+        },
+        RigCommand::ClickHop,
+    ];
+    for cmd in transient_cmds {
+        let outcome = apply_command(&mut sim, &mut win, &mut lang, cmd).expect("apply cmd");
+        assert!(!outcome.config_dirty, "expected config_dirty=false");
+    }
 }
 
 #[test]

@@ -331,6 +331,47 @@ pub fn compute_view(
     ViewTransform { base, ox, oy }
 }
 
+/// Computes camera scale and origin offset anchored flush to the bottom of the viewport
+/// while fitting the entire `content` bounding box (including hats/accessories).
+/// `bottom_bleed` tucks the bottom edge slightly past `vh` in canvas pixels so upward
+/// breathing deformation never lifts shorter characters off the bottom border.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches compute_view framing parameter structure"
+)]
+#[must_use]
+pub fn compute_framed_view(
+    vw: f64,
+    vh: f64,
+    content: Rect,
+    bottom_bleed: f64,
+    inset_l: f64,
+    inset_r: f64,
+    inset_t: f64,
+    zoom: f64,
+    pan_x: f64,
+    pan_y: f64,
+    explode: f64,
+) -> ViewTransform {
+    let ex = 1.0 - 0.56 * explode;
+    let aw = (vw - inset_l - inset_r).max(1.0);
+    let ah = (vh - inset_t).max(1.0);
+    let cw = content.w.max(1.0);
+    let ch = content.h.max(1.0);
+    let cx = content.x + cw * 0.5;
+    let bottom = content.y + ch;
+    let bleed = bottom_bleed.clamp(0.0, ch * 0.25);
+    let fit_w = aw * 0.90;
+    let fit_h = ah * 0.95;
+    let fit = (fit_w / cw).min(fit_h / ch);
+    let base = fit * zoom * ex;
+    let ox = inset_l + aw * 0.5 - cx * base + pan_x;
+    let oy_anchored = vh - (bottom - bleed) * base + pan_y;
+    let oy_center = inset_t + ah * 0.5 - (content.y + ch * 0.5) * base + pan_y;
+    let oy = oy_anchored + (oy_center - oy_anchored) * explode;
+    ViewTransform { base, ox, oy }
+}
+
 /// Builds the 4-component GPU view uniform mapping canvas coordinates to NDC.
 #[must_use]
 pub fn view_uniform(view: ViewTransform, vw: f64, vh: f64, dx: f64, dy: f64) -> [f32; 4] {

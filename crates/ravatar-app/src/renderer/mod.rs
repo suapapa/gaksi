@@ -385,13 +385,13 @@ impl AvatarRenderer {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target_view: &wgpu::TextureView,
-        viewport_px: [u32; 2],
+        viewport_logical: [f64; 2],
         sim: &mut RigSimulation,
         insets: [f64; 3],
     ) {
-        let [width, height] = viewport_px;
+        let [vw, vh] = viewport_logical;
         sim.deform_all_visible();
-        let viewport = [f64::from(width.max(1)), f64::from(height.max(1))];
+        let viewport = [vw.max(1.0), vh.max(1.0)];
         let mask_iris = sim.should_mask_iris();
         let blush = sim.params.cheek as f32;
         let cheek = sim.metrics.cheek;
@@ -597,7 +597,14 @@ impl AvatarRenderer {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("ravatar-offscreen-encoder"),
         });
-        renderer.render_to_view(&queue, &mut encoder, &view, [width, height], sim, [0.0; 3]);
+        renderer.render_to_view(
+            &queue,
+            &mut encoder,
+            &view,
+            [f64::from(width), f64::from(height)],
+            sim,
+            [0.0; 3],
+        );
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &tex,

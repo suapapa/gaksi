@@ -13,9 +13,9 @@ pub mod sim;
 pub mod types;
 
 pub use deform::{
-    DeformFlags, DeformPhys, ViewTransform, blink_xform, body_xform, clamp, compute_iris_gaze,
-    compute_view, deform_part_mesh, deform_vertex, explode_offset, eye_alpha, hair_swing,
-    head_xform, inv_blink_xform, smoothstep, view_uniform,
+    DeformFlags, DeformPhys, ViewTransform, blink_xform, body_xform, clamp, compute_framed_view,
+    compute_iris_gaze, compute_view, deform_part_mesh, deform_vertex, explode_offset, eye_alpha,
+    hair_swing, head_xform, inv_blink_xform, smoothstep, view_uniform,
 };
 pub use mesh::{DeformedVertex, MeshVertexRest, PartMesh, build_part_mesh};
 pub use params::{

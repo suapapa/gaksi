@@ -12,7 +12,9 @@ pub mod model;
 pub mod state;
 
 pub use api::{ApiContext, ApiServer, build_router};
-pub use config::{ApiConfig, AppConfig, WindowConfig, WindowDragMode, default_config_path};
+pub use config::{
+    ApiConfig, AppConfig, RigConfig, WindowConfig, WindowDragMode, default_config_path,
+};
 pub use error::CoreError;
 pub use grpc::GrpcServer;
 pub use headless::{HeadlessConfig, run_headless};
@@ -24,5 +26,6 @@ pub use model::{
 pub use state::{
     CommandEnvelope, CommandOutcome, ModelSummary, NoopNotifier, PartSummary,
     PartVisibilitySnapshot, PointerPatch, PointerSnapshot, RigCommand, RigSnapshot, WakeNotifier,
-    WindowPatch, WindowState, apply_command, build_snapshot, reset_sim_for_new_model,
+    WindowPatch, WindowState, apply_command, build_snapshot, init_sim_from_config,
+    reset_sim_for_new_model,
 };

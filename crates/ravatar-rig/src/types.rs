@@ -334,9 +334,57 @@ impl ModelSpec {
             ),
         };
 
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        for part in &self.parts {
+            if part.crop.w > 0.0 && part.crop.h > 0.0 {
+                min_x = min_x.min(part.crop.x);
+                min_y = min_y.min(part.crop.y);
+                max_x = max_x.max(part.crop.x + part.crop.w);
+                max_y = max_y.max(part.crop.y + part.crop.h);
+            }
+        }
+        let content_bounds = if min_x.is_finite()
+            && min_y.is_finite()
+            && max_x.is_finite()
+            && max_y.is_finite()
+            && max_x > min_x
+            && max_y > min_y
+        {
+            Rect {
+                x: min_x,
+                y: min_y,
+                w: max_x - min_x,
+                h: max_y - min_y,
+            }
+        } else {
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                w: self.width.max(1.0),
+                h: self.height.max(1.0),
+            }
+        };
+
+        let neck_top = l.neck_y - l.head.h * 0.06;
+        let content_bottom = content_bounds.y + content_bounds.h;
+        let bottom_t =
+            ((self.height - content_bottom) / (self.height - neck_top).max(1.0)).clamp(0.0, 1.0);
+        // Compensate for upward breathing displacement at the bottom edge of shorter characters
+        // (covers up to max breath setting 2.0 plus a small subpixel cushion).
+        let bottom_bleed = if bottom_t > 0.0 {
+            self.height * 0.0045 * bottom_t * self.tuning.breath.max(0.0) * 2.0 + 4.0
+        } else {
+            0.0
+        };
+
         ModelMetrics {
             width: self.width,
             height: self.height,
+            content_bounds,
+            bottom_bleed,
             head_rect: l.head,
             head_h: l.head.h,
             hair_top: l.hair_top.unwrap_or(l.head.y),
@@ -346,7 +394,7 @@ impl ModelSpec {
             ry,
             pv_x: pv.x,
             pv_y: pv.y,
-            neck_top: l.neck_y - l.head.h * 0.06,
+            neck_top,
             head_turn: self.tuning.head_turn,
             breath_tuning: self.tuning.breath,
             hair_swing_tuning: self.tuning.hair_swing,
@@ -383,6 +431,8 @@ impl ModelSpec {
 pub struct ModelMetrics {
     pub width: f64,
     pub height: f64,
+    pub content_bounds: Rect,
+    pub bottom_bleed: f64,
     pub head_rect: Rect,
     pub head_h: f64,
     pub hair_top: f64,

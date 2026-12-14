@@ -296,6 +296,7 @@ impl SettingKey {
 
 /// User settings (`S` / `S0` in `runtime.js`).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RigSettings {
     pub breath: f64,
     pub physics: f64,
@@ -339,6 +340,7 @@ impl RigSettings {
 
 /// Autonomous rig behavior flags (`state.auto` in `runtime.js`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AutoFlags {
     pub blink: bool,
     pub breath: bool,

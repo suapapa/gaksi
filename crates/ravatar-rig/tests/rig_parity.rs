@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use ravatar_rig::{
     DeformFlags, DeformPhys, ExpressionId, ModelSpec, MotionId, ParamKey, PartRole, PointerInput,
-    Rect, RigMode, RigParams, RigSimulation, Spring, blink_xform, compute_iris_gaze, deform_vertex,
-    inv_blink_xform, role_defaults,
+    Rect, RigMode, RigParams, RigSimulation, Spring, blink_xform, body_xform, compute_iris_gaze,
+    deform_vertex, inv_blink_xform, role_defaults,
 };
 
 fn load_gopher_model() -> ModelSpec {
@@ -203,4 +203,109 @@ fn spring_converges_and_motions_run_cleanly() {
     sim.trigger_click_hop();
     sim.settle(1.2, [520.0, 680.0], [0.0, 0.0, 0.0]);
     assert!(sim.active_motion.is_none());
+}
+
+#[test]
+fn gopher_framing_anchors_bottom_and_fits_santa_hat() {
+    let model = load_gopher_model();
+    let mut sim = RigSimulation::from_model(&model);
+
+    assert_eq!(sim.metrics.content_bounds.x, 413.0);
+    assert_eq!(sim.metrics.content_bounds.y, 491.0);
+    assert_eq!(
+        sim.metrics.content_bounds.x + sim.metrics.content_bounds.w,
+        1375.0
+    );
+    assert_eq!(
+        sim.metrics.content_bounds.y + sim.metrics.content_bounds.h,
+        1797.0
+    );
+
+    let bounds = sim.metrics.content_bounds;
+    assert!(
+        sim.metrics.bottom_bleed > 0.0,
+        "expected positive breathing bleed for short gopher torso"
+    );
+    let content_bottom = bounds.y + bounds.h;
+    let [_, peak_inhale_y] = body_xform(
+        bounds.x + bounds.w * 0.5,
+        content_bottom,
+        sim.metrics.width,
+        sim.metrics.height,
+        sim.metrics.neck_top,
+        0.0,
+        0.0,
+        1.0,
+        sim.metrics.breath_tuning * 2.0,
+        0.0,
+    );
+
+    for (vw, vh) in [
+        (400.0, 530.0),
+        (520.0, 680.0),
+        (720.0, 960.0),
+        (800.0, 680.0),
+    ] {
+        let view = sim.compute_view_for([vw, vh], [0.0; 3]);
+        let [left_x, top_y] = view.to_screen(bounds.x, bounds.y);
+        let [right_x, bottom_y] = view.to_screen(bounds.x + bounds.w, content_bottom);
+        let [_, inhale_bottom_y] = view.to_screen(bounds.x + bounds.w * 0.5, peak_inhale_y);
+        assert!(
+            top_y > 10.0,
+            "expected top headroom for hat at {vw}x{vh}, got top_y={top_y}"
+        );
+        assert!(
+            bottom_y >= vh,
+            "expected rest bottom anchored at/past vh at {vw}x{vh}, got bottom_y={bottom_y}"
+        );
+        assert!(
+            inhale_bottom_y >= vh,
+            "expected peak-inhale bottom to stay anchored without gap at {vw}x{vh}, got {inhale_bottom_y}"
+        );
+        assert!(
+            left_x >= 0.0 && right_x <= vw,
+            "expected horizontal fit at {vw}x{vh}, got [{left_x}, {right_x}]"
+        );
+    }
+
+    let base_view = sim.compute_view_for([520.0, 680.0], [0.0; 3]);
+    let [bx, by] = base_view.to_screen(bounds.x, bounds.y);
+    sim.pan_x = 12.5;
+    sim.pan_y = -24.0;
+    let panned_view = sim.compute_view_for([520.0, 680.0], [0.0; 3]);
+    let [px, py] = panned_view.to_screen(bounds.x, bounds.y);
+    assert!((px - (bx + 12.5)).abs() < 1e-6);
+    assert!((py - (by - 24.0)).abs() < 1e-6);
+}
+
+#[test]
+fn reset_params_clears_all_persisted_controls() {
+    let model = load_gopher_model();
+    let mut sim = RigSimulation::from_model(&model);
+
+    sim.auto.blink = false;
+    sim.auto.breath = false;
+    sim.auto.physics = false;
+    sim.auto.idle = false;
+    sim.wire = true;
+    sim.explode_target = 1.0;
+    sim.settings.wind = 1.3;
+    sim.settings.hair = 1.8;
+    sim.set_expression(ExpressionId::Smile);
+    sim.set_mode(RigMode::Manual);
+    sim.pins.insert(ParamKey::Ax, 0.5);
+    sim.manual.insert(ParamKey::Ay, -0.4);
+    assert!(sim.set_part_visible("santa_hat", false));
+
+    sim.reset_params();
+
+    assert_eq!(sim.auto, ravatar_rig::AutoFlags::default());
+    assert!(!sim.wire);
+    assert_eq!(sim.explode_target, 0.0);
+    assert_eq!(sim.settings, ravatar_rig::RigSettings::default());
+    assert_eq!(sim.expr, ExpressionId::Normal);
+    assert_eq!(sim.mode, RigMode::Follow);
+    assert!(sim.pins.is_empty());
+    assert!(sim.manual.is_empty());
+    assert!(sim.parts.iter().all(|p| p.visible));
 }
