@@ -27,6 +27,10 @@ ravatar/
 │   ├── generate-icon.sh               # Renders AppIcon.icns from app-icon.svg via magick + iconutil
 │   └── update-homebrew-cask.sh        # Updates suapapa/homebrew-tools Casks/ravatar.rb
 ├── docs/                              # API.md, GRPC.md, PACKAGING.md
+├── proto/
+│   └── ravatar/v1/ravatar.proto       # gRPC service & message definitions
+├── packages/
+│   └── go/                            # Go gRPC client (`github.com/suapapa/ravatar/packages/go`)
 ├── .agents/
 │   └── skills.json                    # Auto-discovers local workspace skills under skills/
 ├── skills/
@@ -50,9 +54,9 @@ ravatar/
 │       ├── rig_core.d.ts              # Typed contracts for rust-anything bridge
 │       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.yaml
 ├── crates/
-│   ├── ravatar-rig/                  # Pure math, deformation, physics, presets (verified by rust-anything)
-│   ├── ravatar-core/                 # Asset loader, WebP decode, state/command bus, config, axum REST API
-│   └── ravatar-app/                  # Binary `ravatar`: wgpu overlay, GPUI control/settings subprocess, tray-icon, global cursor
+│   ├── ravatar-rig/                  # `#![forbid(unsafe_code)]` math, 4-substep springs, mesh, presets, RigSimulation
+│   ├── ravatar-core/                 # `#![forbid(unsafe_code)]` assets, WebP decode, config.json, headless loop, REST/gRPC APIs
+│   └── ravatar-app/                  # Native `ravatar`: wgpu overlay, GPUI `--ui-panel` subprocess, tray-icon, global cursor
 └── rust/
     ├── MAP.md                         # Wave plan and status
     ├── DECISIONS.md                   # Architecture Decision Records (ADR-001 .. ADR-009)
@@ -80,11 +84,63 @@ Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ra
   - Disable the macOS window drop shadow (`NSWindow::setHasShadow(false)`) and set `setOpaque(false)` so only the character silhouette is visible against the desktop.
   - Support click-through via `Window::set_cursor_hittest(false)` / `NSWindow::setIgnoresMouseEvents(true)` while optionally tracking `NSEvent::mouseLocation()` globally.
 
+## Build, Run & Verification
+
+### Development & Running Locally
+
+```sh
+# Build release binary
+cargo build --release -p ravatar-app
+
+# Launch transparent character-only desktop overlay + tray + REST/gRPC APIs
+./target/release/ravatar
+
+# Open with the native GPUI control panel immediately
+./target/release/ravatar --control-panel
+
+# Run headless simulation + REST/gRPC APIs (for automation / CI)
+./target/release/ravatar --headless --api-bind 127.0.0.1:7780 --grpc-bind 127.0.0.1:7781
+
+# Render an offscreen PNG snapshot
+./target/release/ravatar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
+```
+
+See [`DESIGN.md` §8.2](DESIGN.md#82-cli-flags-clap) for the full CLI flag reference.
+
+### `Makefile` Targets
+
+```sh
+make dev           # Run debug build (cargo run -p ravatar-app)
+make check         # cargo fmt --all --check + cargo clippy (-D warnings)
+make test          # Run workspace tests
+make icon          # Regenerate packaging/macos/AppIcon.icns from app-icon.svg
+make app           # Build release binary, bundle dist/Ravatar.app, and codesign
+make install       # Install dist/Ravatar.app to /Applications
+make package       # Build, sign .app, and create dist/Ravatar-<version>-<arch>.dmg
+make signing-info  # Show keychain signing identities and certificate paths
+```
+
+See [`docs/PACKAGING.md`](docs/PACKAGING.md) for signing, notarization, and Homebrew tap release workflows.
+
+### Verification Gate
+
+```sh
+rust-anything gate rust/units/rig-core-rs
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cd packages/go && go test ./...
+```
+
+For character asset pipeline & WebGPU/REST QA (`ravatar_pipeline.mjs` and `qa_ravatar.mjs`), see [`skills/ravatar-character/SKILL.md`](skills/ravatar-character/SKILL.md).
+
 ## Document Index
 
 | Document | Read when working on… |
 | --- | --- |
 | [`DESIGN.md`](DESIGN.md) | Full technical specification: crate layout, WGSL shaders, tray/overlay, control panel, REST API, CLI & config |
+| [`docs/API.md`](docs/API.md) | REST API contract, error codes, validation rules, and endpoint examples |
+| [`docs/GRPC.md`](docs/GRPC.md) | gRPC API contract, status mapping, and Go client ([`packages/go`](packages/go)) |
 | [`docs/PACKAGING.md`](docs/PACKAGING.md) | macOS `.app`/`.dmg` packaging, codesigning, notarization, icon generation, and Homebrew cask release |
 | [`rust/MAP.md`](rust/MAP.md) | Implementation wave breakdown and progress tracking |
 | [`rust/DECISIONS.md`](rust/DECISIONS.md) | Architectural choices (`ADR-001` – `ADR-009`) |

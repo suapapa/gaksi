@@ -331,15 +331,25 @@ Stored at `directories::ProjectDirs::from("io", "ravatar", "ravatar").config_dir
 ### 8.2 CLI Flags (`clap`)
 ```text
 ravatar [OPTIONS]
-  --character <SLUG_OR_DIR>  Character slug or directory containing model.yaml [default: assets/characters/go-gopher]
-  --list-characters     Print discovered character slugs and paths, then exit
-  --api-bind <ADDR>     REST API bind address [default: 127.0.0.1:7780]
-  --no-api              Disable the REST API server
-  --api-cors            Enable permissive localhost CORS headers
-  --headless            Run rig simulation + REST API without opening GUI/tray (for CI & automated API tests)
-  --control-panel       Open the GPUI control panel window immediately on startup
-  --transparent         Start in transparent character-only overlay mode
-  --opaque              Start with opaque window and dark background
+  --character <SLUG_OR_DIR>  Character slug or directory containing model.yaml [default: go-gopher]
+  --list-characters          Print discovered character slugs and paths, then exit
+  --api-bind <ADDR>          REST API bind address [default: 127.0.0.1:7780]
+  --no-api                   Disable the REST API server (and gRPC unless --grpc-bind is set)
+  --grpc-bind <ADDR>         gRPC API bind address [default: 127.0.0.1:7781]
+  --no-grpc                  Disable the gRPC API server
+  --api-cors                 Enable permissive localhost CORS headers
+  --headless                 Run rig simulation + REST/gRPC APIs without opening GUI/tray (for CI & automated API tests)
+  --control-panel            Open the GPUI control panel window immediately on startup
+  --transparent              Start in transparent character-only overlay mode
+  --opaque                   Start with opaque window and dark background
+  --render-snapshot <PATH>   Render a single offscreen PNG snapshot and exit
+  --snapshot-expr <NAME>     Expression preset for --render-snapshot [default: normal]
+  --snapshot-params <JSON>   Manual rig parameter overrides JSON for --render-snapshot
+  --snapshot-bg <MODE>       Background mode for --render-snapshot (transparent, dark, studio, green)
+  --snapshot-wire            Enable wireframe overlay in --render-snapshot
+  --snapshot-layers          Enable exploded layer breakdown in --render-snapshot
+  --snapshot-width <PX>      Output PNG width for --render-snapshot [default: 520]
+  --snapshot-height <PX>     Output PNG height for --render-snapshot [default: 680]
 ```
 
 ---

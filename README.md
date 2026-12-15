@@ -2,15 +2,9 @@
 
 # Ravatar
 
-Pure-Rust, macOS-first **Live2D-style transparent desktop avatar** application built on **Nano Banana 3 separated layers** (`model.yaml` + cropped RGBA WebP parts), featuring a borderless transparent desktop overlay, macOS menu bar tray, native GPUI (`gpui-kit`) control panel, and localhost `axum` REST API.
+macOS-first **Live2D-style transparent desktop avatar** built on **Nano Banana 3 separated layers**, featuring a borderless transparent desktop overlay, menu bar tray, native control panel, and local REST/gRPC remote control.
 
-> **Terminology Note**: Ravatar implements a custom 2D triangle-grid WebGPU rig over Nano Banana 3 separated layer images. It is **not** affiliated with Live2D Inc. and does not use the Live2D Cubism SDK or `.moc3` files.
-
-## Architecture
-
-- [`crates/ravatar-rig`](crates/ravatar-rig): `#![forbid(unsafe_code)]` pure deformation math, 4-substep spring physics, mesh generation, expression/motion presets, and `RigSimulation` (verified 1:1 against [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything`).
-- [`crates/ravatar-core`](crates/ravatar-core): `#![forbid(unsafe_code)]` asset loader (premultiplied WebP textures + tray thumbnail), atomic `config.json` persistence, command/snapshot channel bridge, `--headless` simulation loop, localhost `axum` REST API (`127.0.0.1:7780`), and gRPC API (`127.0.0.1:7781`).
-- [`crates/ravatar-app`](crates/ravatar-app): Native `ravatar` binary using `wgpu`, `winit`, GPUI (`gpui-kit` subprocess for Control & Settings), `tray-icon`, `muda`, and `objc2-app-kit` (zero WebView / Tauri / Electron).
+> **Note**: Ravatar uses a custom 2D triangle-grid WebGPU rig over separated layer images. It is **not** affiliated with Live2D Inc. and does not use the Live2D Cubism SDK or `.moc3` files.
 
 ## Install (Homebrew)
 
@@ -28,65 +22,13 @@ brew trust --cask suapapa/tools/ravatar
 brew install --cask ravatar
 ```
 
-This installs `/Applications/Ravatar.app` (with `go-gopher` bundled inside `Contents/Resources/assets/characters/`) and links the `ravatar` CLI binary into your Homebrew `bin` directory.
+This installs `/Applications/Ravatar.app` (with the default `go-gopher` character bundled) and links the `ravatar` CLI binary into your Homebrew `bin` directory.
 
-Update:
+Update to the latest release:
 
 ```sh
 brew upgrade --cask ravatar
 ```
-
-Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to build, codesign, notarize DMGs (`arm64` + `x86_64`), and update `Casks/ravatar.rb` in [`suapapa/homebrew-tools`](https://github.com/suapapa/homebrew-tools).
-
-## Build & Packaging (`Makefile`)
-
-```sh
-make dev           # Run debug build (cargo run -p ravatar-app)
-make check         # cargo fmt --all --check + cargo clippy (-D warnings)
-make test          # Run workspace tests
-make icon          # Regenerate packaging/macos/AppIcon.icns from app-icon.svg
-make app           # Build release binary, bundle dist/Ravatar.app, and codesign
-make install       # Install dist/Ravatar.app to /Applications
-make package       # Build, sign .app, and create dist/Ravatar-<version>-<arch>.dmg
-make signing-info  # Show keychain signing identities and certificate paths
-```
-
-See [`docs/PACKAGING.md`](docs/PACKAGING.md) for signing, notarization, and Homebrew tap update instructions.
-
-## Quick Start
-
-```sh
-# Build release binary
-cargo build --release -p ravatar-app
-
-# Launch transparent character-only desktop overlay + tray + REST API
-./target/release/ravatar
-
-# Open with the native GPUI control panel immediately
-./target/release/ravatar --control-panel
-
-# Run headless simulation + REST API (for automation / CI)
-./target/release/ravatar --headless --api-bind 127.0.0.1:7780
-
-# Render an offscreen PNG snapshot
-./target/release/ravatar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
-```
-
-## CLI Flags & In-App Settings (`Cmd+,`)
-
-Most startup flags can also be configured interactively from the **Settings** tab in the Control Panel (accessible from the menu bar tray **Settings… (`Cmd+,`)** or shortcut `Cmd+,`), which hot-reloads REST/gRPC servers and persists changes to `config.json`:
-
-- `--character <SLUG_OR_DIR>` — Character slug or directory containing `model.yaml` (default: `go-gopher`). Switch or load custom paths from Control Panel / Settings, tray menu, or `POST /api/v1/character`.
-- `--list-characters` — Print discovered character slugs and paths, then exit
-- `--api-bind <ADDR>` — REST API bind address (default: `127.0.0.1:7780`, configurable in Settings)
-- `--no-api` — Disable the REST API server (and gRPC unless `--grpc-bind` is set). Can also be toggled in Settings.
-- `--grpc-bind <ADDR>` — gRPC API bind address (default: `127.0.0.1:7781`, configurable in Settings)
-- `--no-grpc` — Disable the gRPC API server (also toggleable in Settings)
-- `--api-cors` — Enable permissive CORS headers (also toggleable in Settings)
-- `--headless` — Run rig simulation and REST API without GUI or system tray
-- `--control-panel` — Open the native GPUI control panel immediately on startup (persisted option available in Settings)
-- `--transparent` / `--opaque` — Start in transparent character-only overlay or opaque window mode (also toggleable in Settings)
-- `--render-snapshot <PATH>` — Render a single offscreen PNG snapshot and exit (`--snapshot-expr`, `--snapshot-params`, `--snapshot-bg`, `--snapshot-wire`, `--snapshot-layers`, `--snapshot-width`, `--snapshot-height`)
 
 ## Avatar Interactions & Shortcuts
 
@@ -98,12 +40,37 @@ Most startup flags can also be configured interactively from the **Settings** ta
 - `w`: Toggle wireframe mesh overlay
 - `e`: Toggle exploded layer breakdown
 - `Space`: Play `hop` motion
-- `Cmd+,`: Open / focus Control Panel window
-- `Cmd+Shift+T`: Toggle Click-Through mode (also toggleable from the menu bar tray)
+- `Cmd+,`: Open / focus Control & Settings Panel
+- `Cmd+Shift+T`: Toggle Click-Through mode (also available from the menu bar tray)
 
-## REST API (`127.0.0.1:7780`)
+Most startup options (character selection, overlay transparency, click-through, API bind addresses, and bearer token) can be configured interactively in **Settings (`Cmd+,`)** or the menu bar tray.
 
-Set `RAVATAR_API_TOKEN` (or `api.api_token` in `config.json`) to require `Authorization: Bearer <token>` on all endpoints except `GET /api/v1/health`.
+## Creating Custom Character (Agent Skill)
+
+Ravatar provides the [`ravatar-character`](skills/ravatar-character/SKILL.md) agent skill to turn a character idea or illustration into a ready-to-run Ravatar character package (`model.yaml` + `parts/*.webp`) using Nano Banana 3 (Google Gemini API).
+
+Install the skill for your AI coding agent:
+
+```sh
+npx skills add suapapa/ravatar --skill ravatar-character
+```
+
+1. Set `GEMINI_API_KEY` and follow the setup steps in [`skills/ravatar-character/SKILL.md`](skills/ravatar-character/SKILL.md).
+2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory).
+3. Load it from **Settings (`Cmd+,`) → Character**, the menu bar tray, or:
+   ```sh
+   ravatar --character /path/to/<slug>
+   ```
+
+## Remote Control
+
+External scripts, TTS lip-sync pipelines, Stream Deck, and AI agents can inspect state and drive expressions, motions, gaze, mouth openness, and overlay window flags locally.
+
+Set `RAVATAR_API_TOKEN` (or configure `api.api_token` in **Settings → API Servers**) to require `Authorization: Bearer <token>` on all endpoints/RPCs except health checks.
+
+### REST API
+
+Default address: `http://127.0.0.1:7780`
 
 ```sh
 # Check health & full state
@@ -121,36 +88,10 @@ curl -s -X POST http://127.0.0.1:7780/api/v1/talk -H 'Content-Type: application/
 curl -s -X PATCH http://127.0.0.1:7780/api/v1/window -H 'Content-Type: application/json' -d '{"click_through":true,"transparent_overlay":true}'
 ```
 
-See [`docs/API.md`](docs/API.md) for the full Korean REST API reference (parameters, validation rules, error codes, and Python/shell/JS integration examples) and [`DESIGN.md`](DESIGN.md) for the architecture and shader specification.
+See [`docs/API.md`](docs/API.md) for the full endpoint reference, validation rules, and integration examples.
 
-## gRPC API (`127.0.0.1:7781`)
+### gRPC API
 
-The same controls are available over gRPC. See [`docs/GRPC.md`](docs/GRPC.md) and the Go client in [`packages/go`](packages/go).
+Default address: `127.0.0.1:7781`
 
-```sh
-cd packages/go
-go test ./...
-```
-
-## Creating Custom Characters (Agent Skill)
-
-Ravatar ships with a dedicated agent skill at [`skills/ravatar-character`](skills/ravatar-character/SKILL.md) (auto-discovered in this repository via [`.agents/skills.json`](.agents/skills.json)) for turning a character idea or illustration into a Ravatar character package using Nano Banana 3 separated layers.
-
-- **Install globally or in another workspace**:
-  ```sh
-  npx skills add suapapa/ravatar --skill ravatar-character
-  ```
-- **Pipeline overview**:
-  1. Set `GEMINI_API_KEY` (Google Gemini API) and install script dependencies (`cd skills/ravatar-character/scripts && npm install`).
-  2. Run `ravatar_pipeline.mjs` (`generate` / `prepare` -> `plan` -> `layers` -> `clean` -> `lock` -> `calibrate` -> `audit` -> `sheet` -> `build` -> `validate`) to output `model.yaml`, cropped `parts/*.webp`, `master.png`, and `rig.yaml` into `assets/characters/<slug>/`.
-  3. Run `qa_ravatar.mjs` to verify `R1`–`R5` native WebGPU snapshots (including transparent silhouette bounds) and `--headless` REST API endpoints.
-  4. Launch directly with `./target/release/ravatar --character assets/characters/<slug>`.
-
-## Verification
-
-```sh
-rust-anything gate rust/units/rig-core-rs
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
+The same avatar controls—plus streaming `WatchState` and `StreamTalk` RPCs—are exposed over gRPC via [`proto/ravatar/v1/ravatar.proto`](proto/ravatar/v1/ravatar.proto). See [`docs/GRPC.md`](docs/GRPC.md) for RPC details and [`packages/go`](packages/go) for the official Go client.
