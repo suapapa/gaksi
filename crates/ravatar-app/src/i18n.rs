@@ -89,11 +89,6 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "refresh_characters") => "キャラクター一覧を更新",
         (Lang::Zh, "refresh_characters") => "刷新角色列表",
 
-        (Lang::Ko, "tray_characters") => "캐릭터",
-        (Lang::En, "tray_characters") => "Characters",
-        (Lang::Ja, "tray_characters") => "キャラクター",
-        (Lang::Zh, "tray_characters") => "角色",
-
         (Lang::Ko, "sec_overlay") => "오버레이 · 창",
         (Lang::En, "sec_overlay") => "Overlay & Window",
         (Lang::Ja, "sec_overlay") => "オーバーレイ・ウィンドウ",
@@ -289,15 +284,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Zh, "tab_settings") => "设置",
 
         // Tray items
-        (Lang::Ko, "tray_open_panel") => "컨트롤 패널 열기…",
-        (Lang::En, "tray_open_panel") => "Open Control Panel…",
-        (Lang::Ja, "tray_open_panel") => "コントロールパネルを開く…",
-        (Lang::Zh, "tray_open_panel") => "打开控制面板…",
-
-        (Lang::Ko, "tray_settings") => "설정… (Cmd+,)",
-        (Lang::En, "tray_settings") => "Settings… (Cmd+,)",
-        (Lang::Ja, "tray_settings") => "設定… (Cmd+,)",
-        (Lang::Zh, "tray_settings") => "设置… (Cmd+,)",
+        (Lang::Ko, "tray_open_panel") => "설정 / 컨트롤 열기…",
+        (Lang::En, "tray_open_panel") => "Open Settings / Controls…",
+        (Lang::Ja, "tray_open_panel") => "設定 / コントロールを開く…",
+        (Lang::Zh, "tray_open_panel") => "打开设置 / 控制面板…",
 
         (Lang::Ko, "tray_copy_api") => "REST API URL 복사",
         (Lang::En, "tray_copy_api") => "Copy REST API URL",
@@ -521,6 +511,16 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::En, "btn_reveal_file") => "Reveal",
         (Lang::Ja, "btn_reveal_file") => "Finder で表示",
         (Lang::Zh, "btn_reveal_file") => "在访达中显示",
+
+        (Lang::Ko, "set_app_name") => "앱 이름",
+        (Lang::En, "set_app_name") => "App Name",
+        (Lang::Ja, "set_app_name") => "アプリ名",
+        (Lang::Zh, "set_app_name") => "应用名称",
+
+        (Lang::Ko, "set_author") => "제작자",
+        (Lang::En, "set_author") => "Author",
+        (Lang::Ja, "set_author") => "制作者",
+        (Lang::Zh, "set_author") => "作者",
 
         (Lang::Ko, "set_version") => "버전",
         (Lang::En, "set_version") => "Version",
@@ -907,7 +907,6 @@ mod tests {
             "tab_controls",
             "tab_settings",
             "tray_open_panel",
-            "tray_settings",
             "tray_copy_api",
             "tray_copy_grpc",
             "grpc_disabled",
@@ -951,6 +950,8 @@ mod tests {
             "warn_non_loopback_no_token",
             "set_config_file",
             "btn_reveal_file",
+            "set_app_name",
+            "set_author",
             "set_version",
             "copy_addr",
             "nav_pose_mood",

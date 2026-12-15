@@ -7,7 +7,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Icon, IconName, IndexPath, Sizable as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Icon, IconName, IndexPath, Sizable as _, StyledExt as _,
+    h_flex, v_flex,
 };
 use gpui_kit::{
     App, AppContext as _, ClipboardItem, Context, Entity, IntoElement, ParentElement as _, Render,
@@ -1114,6 +1115,23 @@ impl Render for AppInfoView {
             .child(SectionHeader::new(tr(lang, "sec_app_info")))
             .child(
                 SettingsCard::new()
+                    .child(
+                        SettingRow::new(tr(lang, "set_app_name")).control(
+                            div()
+                                .text_xs()
+                                .font_semibold()
+                                .text_color(theme.foreground)
+                                .child("Ravatar"),
+                        ),
+                    )
+                    .child(
+                        SettingRow::new(tr(lang, "set_author")).control(
+                            div()
+                                .text_xs()
+                                .text_color(theme.foreground)
+                                .child("Homin Lee <i@homin.dev>"),
+                        ),
+                    )
                     .child(
                         SettingRow::new(tr(lang, "set_version")).control(
                             div()

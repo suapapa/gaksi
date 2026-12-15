@@ -47,7 +47,6 @@ const CONTROLS_SECTIONS: [(PanelSection, &str, IconName); 3] = [
 ];
 
 const SETTINGS_SECTIONS: [(PanelSection, &str, IconName); 5] = [
-    (PanelSection::General, "nav_general", IconName::Settings),
     (PanelSection::Overlay, "nav_overlay", IconName::Frame),
     (
         PanelSection::Character,
@@ -55,6 +54,7 @@ const SETTINGS_SECTIONS: [(PanelSection, &str, IconName); 5] = [
         IconName::CircleUser,
     ),
     (PanelSection::ApiServers, "nav_api_servers", IconName::Globe),
+    (PanelSection::General, "nav_general", IconName::Settings),
     (PanelSection::AppInfo, "nav_app_info", IconName::Info),
 ];
 
@@ -188,7 +188,7 @@ impl RavatarPanelRoot {
         cx: &mut Context<Self>,
     ) {
         if self.active_section.group() != PanelTab::Controls {
-            self.active_section = PanelSection::PoseAndMood;
+            self.active_section = PanelSection::default_for_tab(PanelTab::Controls);
             cx.notify();
         }
     }
@@ -200,7 +200,7 @@ impl RavatarPanelRoot {
         cx: &mut Context<Self>,
     ) {
         if self.active_section.group() != PanelTab::Settings {
-            self.active_section = PanelSection::General;
+            self.active_section = PanelSection::default_for_tab(PanelTab::Settings);
             cx.notify();
         }
     }

@@ -72,7 +72,7 @@ impl PanelSection {
     pub const fn default_for_tab(tab: PanelTab) -> Self {
         match tab {
             PanelTab::Controls => Self::PoseAndMood,
-            PanelTab::Settings => Self::General,
+            PanelTab::Settings => Self::Overlay,
         }
     }
 

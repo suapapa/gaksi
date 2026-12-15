@@ -129,7 +129,7 @@ fn main() -> Result<()> {
             .panel_tab
             .as_deref()
             .and_then(PanelTab::parse)
-            .unwrap_or(PanelTab::Controls);
+            .unwrap_or(PanelTab::Settings);
         return run_gpui_panel(ipc_addr, initial_tab);
     }
 

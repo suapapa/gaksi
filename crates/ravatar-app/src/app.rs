@@ -22,7 +22,7 @@ use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::AppEvent;
-use crate::i18n::{Lang, character_display_name};
+use crate::i18n::Lang;
 use crate::platform;
 use crate::renderer::AvatarRenderer;
 use crate::tray::{RavatarTray, TrayAction};
@@ -345,16 +345,6 @@ impl RavatarApp {
         }
 
         let lang = Lang::from_code(&self.language);
-        let char_name = character_display_name(
-            &self.opts.model.slug,
-            self.opts.model.spec.meta.name.as_ref(),
-            lang,
-        )
-        .to_owned();
-        let characters_list = self
-            .characters
-            .read()
-            .map_or_else(|_| Vec::new(), |g| g.clone());
         let snap = build_snapshot(
             &self.opts.model.slug,
             &self.language,
@@ -365,9 +355,8 @@ impl RavatarApp {
         match RavatarTray::new(
             self.proxy.clone(),
             self.opts.model.tray_icon_rgba.clone(),
-            &char_name,
-            &characters_list,
             &self.opts.model.slug,
+            self.opts.model.spec.meta.name.clone(),
             self.api_url.as_deref(),
             self.grpc_addr.as_deref(),
             &snap,
@@ -378,7 +367,7 @@ impl RavatarApp {
         }
 
         if self.win_state.control_panel_open {
-            self.open_control_panel(Some(PanelTab::Controls));
+            self.open_control_panel(Some(PanelTab::Settings));
         }
 
         Ok(())
@@ -478,7 +467,7 @@ impl RavatarApp {
         let initial_state = self.build_panel_full_state();
         match ControlPanelHost::spawn(
             self.proxy.clone(),
-            switch_to_tab.unwrap_or(PanelTab::Controls),
+            switch_to_tab.unwrap_or(PanelTab::Settings),
             initial_state,
         ) {
             Ok(panel) => {
@@ -650,14 +639,7 @@ impl RavatarApp {
         self.search_roots = default_character_search_roots(Some(&self.opts.model.dir));
         let list = discover_characters_with_active(&self.search_roots, Some(&self.opts.model));
         if let Ok(mut guard) = self.characters.write() {
-            *guard = list.clone();
-        }
-        if let Some(tray) = &mut self.tray {
-            tray.sync_characters(
-                &list,
-                &self.opts.model.slug,
-                Lang::from_code(&self.language),
-            );
+            *guard = list;
         }
         self.push_panel_full_state();
     }
@@ -703,18 +685,12 @@ impl RavatarApp {
         }
 
         let lang = Lang::from_code(&self.language);
-        let char_name = character_display_name(
-            &self.opts.model.slug,
-            self.opts.model.spec.meta.name.as_ref(),
-            lang,
-        )
-        .to_owned();
         if let Some(tray) = &mut self.tray {
-            tray.sync_characters(&list, &self.opts.model.slug, lang);
             tray.update_character(
                 self.opts.model.tray_icon_rgba.clone(),
-                &char_name,
                 &self.opts.model.slug,
+                self.opts.model.spec.meta.name.clone(),
+                lang,
             );
         }
 
@@ -1246,11 +1222,8 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                             }
                             self.push_panel_full_state();
                         }
-                        TrayAction::OpenControlPanel => {
-                            self.open_control_panel(Some(PanelTab::Controls));
-                        }
-                        TrayAction::OpenSettings => {
-                            self.open_control_panel(Some(PanelTab::Settings));
+                        TrayAction::OpenPanel => {
+                            self.open_control_panel(None);
                         }
                         TrayAction::CopyApiUrl => {
                             if let Some(url) = self.api_url.clone() {
@@ -1267,7 +1240,7 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                 }
             }
             AppEvent::Tray(TrayIconEvent::DoubleClick { .. }) => {
-                self.open_control_panel(Some(PanelTab::Controls));
+                self.open_control_panel(None);
             }
             AppEvent::Tray(_) => {}
             AppEvent::PanelMessage(msg) => match msg {
