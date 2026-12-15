@@ -14,20 +14,12 @@ Homebrew 6+ requires [tap trust](https://docs.brew.sh/Tap-Trust) before evaluati
 brew install --cask suapapa/tools/ravatar
 ```
 
-Or tap and trust explicitly:
-
-```sh
-brew tap suapapa/tools
-brew trust --cask suapapa/tools/ravatar
-brew install --cask ravatar
-```
-
 This installs `/Applications/Ravatar.app` (with the default `go-gopher` character bundled) and links the `ravatar` CLI binary into your Homebrew `bin` directory.
 
 Update to the latest release:
 
 ```sh
-brew upgrade --cask ravatar
+brew upgrade --cask suapapa/tools/ravatar
 ```
 
 ## Avatar Interactions & Shortcuts
@@ -95,3 +87,17 @@ See [`docs/API.md`](docs/API.md) for the full endpoint reference, validation rul
 Default address: `127.0.0.1:7781`
 
 The same avatar controls—plus streaming `WatchState` and `StreamTalk` RPCs—are exposed over gRPC via [`proto/ravatar/v1/ravatar.proto`](proto/ravatar/v1/ravatar.proto). See [`docs/GRPC.md`](docs/GRPC.md) for RPC details and [`packages/go`](packages/go) for the official Go client.
+
+### Control with the Guppet
+
+[Guppet](https://github.com/suapapa/guppet) is a companion Go CLI and library that choreographs Ravatar's expressions, gestures, and lip-sync along a script or audio timeline over gRPC (`127.0.0.1:7781`):
+
+- **Timeline choreography & TTS**: Play scripts, cue sheets, or `.srt` + `.wav` recordings while automatically driving timed expressions, motions, and lip-sync.
+- **High-level Go package (`pkg/ravatar`)**: Control expressions, reactions, motions, gaze, zoom, and lip-sync streams from Go without dealing with raw protobuf messages.
+
+```sh
+guppet health
+guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
+```
+
+See the [Guppet repository](https://github.com/suapapa/guppet) for installation, `.env` setup, cue sheet syntax, and Go library examples.
