@@ -48,10 +48,10 @@ npx skills add suapapa/ravatar --skill ravatar-character
 ```
 
 1. Set `GEMINI_API_KEY` and follow the setup steps in [`skills/ravatar-character/SKILL.md`](skills/ravatar-character/SKILL.md).
-2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory).
+2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory, either as a folder or as a `.zip` archive of the character folder).
 3. Load it from **Settings (`Cmd+,`) → Character**, the menu bar tray, or:
    ```sh
-   ravatar --character /path/to/<slug>
+   ravatar --character /path/to/<slug>   # or /path/to/<slug>.zip
    ```
 
 ## Remote Control

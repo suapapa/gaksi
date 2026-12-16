@@ -24,6 +24,7 @@ tonic = "0.14.10"
 tonic-prost = "0.14.10"
 tower-http.workspace = true
 tracing.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 serde_yaml = "0.9.34"

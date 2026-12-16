@@ -23,7 +23,7 @@ use tracing_subscriber::EnvFilter;
     about = "Live2D-style desktop avatar built from Nano Banana 3 separated layers"
 )]
 struct Cli {
-    /// Character slug or directory containing model.yaml
+    /// Character slug, directory containing model.yaml, or .zip character package
     #[arg(long)]
     character: Option<PathBuf>,
 
@@ -160,7 +160,8 @@ fn main() -> Result<()> {
             Ok(resolved) => config.character_dir = resolved,
             Err(err) => {
                 let discovered = discover_characters(&search_roots);
-                let configured_slug = Path::new(&configured).file_name().and_then(|s| s.to_str());
+                let configured_slug =
+                    ravatar_core::character_slug_from_path(Path::new(&configured));
                 let fallback = configured_slug
                     .and_then(|slug| discovered.iter().find(|c| c.slug == slug))
                     .or_else(|| discovered.iter().find(|c| c.slug == "go-gopher"))

@@ -24,7 +24,7 @@ Modeled on `../medi-folio/Makefile` (`APP_NAME=Ravatar`, `BIN_NAME=ravatar`, `BU
 - `packaging/macos/app-icon.svg`: `1024×1024` pure fill-only vector squircle + separated layer backdrop + Go Gopher bust.
 - `scripts/generate-icon.sh`: Uses `magick` (or `rsvg-convert`) + `iconutil` to build `packaging/macos/AppIcon.icns`.
 - `crates/ravatar-app/build.rs`: Injects `RAVATAR_GIT_VERSION` at build time (exact git tag or short hash, falling back to `CARGO_PKG_VERSION`, with `+dirty` when uncommitted edits exist).
-- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Ravatar.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character packages under `~/Library/Application Support/io.ravatar.ravatar/characters/` or load any path in **Settings (`Cmd+,`)**.
+- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Ravatar.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.zip` packages under `~/Library/Application Support/io.ravatar.ravatar/characters/` or load any directory / `.zip` path in **Settings (`Cmd+,`)**.
 
 ## GitHub Release & Homebrew Tap
 

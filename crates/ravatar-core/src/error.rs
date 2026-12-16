@@ -34,6 +34,9 @@ pub enum CoreError {
         source: image::ImageError,
     },
 
+    #[error("zip archive error at {path}: {message}")]
+    Zip { path: PathBuf, message: String },
+
     #[error("unsafe relative path for part `{id}`: {src}")]
     UnsafePartPath { id: String, src: String },
 

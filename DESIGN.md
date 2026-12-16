@@ -102,7 +102,7 @@ assets/characters/go-gopher/
 - `width: 1752`, `height: 2336`, `schema: "ravatar-character/v1"`.
 - `parts[]`: each item contains `{ id, role, z, rest, crop: { x, y, w, h }, src: "parts/<id>.webp", depth?, swing?, label? }`.
 - `src` uses **relative file paths** (`parts/<id>.webp`), never embedded `data:image/...` URIs.
-- **Multi-character discovery**: On startup, scan `assets/characters/*/` (and optional user data dir `characters/*/`) for directories containing `model.yaml`, making character switching clean in future waves.
+- **Multi-character discovery**: On startup, scan `assets/characters/` (and optional user data dir `characters/`) for character directories containing `model.yaml` or `.zip` archives of a character folder, making character switching clean in future waves.
 
 ---
 
@@ -323,7 +323,7 @@ When `open` (`0.0..=1.0`) is supplied with optional `form` (`-1.0..=1.0`) and `t
 
 ### 8.1 Config (`config.json`)
 Stored at `directories::ProjectDirs::from("io", "ravatar", "ravatar").config_dir().join("config.json")` via atomic temp-file + rename:
-- `character_dir`: path to active character (defaults to `assets/characters/go-gopher`)
+- `character_dir`: path to active character directory or `.zip` package (defaults to `assets/characters/go-gopher`)
 - `language`: `"ko"` | `"en"` | `"ja"` | `"zh"` (default `"ko"`)
 - `window`: `{ x, y, width, height, transparent_overlay, click_through, always_on_top, visible, global_cursor, bg }`
 - `api`: `{ enabled, bind_addr, cors_enabled }`
@@ -331,7 +331,7 @@ Stored at `directories::ProjectDirs::from("io", "ravatar", "ravatar").config_dir
 ### 8.2 CLI Flags (`clap`)
 ```text
 ravatar [OPTIONS]
-  --character <SLUG_OR_DIR>  Character slug or directory containing model.yaml [default: go-gopher]
+  --character <SLUG_OR_DIR>  Character slug, directory containing model.yaml, or .zip character package [default: go-gopher]
   --list-characters          Print discovered character slugs and paths, then exit
   --api-bind <ADDR>          REST API bind address [default: 127.0.0.1:7780]
   --no-api                   Disable the REST API server (and gRPC unless --grpc-bind is set)

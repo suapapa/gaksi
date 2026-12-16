@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -11,12 +12,14 @@ use ravatar_core::headless::spawn_headless_worker;
 use ravatar_core::{
     ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, RigCommand, RigConfig,
     WindowDragMode, WindowPatch, WindowState, apply_command, build_router,
-    character_search_roots_for_exe, discover_characters, init_sim_from_config,
-    resolve_character_dir,
+    character_search_roots_for_exe, character_slug_from_path, discover_characters,
+    init_sim_from_config, is_zip_character_path, resolve_character_dir,
 };
 use ravatar_rig::{ExpressionId, MotionId, ParamKey, RigMode, SettingKey};
 use serde_json::{Value, json};
 use tower::ServiceExt;
+use zip::CompressionMethod;
+use zip::write::SimpleFileOptions;
 
 fn gopher_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/go-gopher")
@@ -617,6 +620,354 @@ async fn bearer_auth_enforced_except_health() {
     .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(state["character"], "go-gopher");
+
+    worker.stop_flag.store(true, Ordering::SeqCst);
+    let _ = worker.handle.join();
+}
+
+struct TestTempDir(PathBuf);
+
+impl TestTempDir {
+    fn new(label: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("ravatar_{label}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp test dir");
+        Self(dir)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TestTempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn collect_character_archive_entries(
+    src_dir: &Path,
+    prefix: &str,
+    sep: char,
+) -> Vec<(String, Vec<u8>)> {
+    fn walk(base: &Path, cur: &Path, prefix: &str, sep: char, out: &mut Vec<(String, Vec<u8>)>) {
+        let mut entries: Vec<_> = std::fs::read_dir(cur)
+            .expect("read character dir")
+            .map(|r| r.expect("dir entry"))
+            .collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let path = entry.path();
+            if entry.file_type().expect("file type").is_dir() {
+                walk(base, &path, prefix, sep, out);
+            } else {
+                let rel = path.strip_prefix(base).expect("relative path");
+                let mut joined = String::from(prefix);
+                for (ix, comp) in rel.components().enumerate() {
+                    if !joined.is_empty() && (ix > 0 || !joined.ends_with(sep)) {
+                        joined.push(sep);
+                    }
+                    joined.push_str(&comp.as_os_str().to_string_lossy());
+                }
+                let bytes = std::fs::read(&path).expect("read asset bytes");
+                out.push((joined, bytes));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(src_dir, src_dir, prefix, sep, &mut out);
+    out
+}
+
+fn write_zip_entries(dst: &Path, entries: &[(&str, &[u8])]) {
+    let file = std::fs::File::create(dst).expect("create zip file");
+    let mut writer = zip::ZipWriter::new(file);
+    let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    for (name, bytes) in entries {
+        writer.start_file(*name, opts).expect("start zip entry");
+        writer.write_all(bytes).expect("write zip entry");
+    }
+    writer.finish().expect("finish zip archive");
+}
+
+fn write_owned_zip_entries(dst: &Path, entries: &[(String, Vec<u8>)]) {
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    write_zip_entries(dst, &refs);
+}
+
+#[test]
+fn zip_wrapped_and_macos_junk_discovers_resolves_and_loads_with_parity() {
+    let tmp = TestTempDir::new("zip_wrapped");
+    let zip_path = tmp.path().join("wrapped-gopher.zip");
+
+    let mut entries = collect_character_archive_entries(&gopher_dir(), "go-gopher", '/');
+    entries.push((
+        "__MACOSX/go-gopher/._model.yaml".to_owned(),
+        b"appledouble".to_vec(),
+    ));
+    entries.push(("go-gopher/._parts".to_owned(), b"appledouble".to_vec()));
+    entries.push(("go-gopher/.DS_Store".to_owned(), b"dsstore".to_vec()));
+    entries.push(("go-gopher/parts/.DS_Store".to_owned(), b"dsstore".to_vec()));
+    entries.push(("go-gopher/Thumbs.db".to_owned(), b"thumbs".to_vec()));
+    // AppleDouble sidecar at root directory must also be ignored by discovery.
+    std::fs::write(tmp.path().join("._wrapped-gopher.zip"), b"junk").expect("write appledouble");
+    write_owned_zip_entries(&zip_path, &entries);
+
+    assert!(is_zip_character_path(&zip_path));
+    assert_eq!(character_slug_from_path(&zip_path), Some("wrapped-gopher"));
+
+    let roots = vec![tmp.path().to_path_buf()];
+    let discovered = discover_characters(&roots);
+    assert_eq!(discovered.len(), 1);
+    assert_eq!(discovered[0].slug, "wrapped-gopher");
+    assert_eq!(discovered[0].dir, zip_path);
+    assert!(discovered[0].name.is_some());
+
+    assert_eq!(
+        resolve_character_dir("wrapped-gopher", &roots).expect("resolve by slug"),
+        zip_path
+    );
+    assert_eq!(
+        resolve_character_dir("wrapped-gopher.zip", &roots).expect("resolve by filename"),
+        zip_path
+    );
+    assert_eq!(
+        resolve_character_dir(&zip_path.to_string_lossy(), &roots).expect("resolve by path"),
+        zip_path
+    );
+
+    let dir_model = CharacterModel::load(gopher_dir()).expect("load directory go-gopher");
+    let zip_model = CharacterModel::load(&zip_path).expect("load wrapped zip");
+    assert_eq!(zip_model.slug, "wrapped-gopher");
+    assert_eq!(zip_model.dir, zip_path);
+    assert_eq!(zip_model.parts.len(), dir_model.parts.len());
+    for (zp, dp) in zip_model.parts.iter().zip(&dir_model.parts) {
+        assert_eq!(zp.spec.id, dp.spec.id);
+        assert_eq!(zp.texture.width, dp.texture.width);
+        assert_eq!(zp.texture.height, dp.texture.height);
+        assert_eq!(zp.texture.premul_rgba8, dp.texture.premul_rgba8);
+    }
+    assert_eq!(zip_model.tray_icon_rgba, dir_model.tray_icon_rgba);
+}
+
+#[test]
+fn zip_flat_dot_prefix_and_windows_backslashes_load_cleanly() {
+    let tmp = TestTempDir::new("zip_layouts");
+    let flat_zip = tmp.path().join("flat-gopher.zip");
+    let dot_zip = tmp.path().join("dot-gopher.zip");
+    let win_zip = tmp.path().join("win-gopher.zip");
+
+    let flat_entries = collect_character_archive_entries(&gopher_dir(), "", '/');
+    write_owned_zip_entries(&flat_zip, &flat_entries);
+
+    let dot_entries: Vec<(String, Vec<u8>)> = flat_entries
+        .iter()
+        .map(|(name, bytes)| (format!("./{name}"), bytes.clone()))
+        .collect();
+    write_owned_zip_entries(&dot_zip, &dot_entries);
+
+    let win_entries = collect_character_archive_entries(&gopher_dir(), "win-char", '\\');
+    write_owned_zip_entries(&win_zip, &win_entries);
+
+    let roots = vec![tmp.path().to_path_buf()];
+    let discovered = discover_characters(&roots);
+    let slugs: Vec<&str> = discovered.iter().map(|e| e.slug.as_str()).collect();
+    assert_eq!(slugs, vec!["dot-gopher", "flat-gopher", "win-gopher"]);
+
+    for (slug, path) in [
+        ("flat-gopher", &flat_zip),
+        ("dot-gopher", &dot_zip),
+        ("win-gopher", &win_zip),
+    ] {
+        let model = CharacterModel::load(path).expect("load zip layout");
+        assert_eq!(model.slug, slug);
+        assert_eq!(model.parts.len(), 10);
+    }
+}
+
+#[test]
+fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
+    let tmp = TestTempDir::new("zip_invalid");
+    let model_yaml = std::fs::read(gopher_dir().join("model.yaml")).expect("read model.yaml");
+    let body_webp = std::fs::read(gopher_dir().join("parts/body.webp")).expect("read body.webp");
+
+    // 1. Missing model.yaml
+    let missing_yaml = tmp.path().join("missing-yaml.zip");
+    write_zip_entries(&missing_yaml, &[("parts/body.webp", &body_webp)]);
+    assert!(matches!(
+        CharacterModel::load(&missing_yaml),
+        Err(CoreError::Zip { .. })
+    ));
+
+    // 2. Multiple model.yaml files
+    let multi_yaml = tmp.path().join("multi-yaml.zip");
+    write_zip_entries(
+        &multi_yaml,
+        &[("a/model.yaml", &model_yaml), ("b/model.yaml", &model_yaml)],
+    );
+    assert!(matches!(
+        CharacterModel::load(&multi_yaml),
+        Err(CoreError::Zip { .. })
+    ));
+
+    // 3. Deeply nested model.yaml (depth > 2)
+    let deep_yaml = tmp.path().join("deep-yaml.zip");
+    write_zip_entries(&deep_yaml, &[("a/b/model.yaml", &model_yaml)]);
+    assert!(matches!(
+        CharacterModel::load(&deep_yaml),
+        Err(CoreError::Zip { .. })
+    ));
+
+    // 4. Corrupt non-zip bytes
+    let corrupt = tmp.path().join("corrupt.zip");
+    std::fs::write(&corrupt, b"not a zip archive").expect("write corrupt zip");
+    assert!(matches!(
+        CharacterModel::load(&corrupt),
+        Err(CoreError::Zip { .. })
+    ));
+
+    // All invalid archives are silently skipped by discover_characters.
+    let roots = vec![tmp.path().to_path_buf()];
+    assert!(discover_characters(&roots).is_empty());
+
+    // 5. Unsafe traversal part.src inside model.yaml
+    let mut raw_model: serde_yaml::Value =
+        serde_yaml::from_slice(&model_yaml).expect("parse model.yaml");
+    raw_model["parts"][0]["src"] = serde_yaml::Value::String("../../etc/passwd".into());
+    let unsafe_yaml = serde_yaml::to_string(&raw_model)
+        .expect("serialize unsafe model")
+        .into_bytes();
+    let unsafe_zip = tmp.path().join("unsafe-part.zip");
+    write_zip_entries(
+        &unsafe_zip,
+        &[
+            ("unsafe-part/model.yaml", &unsafe_yaml),
+            ("unsafe-part/parts/body.webp", &body_webp),
+        ],
+    );
+    assert!(matches!(
+        CharacterModel::load(&unsafe_zip),
+        Err(CoreError::UnsafePartPath { .. })
+    ));
+
+    // 6. Missing part image referenced by model.yaml
+    let missing_part = tmp.path().join("missing-part.zip");
+    write_zip_entries(
+        &missing_part,
+        &[
+            ("missing-part/model.yaml", &model_yaml),
+            ("missing-part/parts/body.webp", &body_webp),
+        ],
+    );
+    assert!(matches!(
+        CharacterModel::load(&missing_part),
+        Err(CoreError::Zip { .. })
+    ));
+}
+
+#[test]
+fn same_slug_directory_and_zip_coexist_with_deterministic_order() {
+    let tmp = TestTempDir::new("zip_coexist");
+    let dir_char = tmp.path().join("same-slug");
+    let zip_char = tmp.path().join("same-slug.zip");
+    copy_dir_all(&gopher_dir(), &dir_char);
+    let entries = collect_character_archive_entries(&gopher_dir(), "same-slug", '/');
+    write_owned_zip_entries(&zip_char, &entries);
+
+    let roots = vec![tmp.path().to_path_buf()];
+    let discovered = discover_characters(&roots);
+    assert_eq!(discovered.len(), 2);
+    assert_eq!(discovered[0].slug, "same-slug");
+    assert_eq!(discovered[0].dir, dir_char);
+    assert_eq!(discovered[1].slug, "same-slug");
+    assert_eq!(discovered[1].dir, zip_char);
+
+    assert_eq!(
+        resolve_character_dir("same-slug", &roots).expect("slug prefers dir"),
+        dir_char
+    );
+    assert_eq!(
+        resolve_character_dir("same-slug.zip", &roots).expect("filename resolves zip"),
+        zip_char
+    );
+    assert_eq!(
+        resolve_character_dir(&zip_char.to_string_lossy(), &roots).expect("path resolves zip"),
+        zip_char
+    );
+}
+
+#[tokio::test]
+async fn rest_api_lists_switches_to_and_validates_zip_characters() {
+    let tmp = TestTempDir::new("zip_rest_api");
+    let zip_char = tmp.path().join("zip-gopher.zip");
+    let entries = collect_character_archive_entries(&gopher_dir(), "zip-gopher", '/');
+    write_owned_zip_entries(&zip_char, &entries);
+
+    let corrupt_zip = tmp.path().join("corrupt-api.zip");
+    std::fs::write(&corrupt_zip, b"corrupt").expect("write corrupt zip");
+
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    let cfg = AppConfig::default();
+    let worker = spawn_headless_worker(model, cfg);
+
+    let mut search_roots = worker.search_roots.clone();
+    search_roots.push(tmp.path().to_path_buf());
+
+    let ctx = ApiContext {
+        version: "0.1.0".to_owned(),
+        headless: true,
+        model_summary: worker.model_summary,
+        characters: worker.characters,
+        search_roots,
+        snapshot: worker.snapshot,
+        cmd_tx: worker.cmd_tx,
+        notifier: Arc::new(NoopNotifier),
+        auth_token: None,
+        cors_enabled: false,
+    };
+    let router = build_router(ctx);
+
+    let (st, chars_json) = send_req(&router, Method::GET, "/api/v1/characters", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        chars_json["characters"]
+            .as_array()
+            .is_some_and(|arr| arr.iter().any(|c| c["slug"] == "zip-gopher"))
+    );
+
+    let (st, switched) = send_req(
+        &router,
+        Method::POST,
+        "/api/v1/character",
+        Some(json!({ "character": zip_char.to_string_lossy() })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(switched["character"], "zip-gopher");
+    assert_eq!(
+        switched["model"]["parts"].as_array().map(Vec::len),
+        Some(10)
+    );
+
+    let (st, after_list) = send_req(&router, Method::GET, "/api/v1/characters", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(after_list["active"], "zip-gopher");
+
+    let (st, bad_zip) = send_req(
+        &router,
+        Method::POST,
+        "/api/v1/character",
+        Some(json!({ "character": corrupt_zip.to_string_lossy() })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(bad_zip["error"]["code"], "invalid_character_package");
 
     worker.stop_flag.store(true, Ordering::SeqCst);
     let _ = worker.handle.join();

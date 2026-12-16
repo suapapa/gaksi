@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::time::Duration;
@@ -16,6 +17,7 @@ use gpui_kit::{
 };
 use ravatar_core::{
     ApiConfig, CharacterEntry, RigCommand, WindowDragMode, WindowPatch, WindowState,
+    is_zip_character_path,
 };
 use ravatar_rig::BackgroundMode;
 
@@ -568,9 +570,10 @@ impl CharacterSettingsView {
             });
         }
 
-        if dir_str != self.last_synced_char_dir {
+        let dir_changed = dir_str != self.last_synced_char_dir;
+        if dir_changed {
             self.last_synced_char_dir = dir_str.clone();
-            let next_val = dir_str.clone();
+            let next_val = dir_str;
             self.path_input.update(cx, |input, cx| {
                 input.set_value(next_val, window, cx);
             });
@@ -579,7 +582,7 @@ impl CharacterSettingsView {
         if characters != self.last_characters
             || model_slug != self.last_model_slug
             || lang != self.last_lang
-            || dir_str != self.last_synced_char_dir
+            || dir_changed
         {
             let (options, selected_ix) =
                 build_character_options(&characters, &model_slug, &model_dir, lang);
@@ -694,20 +697,27 @@ impl Render for CharacterSettingsView {
             .when_some(user_dir, |col, dir_str| {
                 let s = store.clone();
                 col.child(
-                    SettingsCard::new().child(
-                        SettingRow::new(tr(lang, "set_user_chars_dir"))
-                            .caption(dir_str)
-                            .control(
-                                Button::new("open-user-chars-dir")
-                                    .small()
-                                    .outline()
-                                    .icon(Icon::new(IconName::FolderOpen).xsmall())
-                                    .label(tr(lang, "btn_open_folder"))
-                                    .on_click(move |_, _, cx| {
-                                        s.read(cx).open_characters_dir();
-                                    }),
-                            ),
-                    ),
+                    SettingsCard::new()
+                        .child(
+                            SettingRow::new(tr(lang, "set_user_chars_dir"))
+                                .caption(dir_str)
+                                .control(
+                                    Button::new("open-user-chars-dir")
+                                        .small()
+                                        .outline()
+                                        .icon(Icon::new(IconName::FolderOpen).xsmall())
+                                        .label(tr(lang, "btn_open_folder"))
+                                        .on_click(move |_, _, cx| {
+                                            s.read(cx).open_characters_dir();
+                                        }),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(tr(lang, "set_user_chars_dir_hint")),
+                        ),
                 )
             })
             .child(
@@ -752,13 +762,28 @@ fn build_character_options(
     active_dir: &Path,
     lang: Lang,
 ) -> (Vec<CharacterOption>, Option<IndexPath>) {
+    let base_labels: Vec<String> = characters
+        .iter()
+        .map(|entry| character_display_name(&entry.slug, entry.name.as_ref(), lang).to_owned())
+        .collect();
+    let mut label_counts: HashMap<&str, usize> = HashMap::with_capacity(base_labels.len());
+    for label in &base_labels {
+        *label_counts.entry(label.as_str()).or_insert(0) += 1;
+    }
+
     let active_canon = std::fs::canonicalize(active_dir).ok();
     let mut selected_ix = None;
     let options = characters
         .iter()
+        .zip(&base_labels)
         .enumerate()
-        .map(|(ix, entry)| {
-            let label = character_display_name(&entry.slug, entry.name.as_ref(), lang).to_owned();
+        .map(|(ix, (entry, base_label))| {
+            let has_duplicate = label_counts.get(base_label.as_str()).copied().unwrap_or(0) > 1;
+            let label = if has_duplicate && is_zip_character_path(&entry.dir) {
+                format!("{base_label} (.zip)")
+            } else {
+                base_label.clone()
+            };
             let is_selected = entry.slug == active_slug
                 && (entry.dir == active_dir
                     || active_canon.as_ref().is_some_and(|c| {
@@ -1214,5 +1239,72 @@ impl Render for AppInfoView {
                     }),
             )
             .child(NoticeBanner::new(BannerTone::Info, tr(lang, "credit")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use ravatar_rig::LocalizedText;
+
+    use super::*;
+
+    #[test]
+    fn build_character_options_disambiguates_only_duplicate_zip_labels() {
+        let shared_name = Some(LocalizedText {
+            ko: Some("고퍼".to_owned()),
+            en: Some("Go Gopher".to_owned()),
+            ja: None,
+            zh: None,
+        });
+        let unique_name = Some(LocalizedText {
+            ko: Some("고양이".to_owned()),
+            en: Some("Cat".to_owned()),
+            ja: None,
+            zh: None,
+        });
+        let dir_path = PathBuf::from("/tmp/chars/go-gopher");
+        let zip_dup_path = PathBuf::from("/tmp/chars/go-gopher.zip");
+        let zip_unique_path = PathBuf::from("/tmp/chars/my-cat.zip");
+
+        let characters = vec![
+            CharacterEntry {
+                slug: "go-gopher".to_owned(),
+                dir: dir_path.clone(),
+                name: shared_name.clone(),
+                intro: None,
+            },
+            CharacterEntry {
+                slug: "go-gopher".to_owned(),
+                dir: zip_dup_path.clone(),
+                name: shared_name,
+                intro: None,
+            },
+            CharacterEntry {
+                slug: "my-cat".to_owned(),
+                dir: zip_unique_path.clone(),
+                name: unique_name,
+                intro: None,
+            },
+        ];
+
+        let (opts_zip_active, selected_zip) =
+            build_character_options(&characters, "go-gopher", &zip_dup_path, Lang::En);
+        assert_eq!(opts_zip_active.len(), 3);
+        assert_eq!(opts_zip_active[0].label.as_ref(), "Go Gopher");
+        assert_eq!(opts_zip_active[1].label.as_ref(), "Go Gopher (.zip)");
+        assert_eq!(opts_zip_active[2].label.as_ref(), "Cat");
+        assert_eq!(selected_zip, Some(IndexPath::default().row(1)));
+
+        let (_, selected_dir) =
+            build_character_options(&characters, "go-gopher", &dir_path, Lang::Ko);
+        assert_eq!(selected_dir, Some(IndexPath::default().row(0)));
+
+        let (opts_ko, selected_unique) =
+            build_character_options(&characters, "my-cat", &zip_unique_path, Lang::Ko);
+        assert_eq!(opts_ko[1].label.as_ref(), "고퍼 (.zip)");
+        assert_eq!(opts_ko[2].label.as_ref(), "고양이");
+        assert_eq!(selected_unique, Some(IndexPath::default().row(2)));
     }
 }

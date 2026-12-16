@@ -18,7 +18,7 @@ use tokio::sync::oneshot;
 use tower_http::cors::CorsLayer;
 
 use crate::error::CoreError;
-use crate::model::{CharacterEntry, discover_characters};
+use crate::model::{CharacterEntry, compare_character_entries, discover_characters};
 use crate::state::{
     CommandEnvelope, ModelSummary, PointerPatch, RigCommand, RigSnapshot, WakeNotifier, WindowPatch,
 };
@@ -399,7 +399,7 @@ pub(crate) fn list_characters(ctx: &ApiContext) -> Result<(String, Vec<Character
             });
             if !already {
                 discovered.push(active_entry.clone());
-                discovered.sort_by(|a, b| a.slug.cmp(&b.slug));
+                discovered.sort_by(compare_character_entries);
             }
         }
     }
