@@ -1,10 +1,12 @@
 # QA: static audit, package validation, native WebGPU QA, failure handling
 
 ## Contents
-- Static audit (A1–A8)
+- Static audit (A1–A9)
 - Failure → fix
 - Ravatar package validation (V1–V4)
 - Native WebGPU & REST API QA (R1–R5 + headless)
+- Neck & jawline review
+- Speech review
 - Directory layouts
 
 ## Static audit
@@ -22,6 +24,7 @@
 | A6 | Mouth below eyes, horizontally centred | true | – | false |
 | A7 | Open-mouth patch centred on closed mouth | < 8% of head width | ≥ 8% | – |
 | A8 | Calibration problems (`eye_white`/`iris` missing, etc.) | none | – | any |
+| A9 | Neck plug height (`minAboveJaw / head.h`) & clean jaw seam (`darkJawFrac`, `brightAboveFrac`) | `≥ 14%` & clean (`dark < 12%`, `bright < 25%`) | `8–14%` or mild seam (`dark ≥ 12%` / `bright ≥ 25%`) | `< 8%` (V-cutout/too low) or `dark ≥ 30%` / `bright ≥ 50%` |
 
 Measured healthy baseline: A3 `1`–`8` per layer; re-composite mean diff (`sheet`) `1`–`2.5` out of `255`;
 holes `0.2%`–`0.9%`.
@@ -41,6 +44,8 @@ holes `0.2%`–`0.9%`.
 | `nose` appears both on `head_base` and `nose` layer | Missing `removeFrom` / `removeHint` on `nose` extra | Add `"removeFrom": ["head_base"]` and `"removeHint": "the nose line and nose shadow"`, rerun `plan`, regenerate `head_base`, rerun from `clean` |
 | Jawline moves when mouth opens | Mouth edit shifted jaw | Already masked to eroded `head_base` interior in `clean`; redo `mouth_open` if still visible |
 | `master.png` has bangs over eyes, hands by face, turned torso | Master prompt too loose | Regenerate `master.png` in step 1 before splitting |
+| `body` has V-shaped chin cutout or neck plug too low (`A9` WARN/FATAL) | Model trimmed neck along chin contour | `clean` auto-extends and smooths the neck plug by default; verify `sheets/layers-breakdown.jpg` or move raw `body.png` to `layers/rejected/` and regenerate `body` |
+| Double chin line visible when looking up / tilting (`A9` FATAL) | Residual chin outline or bright face skin left inside `body` neck plug | `clean` strips residual chin seams and bright face skin inside the plug; if still visible in `R2b-tilt.jpg`, regenerate `body` and rerun from `clean` |
 
 ## Ravatar package validation (`validate`)
 
@@ -67,7 +72,7 @@ node $Q --character <character-dir> --out qa [--ravatar path/to/ravatar] [--skip
 | --- | --- |
 | `R1-neutral-transparent.png`, `R1-neutral-dark.png` | At rest matches `master.png`; top-left and top-right pixels have `alpha === 0` and opaque character silhouette `> 5%` |
 | `R2-turn-matrix.jpg` | 9 head turns (`ax, ay ∈ [-1, 0, 1]`): depth parallax, `nose` foreground depth (`0.62`), no gaps at face edge, forehead, or neck |
-| `R2b-tilt.jpg` | `±12°` tilt: hair hangs via gravity fade instead of rotating stiffly |
+| `R2b-tilt.jpg` | `±12°` tilt (hair hangs via gravity fade) + `±15°` tilt with `ay = 1` look-up (neck-plug stress: no exposed top edge or double chin line) |
 | `R3-gaze.jpg` | 9 gaze directions: irises clipped cleanly inside `eye_white` alpha & luma mask |
 | `R4c-speech.jpg` | Required visual speech review when `mouth_open` exists |
 | `R4-eyes-mouth.jpg` | Eye open `1.0 / 0.5 / 0.0`, mouth open `0.5 / 1.0`, cheek blush (`cheek: 1`) |
@@ -102,6 +107,20 @@ assets/characters/<slug>/
   master.png         1752×2336 reference portrait (used for macOS tray icon head crop)
   parts/*.webp       Cropped RGBA WebP layer textures
 ```
+
+## Neck & jawline review
+
+Inspect `body` in `sheets/layers-breakdown.jpg`, the top row (`ay = 1`) of `qa/R2-turn-matrix.jpg`, and the
+bottom row (`az ±15° / ay 1`) of `qa/R2b-tilt.jpg`:
+
+1. **No exposed plug top edge or gap**: during `az ±12°` / `±15°` tilt and `ay = 1` look-up, the neck column
+   remains cleanly hidden behind the chin with no gap and no flat/dark top cut edge peeking out.
+2. **No double chin line**: only the `head_base` jaw outline is visible; there must be no second curved chin
+   line or bright face-skin patch sitting on the neck behind it.
+3. If `clean` reported a repair in `reports/clean.json` (`neckPlug.repaired: true`), verify the seam in
+   `R2b-tilt.jpg` looks smooth and matches the under-chin shading; if any artifact remains outside the neck
+   column (e.g., damaged collar), archive `layers/raw/body.png` to `layers/rejected/`, regenerate `body`, and
+   rerun from `clean`.
 
 ## Speech review
 

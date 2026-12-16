@@ -102,7 +102,7 @@ parallax (`depth = 0.62`, `z = 48`):
 | `faceBox` | yes | Head crop `{ cx, cy, w }` normalized to master; height follows 3:4. Cover hair top, headwear and chin (`w` typically `0.45`–`0.55`) |
 | `baseline` | recommended | Added to `head_base` prompt; reduces skin drift and heavy jawlines |
 | `extras` | as needed | See roles below |
-| `layerNotes` | as needed | Appended to one layer's prompt (e.g. which layer owns a hair ornament) |
+| `layerNotes` | as needed | Appended to one layer's prompt (e.g. which layer owns a hair ornament; no neck-plug boilerplate needed—the base `body` prompt and `clean` handle it) |
 | `layerPrompts` | as needed | Replaces one base layer's prompt (alignment guard is still prepended) |
 | `tuning` | no | `{ headTurn, hairSwing, breath }` multipliers (default `1`) |
 
@@ -143,7 +143,7 @@ Every transparent-layer prompt starts with an alignment guard (`GUARD`) prepende
 | --- | --- | --- | --- | --- |
 | `cutout` | both | transparent extraction | full canvas | Whole-character silhouette, used only to clip other layers; never exported |
 | `back_hair` | both | transparent extraction + completion | full canvas | Hair behind head, amodally filled behind face and neck |
-| `body` | both | transparent extraction + completion | full canvas | Body; neck extended ~4% upward as a neck plug |
+| `body` | both | transparent extraction + completion | full canvas | Body; neck extended ~7–8% (~1/3 head height) as a smooth lineless shaded neck plug with zero chin cutout/outline (guarded in `clean`, checked by `A9`) |
 | `head_base` | both | transparent extraction + completion | head crop | Bare head without eyes/brows/mouth/bangs |
 | `eye_white` | both | transparent extraction | head crop | Sclera and lashes; used by Ravatar's `part.wgsl` as the iris alpha/luma mask |
 | `iris` | both | transparent extraction + completion | head crop | Irises completed as full ovals |

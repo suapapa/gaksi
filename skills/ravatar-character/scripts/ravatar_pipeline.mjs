@@ -77,10 +77,15 @@ const LAYERS = {
   body: {
     rest: true,
     prompt:
-      'Extract ONLY the body: neck, shoulders, torso, clothing, arms and hands. Remove the entire head (face and ears), ' +
-      'all hair and the background. Extend the neck smoothly upward by about 4% of the image height behind where the ' +
-      'chin was (a neck plug in the exact same skin tone and shading) so tilting the head never shows a gap. ' +
-      'Reconstruct any clothing and shoulders that were hidden behind hair.',
+      'Extract ONLY the body: neck, shoulders, torso, clothing, arms and hands. Remove the entire head (face, jaw, chin ' +
+      'and ears), all hair and the background. CRITICAL NECK PLUG: Completely erase the chin and jawline outline and all ' +
+      'bright face skin above it — leave ZERO V-shaped cutout and ZERO residual dark chin or jaw line anywhere across ' +
+      'the neck. Instead, continue the full neck column straight upward behind where the chin and lower face were by ' +
+      'about 7% to 8% of the image height (roughly one third of the head height above the chin tip), keeping ONLY the ' +
+      'left and right outer neck contours going straight up and ending in a smooth lineless rounded top (NO dark line ' +
+      'across the top edge). Fill the entire extended neck plug continuously with the same shaded under-chin neck skin ' +
+      'tone (never bright cheek/chin skin and never a horizontal or V-shaped seam), so tilting or lifting the head never ' +
+      'shows a gap, cut edge, or double chin line. Reconstruct any clothing and shoulders that were hidden behind hair.',
   },
   head_base: {
     rest: true,
@@ -735,6 +740,294 @@ function despeck(img, minA = 10) {
   for (let i = 3; i < data.length; i += 4) if (data[i] > 0 && data[i] < minA) { data[i] = 0; n++; }
   return n;
 }
+function medianVal(arr) {
+  const s = [...arr].sort((a, b) => a - b);
+  return s[s.length >> 1];
+}
+function pxLuma(data, idx) {
+  return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+}
+function analyzeNeckPlug(bodyImg, headImg) {
+  const head = alphaBBox(headImg, 80);
+  if (!head) return { skipped: true, reason: 'no head_base' };
+  const W = bodyImg.width, H = bodyImg.height;
+  const cx = Math.round(head.x + head.w / 2);
+  const chinY = head.y + head.h - 1;
+  const rs = [], gs = [], bs = [];
+  const ySample0 = Math.max(0, chinY + 8);
+  const ySample1 = Math.min(H - 1, chinY + Math.max(20, Math.round(head.h * 0.05)));
+  for (let y = ySample0; y <= ySample1; y++) {
+    for (let x = Math.max(0, cx - 12); x <= Math.min(W - 1, cx + 12); x++) {
+      const i = (y * W + x) * 4;
+      if (bodyImg.data[i + 3] > 200) {
+        rs.push(bodyImg.data[i]);
+        gs.push(bodyImg.data[i + 1]);
+        bs.push(bodyImg.data[i + 2]);
+      }
+    }
+  }
+  if (rs.length < 20) return { skipped: true, reason: 'no opaque neck below chin' };
+  const neckColor = [medianVal(rs), medianVal(gs), medianVal(bs)];
+  const neckLuma = pxLuma(neckColor, 0);
+  const neckWarmth = neckColor[0] - neckColor[2];
+  const yRef = Math.min(H - 1, chinY + Math.round(head.h * 0.04));
+  const colorDist = (x, y) => {
+    const i = (y * W + x) * 4;
+    if (bodyImg.data[i + 3] <= 128) return 999;
+    const r = bodyImg.data[i], g = bodyImg.data[i + 1], b = bodyImg.data[i + 2];
+    if (pxLuma(bodyImg.data, i) < neckLuma - 55) return 999;
+    if (Math.abs((r - b) - neckWarmth) > 45) return 999;
+    return Math.max(Math.abs(r - neckColor[0]), Math.abs(g - neckColor[1]), Math.abs(b - neckColor[2]));
+  };
+  let nL = cx, nR = cx;
+  const xMinBound = Math.max(0, head.x);
+  const xMaxBound = Math.min(W - 1, head.x + head.w - 1);
+  while (nL > xMinBound && colorDist(nL - 1, yRef) < 95) nL--;
+  while (nR < xMaxBound && colorDist(nR + 1, yRef) < 95) nR++;
+  const neckW = nR - nL;
+  if (neckW < Math.max(24, head.w * 0.14)) return { skipped: true, reason: 'neck span too narrow' };
+
+  const xStart = Math.round(nL + neckW * 0.12);
+  const xEnd = Math.round(nR - neckW * 0.12);
+  let minAboveChin = Infinity, minAboveJaw = Infinity;
+  let darkHits = 0, brightHits = 0, totalCols = 0, maxDarkDip = 0, maxBrightJump = 0;
+
+  for (let x = xStart; x <= xEnd; x++) {
+    let jawY = -1;
+    for (let y = Math.min(H - 1, chinY + 4); y >= head.y; y--) {
+      if (headImg.data[(y * W + x) * 4 + 3] > 128) { jawY = y; break; }
+    }
+    if (jawY < 0 || jawY < head.y + head.h * 0.5) continue;
+
+    let topY = yRef;
+    for (let y = yRef; y >= head.y; y--) {
+      if (bodyImg.data[(y * W + x) * 4 + 3] > 128) topY = y;
+      else break;
+    }
+    const aboveChin = chinY - topY;
+    const aboveJaw = jawY - topY;
+    if (aboveChin < minAboveChin) minAboveChin = aboveChin;
+    if (aboveJaw < minAboveJaw) minAboveJaw = aboveJaw;
+
+    const belowVals = [];
+    for (let dy = 8; dy <= 18; dy++) {
+      const yy = Math.min(H - 1, jawY + dy);
+      const i = (yy * W + x) * 4;
+      if (bodyImg.data[i + 3] > 128) belowVals.push(pxLuma(bodyImg.data, i));
+    }
+    if (!belowVals.length) continue;
+    const refL = medianVal(belowVals);
+
+    let minBand = 255;
+    for (let dy = -6; dy <= 4; dy++) {
+      const yy = Math.max(0, Math.min(H - 1, jawY + dy));
+      const i = (yy * W + x) * 4;
+      if (bodyImg.data[i + 3] > 128) {
+        const l = pxLuma(bodyImg.data, i);
+        if (l < minBand) minBand = l;
+      }
+    }
+    const dip = refL - minBand;
+    if (dip > maxDarkDip) maxDarkDip = dip;
+    if (dip > 28) darkHits++;
+
+    const aboveVals = [];
+    for (let dy = 14; dy <= 28; dy++) {
+      const yy = Math.max(0, jawY - dy);
+      const i = (yy * W + x) * 4;
+      if (bodyImg.data[i + 3] > 128) aboveVals.push(pxLuma(bodyImg.data, i));
+    }
+    if (aboveVals.length) {
+      const aboveL = medianVal(aboveVals);
+      const jump = aboveL - refL;
+      if (jump > maxBrightJump) maxBrightJump = jump;
+      if (jump > 22) brightHits++;
+    }
+    totalCols++;
+  }
+  if (totalCols < 10) return { skipped: true, reason: 'insufficient neck columns' };
+
+  const minAboveJawRatio = minAboveJaw / Math.max(1, head.h);
+  const darkJawFrac = darkHits / totalCols;
+  const brightAboveFrac = brightHits / totalCols;
+  const reasons = [];
+  if (minAboveJawRatio < 0.16) reasons.push('short_or_cutout_plug');
+  if (darkJawFrac >= 0.15) reasons.push('residual_chin_line');
+  if (brightAboveFrac >= 0.35) reasons.push('bright_face_skin_in_plug');
+
+  return {
+    skipped: false,
+    head,
+    neckColor,
+    neckSpan: [nL, nR],
+    neckW,
+    chinY,
+    headH: head.h,
+    minAboveChinPx: minAboveChin,
+    minAboveJawPx: minAboveJaw,
+    minAboveJawRatio: Number(minAboveJawRatio.toFixed(3)),
+    darkJawFrac: Number(darkJawFrac.toFixed(3)),
+    maxDarkDip: Number(maxDarkDip.toFixed(1)),
+    brightAboveFrac: Number(brightAboveFrac.toFixed(3)),
+    maxBrightJump: Number(maxBrightJump.toFixed(1)),
+    needsRepair: reasons.length > 0,
+    reasons,
+  };
+}
+function repairNeckPlug(bodyImg, headImg, analysis) {
+  const W = bodyImg.width, H = bodyImg.height;
+  const { head, neckColor, neckSpan, neckW, chinY } = analysis;
+  const [nL, nR] = neckSpan;
+
+  const jawYArr = new Int32Array(W).fill(-1);
+  for (let x = head.x; x < head.x + head.w; x++) {
+    for (let y = Math.min(H - 1, chinY + 4); y >= head.y; y--) {
+      if (headImg.data[(y * W + x) * 4 + 3] > 128) { jawYArr[x] = y; break; }
+    }
+  }
+  const headLeft = new Int32Array(H).fill(-1);
+  const headRight = new Int32Array(H).fill(-1);
+  for (let y = head.y; y < head.y + head.h; y++) {
+    let l = -1, r = -1;
+    for (let x = head.x; x < head.x + head.w; x++) {
+      if (headImg.data[(y * W + x) * 4 + 3] > 128) {
+        if (l < 0) l = x;
+        r = x;
+      }
+    }
+    headLeft[y] = l;
+    headRight[y] = r;
+  }
+
+  // Extend [nL, nR] outward just enough to include the left/right outer neck lineart
+  const yRef = Math.min(H - 1, chinY + Math.round(head.h * 0.04));
+  const maxOutline = Math.max(5, Math.round(head.w * 0.015));
+  const neckLuma = pxLuma(neckColor, 0);
+  const neckSat = Math.max(...neckColor) - Math.min(...neckColor);
+  const walkOutline = (startX, step) => {
+    let x = startX;
+    let sawDark = false;
+    for (let s = 0; s < maxOutline; s++) {
+      const nx = x + step;
+      if (nx < head.x || nx >= head.x + head.w) break;
+      const i = (yRef * W + nx) * 4;
+      if (bodyImg.data[i + 3] <= 160) break;
+      const r = bodyImg.data[i], g = bodyImg.data[i + 1], b = bodyImg.data[i + 2];
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      if (sat > neckSat + 45 && Math.max(Math.abs(r - neckColor[0]), Math.abs(g - neckColor[1]), Math.abs(b - neckColor[2])) > 55) break;
+      const l = pxLuma(bodyImg.data, i);
+      if (l < neckLuma - 35) sawDark = true;
+      else if (sawDark) break;
+      x = nx;
+    }
+    return x;
+  };
+  const plugL = walkOutline(nL, -1);
+  const plugR = walkOutline(nR, 1);
+
+  // Sample per-column neck color just below the jaw contour
+  const colColors = new Map();
+  const interiorRs = [], interiorGs = [], interiorBs = [];
+  for (let x = plugL; x <= plugR; x++) {
+    const jy = jawYArr[x] >= 0 ? jawYArr[x] : chinY;
+    const rs = [], gs = [], bs = [], as = [];
+    for (let dy = 6; dy <= 14; dy++) {
+      const yy = Math.min(H - 1, jy + dy);
+      const i = (yy * W + x) * 4;
+      if (bodyImg.data[i + 3] > 64) {
+        rs.push(bodyImg.data[i]);
+        gs.push(bodyImg.data[i + 1]);
+        bs.push(bodyImg.data[i + 2]);
+        as.push(bodyImg.data[i + 3]);
+      }
+    }
+    if (rs.length) {
+      const col = [medianVal(rs), medianVal(gs), medianVal(bs), medianVal(as)];
+      colColors.set(x, col);
+      if (x >= nL + 6 && x <= nR - 6) {
+        interiorRs.push(col[0]);
+        interiorGs.push(col[1]);
+        interiorBs.push(col[2]);
+      }
+    } else {
+      colColors.set(x, [neckColor[0], neckColor[1], neckColor[2], 255]);
+    }
+  }
+  const interiorSkin = interiorRs.length
+    ? [medianVal(interiorRs), medianVal(interiorGs), medianVal(interiorBs)]
+    : neckColor;
+
+  // Paint tall rounded-dome neck plug from plugTopY down to jawY[x] + 8
+  const plugTopY = Math.max(Math.round(head.y + head.h * 0.32), Math.round(chinY - head.h * 0.34));
+  const domeDrop = Math.round(head.h * 0.03);
+  const plugCenter = (plugL + plugR) / 2;
+  const plugHalfW = Math.max(1, (plugR - plugL) / 2);
+
+  // Clear stray defective face/chin pixels inside head_base outside the plug column or above colTopY
+  const clearL = Math.max(head.x, nL - Math.round(neckW * 0.25));
+  const clearR = Math.min(head.x + head.w - 1, nR + Math.round(neckW * 0.25));
+  for (let x = clearL; x <= clearR; x++) {
+    const jy = jawYArr[x];
+    if (jy < 0) continue;
+    const inPlug = x >= plugL && x <= plugR;
+    const u = (x - plugCenter) / plugHalfW;
+    const colTopY = Math.round(plugTopY + domeDrop * u * u);
+    const yLimit = inPlug ? Math.min(jy, colTopY) : jy;
+    for (let y = head.y; y < yLimit; y++) {
+      if (headImg.data[(y * W + x) * 4 + 3] > 128) {
+        const i = (y * W + x) * 4;
+        bodyImg.data[i] = 0; bodyImg.data[i + 1] = 0; bodyImg.data[i + 2] = 0; bodyImg.data[i + 3] = 0;
+      }
+    }
+  }
+
+  for (let x = plugL; x <= plugR; x++) {
+    const jy = jawYArr[x] >= 0 ? jawYArr[x] : chinY;
+    const u = (x - plugCenter) / plugHalfW;
+    const colTopY = Math.round(plugTopY + domeDrop * u * u);
+    const [cr, cg, cb, ca] = colColors.get(x);
+    const yEnd = Math.min(H - 1, jy + 8);
+    for (let y = colTopY; y <= yEnd; y++) {
+      if (y < jy - 4) {
+        const hl = headLeft[y], hr = headRight[y];
+        if (hl < 0 || hr < 0 || x < hl + 3 || x > hr - 3) continue;
+      } else if (y < jy) {
+        const hl = headLeft[y], hr = headRight[y];
+        if (hl < 0 || hr < 0 || x < hl || x > hr) continue;
+      }
+      const i = (y * W + x) * 4;
+      const topDist = y - colTopY;
+      // Feather top 6px alpha and blend outline toward interior skin color so top has no dark line
+      const topFeather = topDist < 6 ? (topDist + 1) / 6 : 1;
+      const rPlug = topDist < 6 ? Math.round(interiorSkin[0] * (1 - topFeather) + cr * topFeather) : cr;
+      const gPlug = topDist < 6 ? Math.round(interiorSkin[1] * (1 - topFeather) + cg * topFeather) : cg;
+      const bPlug = topDist < 6 ? Math.round(interiorSkin[2] * (1 - topFeather) + cb * topFeather) : cb;
+      const aPlug = Math.round(ca * topFeather);
+
+      if (y <= jy + 2) {
+        bodyImg.data[i] = rPlug;
+        bodyImg.data[i + 1] = gPlug;
+        bodyImg.data[i + 2] = bPlug;
+        bodyImg.data[i + 3] = aPlug;
+      } else {
+        // Blend smoothly into existing neck pixels over [jy+3 .. jy+8]
+        const t = (yEnd - y) / 6;
+        const oa = bodyImg.data[i + 3];
+        if (oa > 0) {
+          bodyImg.data[i] = Math.round(bodyImg.data[i] * (1 - t) + rPlug * t);
+          bodyImg.data[i + 1] = Math.round(bodyImg.data[i + 1] * (1 - t) + gPlug * t);
+          bodyImg.data[i + 2] = Math.round(bodyImg.data[i + 2] * (1 - t) + bPlug * t);
+          bodyImg.data[i + 3] = Math.round(oa * (1 - t) + aPlug * t);
+        } else {
+          bodyImg.data[i] = rPlug;
+          bodyImg.data[i + 1] = gPlug;
+          bodyImg.data[i + 2] = bPlug;
+          bodyImg.data[i + 3] = aPlug;
+        }
+      }
+    }
+  }
+}
 async function cmdClean(v) {
   const plan = readJSON(v.plan);
   const base = path.dirname(path.resolve(v.plan));
@@ -826,6 +1119,42 @@ async function cmdClean(v) {
       cornersAlpha: corners, transparentFraction: Number(zeroFrac.toFixed(3)), specksRemoved: specks,
       bbox: bb && { x: bb.x, y: bb.y, w: bb.w, h: bb.h },
     });
+  }
+  const bodyCleanP = path.join(outDir, 'body.png');
+  const headCleanP = path.join(outDir, 'head_base.png');
+  if (fs.existsSync(bodyCleanP) && fs.existsSync(headCleanP)) {
+    const bodyImg = await readRGBA(bodyCleanP);
+    const headImg = await readRGBA(headCleanP);
+    const analysis = analyzeNeckPlug(bodyImg, headImg);
+    const bodyEntry = report.find((r) => r.id === 'body');
+    const summary = (a) => (a.skipped ? { skipped: true, reason: a.reason } : {
+      neckSpan: a.neckSpan,
+      minAboveChinPx: a.minAboveChinPx,
+      minAboveJawPx: a.minAboveJawPx,
+      minAboveJawRatio: a.minAboveJawRatio,
+      darkJawFrac: a.darkJawFrac,
+      maxDarkDip: a.maxDarkDip,
+      brightAboveFrac: a.brightAboveFrac,
+      maxBrightJump: a.maxBrightJump,
+      reasons: a.reasons,
+    });
+    if (!analysis.skipped && analysis.needsRepair && !v['no-neck-repair']) {
+      repairNeckPlug(bodyImg, headImg, analysis);
+      await writeRGBA(bodyCleanP, bodyImg);
+      const after = analyzeNeckPlug(bodyImg, headImg);
+      const bb = alphaBBox(bodyImg);
+      if (bodyEntry) {
+        if (bb) bodyEntry.bbox = { x: bb.x, y: bb.y, w: bb.w, h: bb.h };
+        bodyEntry.neckPlug = { status: 'repaired', repaired: true, before: summary(analysis), after: summary(after) };
+      }
+      console.log(`  [neck-plug] repaired body (${analysis.reasons.join(', ')}): minAboveJaw ${(analysis.minAboveJawRatio * 100).toFixed(1)}% -> ${(after.minAboveJawRatio * 100).toFixed(1)}%, darkJaw ${(analysis.darkJawFrac * 100).toFixed(0)}% -> ${(after.darkJawFrac * 100).toFixed(0)}%`);
+    } else if (bodyEntry) {
+      bodyEntry.neckPlug = {
+        status: analysis.skipped ? 'skipped' : (analysis.needsRepair ? 'needs_repair' : 'ok'),
+        repaired: false,
+        ...summary(analysis),
+      };
+    }
   }
   writeJSON(path.join(base, 'reports', 'clean.json'), report);
   for (const r of report) {
@@ -1108,6 +1437,29 @@ async function cmdAudit(v) {
     gate('A7', 'open mouth sits on the closed mouth', off > 0.08 ? 'WARN' : 'PASS', { centreOffsetOfHeadWidth: Number(off.toFixed(3)) });
   }
   if (rig.problems?.length) gate('A8', 'calibration problems', 'FATAL', { problems: rig.problems });
+  const bodyLockedP = path.join(base, 'layers/locked/body.png');
+  const headLockedP = path.join(base, 'layers/locked/head_base.png');
+  if (fs.existsSync(bodyLockedP) && fs.existsSync(headLockedP)) {
+    const bodyImg = await readRGBA(bodyLockedP);
+    const headImg = await readRGBA(headLockedP);
+    const np = analyzeNeckPlug(bodyImg, headImg);
+    if (np.skipped) {
+      gate('A9', 'neck plug height and clean jaw seam', 'PASS', { skipped: true, reason: np.reason });
+    } else {
+      const fatal = np.minAboveJawRatio < 0.08 || np.darkJawFrac >= 0.3 || (np.brightAboveFrac >= 0.5 && np.maxBrightJump > 30);
+      const warn = np.minAboveJawRatio < 0.14 || np.darkJawFrac >= 0.12 || np.brightAboveFrac >= 0.25;
+      gate('A9', 'neck plug height and clean jaw seam', fatal ? 'FATAL' : warn ? 'WARN' : 'PASS', {
+        minAboveJawPx: np.minAboveJawPx,
+        minAboveJawRatio: np.minAboveJawRatio,
+        darkJawFrac: np.darkJawFrac,
+        maxDarkDip: np.maxDarkDip,
+        brightAboveFrac: np.brightAboveFrac,
+        maxBrightJump: np.maxBrightJump,
+        reasons: np.reasons,
+        hint: 'checks for V-cutouts, short neck plugs, and residual chin/jaw outlines causing double lines on look-up/tilt',
+      });
+    }
+  }
   const verdict = gates.some((g) => g.level === 'FATAL') ? 'FAIL' : 'PASS';
   writeJSON(path.join(base, 'reports', 'audit.json'), { verdict, gates });
   for (const g of gates) console.log(`  ${g.level.padEnd(5)} ${g.id} ${g.name}  ${JSON.stringify(g.detail)}`);
@@ -1442,7 +1794,7 @@ const HELP = `ravatar_pipeline.mjs <command> [flags]
   plan      --out <plan.json> [--profile profile.json] [--tier standard|lite] [--master master.png]
   layers    --plan <plan.json> [--model <id>]
             [--concurrency 4] [--budget 1.5] [--only id,id] [--force]
-  clean     --plan <plan.json>
+  clean     --plan <plan.json> [--no-neck-repair]
   lock      --plan <plan.json> [--color-lock] [--tolerance 48] [--no-clip] [--clip-radius 2]
   calibrate --plan <plan.json> [--profile profile.json]
   audit     --dir <work dir>
@@ -1465,6 +1817,7 @@ async function main() {
       ledger: { type: 'string' }, input: { type: 'string' }, profile: { type: 'string' }, tier: { type: 'string' },
       master: { type: 'string' }, plan: { type: 'string' }, concurrency: { type: 'string' }, budget: { type: 'string' },
       only: { type: 'string' }, force: { type: 'boolean' }, in: { type: 'string' }, tolerance: { type: 'string' },
+      'no-neck-repair': { type: 'boolean' },
       'no-lock': { type: 'boolean' }, 'color-lock': { type: 'boolean' }, 'no-clip': { type: 'boolean' }, 'clip-radius': { type: 'string' },
       dir: { type: 'string' }, height: { type: 'string' }, quality: { type: 'string' }, slug: { type: 'string' },
       help: { type: 'boolean' },

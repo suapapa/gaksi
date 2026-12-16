@@ -175,6 +175,7 @@ async function testHeadlessApi(bin, characterDir, expectedPartsCount) {
     '--character', characterDir,
     '--headless',
     '--api-bind', `127.0.0.1:${port}`,
+    '--no-grpc',
   ], {
     env: { ...process.env, RAVATAR_API_TOKEN: token },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -327,6 +328,12 @@ async function main() {
     const cropPath = path.join(shotsDir, `tilt_${az}.png`);
     jobs.push({ outPath: fullPath, bg: 'studio', params: { az } });
     tiltItems.push({ fullPath, cropPath, label: `az ${az}°` });
+  }
+  for (const az of [-15, 0, 15]) {
+    const fullPath = path.join(shotsDir, `tilt_${az}_up_full.png`);
+    const cropPath = path.join(shotsDir, `tilt_${az}_up.png`);
+    jobs.push({ outPath: fullPath, bg: 'studio', params: { az, ay: 1 } });
+    tiltItems.push({ fullPath, cropPath, label: `az ${az}° / ay 1` });
   }
 
   const gazeItems = [];

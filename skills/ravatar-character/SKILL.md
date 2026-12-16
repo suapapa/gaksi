@@ -140,11 +140,15 @@ node $Q --character <ravatar-repo>/assets/characters/<slug> --out qa
 
 Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - `qa/R1-neutral-transparent.png` & `qa/R1-neutral-dark.png` (clean alpha outside silhouette)
-- `qa/R2-turn-matrix.jpg` & `qa/R2b-tilt.jpg` (head turns, parallax, natural hair hang)
+- `qa/R2-turn-matrix.jpg` & `qa/R2b-tilt.jpg` (head turns, parallax, natural hair hang, plus `az ±15° / ay 1` neck-plug stress)
 - `qa/R3-gaze.jpg` (iris masking inside `eye_white` without flat tops or escaping lashes)
 - `qa/R4-eyes-mouth.jpg` & `qa/R4b-expressions.jpg` (blink, mouth open, cheek blush, all 8 expressions)
 - `qa/R5-layers-exploded.png`, `qa/R5-layers-exploded-wire.png`, `qa/R5-wireframe.png`
 - Headless REST API smoke test (`health`, `model`, `state`, `expression`) recorded in `qa/qa.json`
+
+#### Required neck & jawline review
+
+Inspect `body` in `sheets/layers-breakdown.jpg`, the top row (`ay = 1`) of `qa/R2-turn-matrix.jpg`, and the bottom row (`az ±15° / ay 1`) of `qa/R2b-tilt.jpg` even when `A9` and automated QA pass. Verify that the neck plug extends smoothly upward behind the chin with no V-shaped cutout, no exposed top cut edge during tilt, and no residual dark chin line or bright cheek skin causing a double jawline when looking up. `clean` runs a deterministic neck-plug guard/repair automatically (disable with `--no-neck-repair` only for debugging).
 
 #### Required speech review for every character with `mouth_open`
 
