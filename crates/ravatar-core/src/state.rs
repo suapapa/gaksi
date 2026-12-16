@@ -157,6 +157,10 @@ pub enum PointerSnapshot {
     Normalized { nx: f64, ny: f64 },
 }
 
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 /// Part layer visibility entry in `RigSnapshot`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartVisibilitySnapshot {
@@ -164,6 +168,8 @@ pub struct PartVisibilitySnapshot {
     pub role: PartRole,
     pub z: f64,
     pub visible: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub optional: bool,
     pub crop: Rect,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<LocalizedText>,
@@ -200,6 +206,8 @@ pub struct PartSummary {
     pub id: String,
     pub role: PartRole,
     pub z: f64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub optional: bool,
     pub crop: Rect,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<LocalizedText>,
@@ -228,6 +236,7 @@ impl ModelSummary {
                 id: p.spec.id.clone(),
                 role: p.spec.role.clone(),
                 z: p.spec.z,
+                optional: p.spec.optional,
                 crop: p.spec.crop,
                 label: p.spec.label.clone(),
             })
@@ -675,6 +684,7 @@ pub fn build_snapshot(
             role: p.spec.role.clone(),
             z: p.spec.z,
             visible: p.visible,
+            optional: p.spec.optional,
             crop: p.spec.crop,
             label: p.spec.label.clone(),
         })

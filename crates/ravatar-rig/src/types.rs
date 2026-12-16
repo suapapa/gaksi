@@ -160,6 +160,10 @@ impl LocalizedText {
     }
 }
 
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 /// Single part layer entry in `model.yaml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartSpec {
@@ -174,6 +178,8 @@ pub struct PartSpec {
     pub depth: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swing: Option<f64>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub optional: bool,
     pub crop: Rect,
     pub src: String,
 }

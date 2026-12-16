@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
-use ravatar_core::{RigCommand, RigSnapshot, WindowPatch};
+use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+use ravatar_core::{CharacterEntry, RigCommand, RigSnapshot, WindowPatch};
 use ravatar_rig::LocalizedText;
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use winit::event_loop::EventLoopProxy;
@@ -15,8 +15,6 @@ use crate::i18n::{Lang, character_display_name, tr};
 pub enum TrayAction {
     Command(RigCommand),
     OpenPanel,
-    CopyApiUrl,
-    CopyGrpcAddr,
 }
 
 /// Main-thread macOS/desktop system tray icon and synchronized menu.
@@ -33,10 +31,10 @@ pub struct RavatarTray {
     ignore_mouse_follow_item: CheckMenuItem,
     ignore_keyboard_item: CheckMenuItem,
     open_panel_item: MenuItem,
+    character_submenu: Submenu,
+    character_items: Vec<(CharacterEntry, CheckMenuItem, MenuId)>,
     reset_view_item: MenuItem,
     reset_all_item: MenuItem,
-    copy_api_item: MenuItem,
-    copy_grpc_item: MenuItem,
     quit_item: MenuItem,
     show_id: MenuId,
     transparent_id: MenuId,
@@ -48,8 +46,6 @@ pub struct RavatarTray {
     open_panel_id: MenuId,
     reset_view_id: MenuId,
     reset_all_id: MenuId,
-    copy_api_id: MenuId,
-    copy_grpc_id: MenuId,
     quit_id: MenuId,
     last_lang: Lang,
     last_api_url: Option<String>,
@@ -62,13 +58,14 @@ impl RavatarTray {
     /// Creates the system tray icon and wires `muda` / `tray-icon` events to `proxy`.
     #[expect(
         clippy::too_many_arguments,
-        reason = "initializes tray icon, status readouts, and localized menu items"
+        reason = "initializes tray icon, character switcher, and localized menu items"
     )]
     pub fn new(
         proxy: EventLoopProxy<AppEvent>,
         icon_rgba: (u32, u32, Vec<u8>),
         char_slug: &str,
         char_localized_name: Option<LocalizedText>,
+        characters: &[CharacterEntry],
         api_url: Option<&str>,
         grpc_addr: Option<&str>,
         snap: &RigSnapshot,
@@ -131,10 +128,11 @@ impl RavatarTray {
         );
 
         let open_panel_item = MenuItem::new(tr(lang, "tray_open_panel"), true, None);
+        let character_submenu = Submenu::new(tr(lang, "tray_characters"), true);
+        let character_items =
+            populate_character_submenu(&character_submenu, characters, char_slug, lang)?;
         let reset_view_item = MenuItem::new(tr(lang, "tb_view"), true, None);
         let reset_all_item = MenuItem::new(tr(lang, "reset_all"), true, None);
-        let copy_api_item = MenuItem::new(tr(lang, "tray_copy_api"), api_url.is_some(), None);
-        let copy_grpc_item = MenuItem::new(tr(lang, "tray_copy_grpc"), grpc_addr.is_some(), None);
         let quit_item = MenuItem::new(tr(lang, "tray_quit"), true, None);
 
         let show_id = show_item.id().clone();
@@ -147,8 +145,6 @@ impl RavatarTray {
         let open_panel_id = open_panel_item.id().clone();
         let reset_view_id = reset_view_item.id().clone();
         let reset_all_id = reset_all_item.id().clone();
-        let copy_api_id = copy_api_item.id().clone();
-        let copy_grpc_id = copy_grpc_item.id().clone();
         let quit_id = quit_item.id().clone();
 
         menu.append_items(&[
@@ -165,11 +161,10 @@ impl RavatarTray {
             &ignore_keyboard_item,
             &PredefinedMenuItem::separator(),
             &open_panel_item,
+            &character_submenu,
+            &PredefinedMenuItem::separator(),
             &reset_view_item,
             &reset_all_item,
-            &PredefinedMenuItem::separator(),
-            &copy_api_item,
-            &copy_grpc_item,
             &quit_item,
         ])
         .context("populate tray menu")?;
@@ -196,10 +191,10 @@ impl RavatarTray {
             ignore_mouse_follow_item,
             ignore_keyboard_item,
             open_panel_item,
+            character_submenu,
+            character_items,
             reset_view_item,
             reset_all_item,
-            copy_api_item,
-            copy_grpc_item,
             quit_item,
             show_id,
             transparent_id,
@@ -211,8 +206,6 @@ impl RavatarTray {
             open_panel_id,
             reset_view_id,
             reset_all_id,
-            copy_api_id,
-            copy_grpc_id,
             quit_id,
             last_lang: lang,
             last_api_url: api_url.map(str::to_owned),
@@ -222,7 +215,7 @@ impl RavatarTray {
         })
     }
 
-    /// Updates tray header, tooltip, and icon image after switching characters.
+    /// Updates tray header, tooltip, icon image, and character checkmarks after switching characters.
     pub fn update_character(
         &mut self,
         icon_rgba: (u32, u32, Vec<u8>),
@@ -248,9 +241,30 @@ impl RavatarTray {
             }
             Err(err) => tracing::warn!(error = %err, "failed to build updated tray icon"),
         }
+        for (entry, item, _) in &self.character_items {
+            item.set_checked(entry.slug == char_slug);
+        }
     }
 
-    /// Updates REST/gRPC server status lines and copy actions after a live reload.
+    /// Rebuilds the tray character submenu items from the latest discovered character list.
+    pub fn sync_characters(
+        &mut self,
+        characters: &[CharacterEntry],
+        active_slug: &str,
+        lang: Lang,
+    ) {
+        for (_, item, _) in self.character_items.drain(..) {
+            if let Err(err) = self.character_submenu.remove(&item) {
+                tracing::warn!(error = %err, "failed to remove old tray character item");
+            }
+        }
+        match populate_character_submenu(&self.character_submenu, characters, active_slug, lang) {
+            Ok(items) => self.character_items = items,
+            Err(err) => tracing::warn!(error = %err, "failed to repopulate tray character submenu"),
+        }
+    }
+
+    /// Updates REST/gRPC server status lines after a live reload.
     pub fn sync_server_status(
         &mut self,
         api_url: Option<&str>,
@@ -263,8 +277,6 @@ impl RavatarTray {
             .set_text(format_rest_status(api_url, lang));
         self.grpc_status_item
             .set_text(format_grpc_status(grpc_addr, lang));
-        self.copy_api_item.set_enabled(api_url.is_some());
-        self.copy_grpc_item.set_enabled(grpc_addr.is_some());
     }
 
     /// Synchronizes checkmarks and localized labels with the latest `RigSnapshot`.
@@ -300,15 +312,22 @@ impl RavatarTray {
             self.ignore_keyboard_item
                 .set_text(tr(lang, "ov_ignore_keyboard"));
             self.open_panel_item.set_text(tr(lang, "tray_open_panel"));
+            self.character_submenu.set_text(tr(lang, "tray_characters"));
             self.reset_view_item.set_text(tr(lang, "tb_view"));
             self.reset_all_item.set_text(tr(lang, "reset_all"));
-            self.copy_api_item.set_text(tr(lang, "tray_copy_api"));
-            self.copy_grpc_item.set_text(tr(lang, "tray_copy_grpc"));
             self.quit_item.set_text(tr(lang, "tray_quit"));
             self.rest_status_item
                 .set_text(format_rest_status(self.last_api_url.as_deref(), lang));
             self.grpc_status_item
                 .set_text(format_grpc_status(self.last_grpc_addr.as_deref(), lang));
+
+            for (entry, item, _) in &self.character_items {
+                item.set_text(character_display_name(
+                    &entry.slug,
+                    entry.name.as_ref(),
+                    lang,
+                ));
+            }
 
             let char_name = character_display_name(
                 &self.active_char_slug,
@@ -382,14 +401,16 @@ impl RavatarTray {
                 params: true,
             }));
         }
-        if *id == self.copy_api_id {
-            return Some(TrayAction::CopyApiUrl);
-        }
-        if *id == self.copy_grpc_id {
-            return Some(TrayAction::CopyGrpcAddr);
-        }
         if *id == self.quit_id {
             return Some(TrayAction::Command(RigCommand::Quit));
+        }
+
+        for (entry, _, item_id) in &self.character_items {
+            if id == item_id {
+                return Some(TrayAction::Command(RigCommand::SwitchCharacter {
+                    character: entry.dir.to_string_lossy().into_owned(),
+                }));
+            }
         }
 
         None
@@ -408,4 +429,23 @@ fn format_grpc_status(grpc_addr: Option<&str>, lang: Lang) -> String {
         || tr(lang, "grpc_disabled").to_owned(),
         |a| format!("gRPC API: {a}"),
     )
+}
+
+fn populate_character_submenu(
+    submenu: &Submenu,
+    characters: &[CharacterEntry],
+    active_slug: &str,
+    lang: Lang,
+) -> Result<Vec<(CharacterEntry, CheckMenuItem, MenuId)>> {
+    let mut items = Vec::with_capacity(characters.len());
+    for entry in characters {
+        let label = character_display_name(&entry.slug, entry.name.as_ref(), lang);
+        let item = CheckMenuItem::new(label, true, entry.slug == active_slug, None);
+        let id = item.id().clone();
+        submenu
+            .append(&item)
+            .context("append character tray item")?;
+        items.push((entry.clone(), item, id));
+    }
+    Ok(items)
 }

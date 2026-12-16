@@ -61,9 +61,9 @@ cask "ravatar" do
   binary "#{appdir}/Ravatar.app/Contents/MacOS/ravatar"
 
   zap trash: [
-    "~/Library/Application Support/io.ravatar.ravatar",
-    "~/Library/Caches/io.ravatar.ravatar",
-    "~/Library/Preferences/io.ravatar.ravatar.plist",
+    "~/Library/Application Support/dev.homin.ravatar",
+    "~/Library/Caches/dev.homin.ravatar",
+    "~/Library/Preferences/dev.homin.ravatar.plist",
   ]
 end
 EOF
@@ -88,9 +88,9 @@ cask "ravatar" do
   binary "#{appdir}/Ravatar.app/Contents/MacOS/ravatar"
 
   zap trash: [
-    "~/Library/Application Support/io.ravatar.ravatar",
-    "~/Library/Caches/io.ravatar.ravatar",
-    "~/Library/Preferences/io.ravatar.ravatar.plist",
+    "~/Library/Application Support/dev.homin.ravatar",
+    "~/Library/Caches/dev.homin.ravatar",
+    "~/Library/Preferences/dev.homin.ravatar.plist",
   ]
 end
 EOF

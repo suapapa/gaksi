@@ -1005,6 +1005,7 @@ type PartVisibility struct {
 	Visible       bool                   `protobuf:"varint,4,opt,name=visible,proto3" json:"visible,omitempty"`
 	Crop          *Rect                  `protobuf:"bytes,5,opt,name=crop,proto3" json:"crop,omitempty"`
 	Label         *LocalizedText         `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	Optional      bool                   `protobuf:"varint,7,opt,name=optional,proto3" json:"optional,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1079,6 +1080,13 @@ func (x *PartVisibility) GetLabel() *LocalizedText {
 		return x.Label
 	}
 	return nil
+}
+
+func (x *PartVisibility) GetOptional() bool {
+	if x != nil {
+		return x.Optional
+	}
+	return false
 }
 
 type State struct {
@@ -1284,6 +1292,7 @@ type PartSummary struct {
 	Z             float64                `protobuf:"fixed64,3,opt,name=z,proto3" json:"z,omitempty"`
 	Crop          *Rect                  `protobuf:"bytes,4,opt,name=crop,proto3" json:"crop,omitempty"`
 	Label         *LocalizedText         `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	Optional      bool                   `protobuf:"varint,6,opt,name=optional,proto3" json:"optional,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1351,6 +1360,13 @@ func (x *PartSummary) GetLabel() *LocalizedText {
 		return x.Label
 	}
 	return nil
+}
+
+func (x *PartSummary) GetOptional() bool {
+	if x != nil {
+		return x.Optional
+	}
+	return false
 }
 
 type ModelMeta struct {
@@ -3500,14 +3516,15 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x03 \x01(\x01R\x01y\x12\x0e\n" +
 	"\x02nx\x18\x04 \x01(\x01R\x02nx\x12\x0e\n" +
-	"\x02ny\x18\x05 \x01(\x01R\x02ny\"\xb3\x01\n" +
+	"\x02ny\x18\x05 \x01(\x01R\x02ny\"\xcf\x01\n" +
 	"\x0ePartVisibility\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\f\n" +
 	"\x01z\x18\x03 \x01(\x01R\x01z\x12\x18\n" +
 	"\avisible\x18\x04 \x01(\bR\avisible\x12$\n" +
 	"\x04crop\x18\x05 \x01(\v2\x10.ravatar.v1.RectR\x04crop\x12/\n" +
-	"\x05label\x18\x06 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\"\x8b\x06\n" +
+	"\x05label\x18\x06 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\x12\x1a\n" +
+	"\boptional\x18\a \x01(\bR\boptional\"\x8b\x06\n" +
 	"\x05State\x12\x1c\n" +
 	"\tcharacter\x18\x01 \x01(\tR\tcharacter\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x12\n" +
@@ -3535,13 +3552,14 @@ const file_ravatar_v1_ravatar_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01B\r\n" +
 	"\v_react_exprB\x10\n" +
-	"\x0e_active_motion\"\x96\x01\n" +
+	"\x0e_active_motion\"\xb2\x01\n" +
 	"\vPartSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\f\n" +
 	"\x01z\x18\x03 \x01(\x01R\x01z\x12$\n" +
 	"\x04crop\x18\x04 \x01(\v2\x10.ravatar.v1.RectR\x04crop\x12/\n" +
-	"\x05label\x18\x05 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\"\xc6\x01\n" +
+	"\x05label\x18\x05 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05label\x12\x1a\n" +
+	"\boptional\x18\x06 \x01(\bR\boptional\"\xc6\x01\n" +
 	"\tModelMeta\x12-\n" +
 	"\x04name\x18\x01 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x04name\x12/\n" +
 	"\x05intro\x18\x02 \x01(\v2\x19.ravatar.v1.LocalizedTextR\x05intro\x12&\n" +

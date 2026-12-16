@@ -148,6 +148,9 @@ fn atomic_config_roundtrip() {
     cfg.rig
         .hidden_parts
         .insert("go-gopher".to_owned(), vec!["santa_hat".to_owned()]);
+    cfg.rig
+        .shown_parts
+        .insert("opt-gopher".to_owned(), vec!["glasses".to_owned()]);
     cfg.api.enabled = false;
     cfg.api.bind_addr = "127.0.0.1:7880".to_owned();
     cfg.api.cors_enabled = true;
@@ -191,6 +194,9 @@ fn init_sim_from_config_restores_and_sanitizes_state() {
     cfg.rig
         .hidden_parts
         .insert("go-gopher".to_owned(), vec!["santa_hat".to_owned()]);
+    cfg.rig
+        .shown_parts
+        .insert("opt-gopher".to_owned(), vec!["glasses".to_owned()]);
 
     let sim = init_sim_from_config(&model.spec, &model.slug, &cfg);
     assert_eq!(sim.zoom, 1.4);
@@ -968,6 +974,135 @@ async fn rest_api_lists_switches_to_and_validates_zip_characters() {
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
     assert_eq!(bad_zip["error"]["code"], "invalid_character_package");
+
+    worker.stop_flag.store(true, Ordering::SeqCst);
+    let _ = worker.handle.join();
+}
+
+#[tokio::test]
+async fn optional_parts_default_unequipped_persist_and_toggle_via_rest() {
+    let tmp = TestTempDir::new("optional_parts");
+    let char_dir = tmp.path().join("opt-gopher");
+    copy_dir_all(&gopher_dir(), &char_dir);
+
+    let model_path = char_dir.join("model.yaml");
+    let raw = std::fs::read_to_string(&model_path).expect("read model.yaml");
+    let mut doc: serde_yaml::Value = serde_yaml::from_str(&raw).expect("parse model.yaml");
+    let parts_seq = doc["parts"].as_sequence_mut().expect("parts sequence");
+    for item in parts_seq {
+        if item["id"].as_str() == Some("santa_hat") {
+            item["optional"] = serde_yaml::Value::Bool(true);
+        }
+    }
+    let updated_yaml = serde_yaml::to_string(&doc).expect("serialize model.yaml");
+    std::fs::write(&model_path, updated_yaml).expect("write updated model.yaml");
+
+    let model = CharacterModel::load(&char_dir).expect("load optional character");
+    let mut cfg = AppConfig::default();
+    let mut sim = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    assert!(
+        !sim.parts
+            .iter()
+            .find(|p| p.spec.id == "santa_hat")
+            .expect("santa_hat")
+            .visible
+    );
+    assert!(
+        sim.parts
+            .iter()
+            .find(|p| p.spec.id == "body")
+            .expect("body")
+            .visible
+    );
+
+    // Equip optional part and hide a base part, then verify config round-trip.
+    assert!(sim.set_part_visible("santa_hat", true));
+    assert!(sim.set_part_visible("body", false));
+    cfg.rig.capture_from_sim(&sim, &model.slug);
+    assert_eq!(
+        cfg.rig.shown_parts.get(&model.slug),
+        Some(&vec!["santa_hat".to_owned()])
+    );
+    assert_eq!(
+        cfg.rig.hidden_parts.get(&model.slug),
+        Some(&vec!["body".to_owned()])
+    );
+
+    let restored = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    assert!(
+        restored
+            .parts
+            .iter()
+            .find(|p| p.spec.id == "santa_hat")
+            .expect("santa_hat")
+            .visible
+    );
+    assert!(
+        !restored
+            .parts
+            .iter()
+            .find(|p| p.spec.id == "body")
+            .expect("body")
+            .visible
+    );
+
+    // Resetting returns parts to their model.yaml defaults and clears persisted overrides.
+    sim.reset_params();
+    cfg.rig.capture_from_sim(&sim, &model.slug);
+    assert!(!cfg.rig.shown_parts.contains_key(&model.slug));
+    assert!(!cfg.rig.hidden_parts.contains_key(&model.slug));
+
+    // Verify REST API exposes optional=true and defaults visible=false until selected.
+    let worker = spawn_headless_worker(model, AppConfig::default());
+    let ctx = ApiContext {
+        version: "0.1.0".to_owned(),
+        headless: true,
+        model_summary: worker.model_summary,
+        characters: worker.characters,
+        search_roots: worker.search_roots,
+        snapshot: worker.snapshot,
+        cmd_tx: worker.cmd_tx,
+        notifier: Arc::new(NoopNotifier),
+        auth_token: None,
+        cors_enabled: false,
+    };
+    let router = build_router(ctx);
+
+    let (st, model_json) = send_req(&router, Method::GET, "/api/v1/model", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    let model_hat = model_json["parts"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|p| p["id"] == "santa_hat"))
+        .expect("santa_hat in model");
+    assert_eq!(model_hat["optional"], true);
+
+    let (st, state_json) = send_req(&router, Method::GET, "/api/v1/state", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    let state_hat = state_json["parts"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|p| p["id"] == "santa_hat"))
+        .expect("santa_hat in state");
+    assert_eq!(state_hat["optional"], true);
+    assert_eq!(state_hat["visible"], false);
+
+    let (st, patch_resp) = send_req(
+        &router,
+        Method::PATCH,
+        "/api/v1/parts/santa_hat",
+        Some(json!({ "visible": true })),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(patch_resp["visible"], true);
+
+    let (st, after_state) = send_req(&router, Method::GET, "/api/v1/state", None, None).await;
+    assert_eq!(st, StatusCode::OK);
+    let after_hat = after_state["parts"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|p| p["id"] == "santa_hat"))
+        .expect("santa_hat after equip");
+    assert_eq!(after_hat["visible"], true);
 
     worker.stop_flag.store(true, Ordering::SeqCst);
     let _ = worker.handle.join();

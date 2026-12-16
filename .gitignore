@@ -8,4 +8,7 @@ skills/*/scripts/node_modules/
 .env
 _ref/
 work/
-rs-homin-bob/
+assets/characters/*
+__MACOSX/
+_orig.webp
+.DS_Store

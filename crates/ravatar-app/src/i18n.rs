@@ -99,10 +99,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "ov_group_display") => "表示・スタイル",
         (Lang::Zh, "ov_group_display") => "显示与样式",
 
-        (Lang::Ko, "ov_group_input") => "입력 · 상호작용",
-        (Lang::En, "ov_group_input") => "Input & Interaction",
-        (Lang::Ja, "ov_group_input") => "入力・操作",
-        (Lang::Zh, "ov_group_input") => "输入与交互",
+        (Lang::Ko, "ov_group_input") => "아바타 창 입력",
+        (Lang::En, "ov_group_input") => "Avatar Window Input",
+        (Lang::Ja, "ov_group_input") => "アバターウィンドウ入力",
+        (Lang::Zh, "ov_group_input") => "虚拟形象窗口输入",
 
         (Lang::Ko, "sec_expr") => "표정",
         (Lang::En, "sec_expr") => "Expressions",
@@ -289,15 +289,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "tray_open_panel") => "設定 / コントロールを開く…",
         (Lang::Zh, "tray_open_panel") => "打开设置 / 控制面板…",
 
-        (Lang::Ko, "tray_copy_api") => "REST API URL 복사",
-        (Lang::En, "tray_copy_api") => "Copy REST API URL",
-        (Lang::Ja, "tray_copy_api") => "REST API URLをコピー",
-        (Lang::Zh, "tray_copy_api") => "复制 REST API 地址",
-
-        (Lang::Ko, "tray_copy_grpc") => "gRPC 주소 복사",
-        (Lang::En, "tray_copy_grpc") => "Copy gRPC Address",
-        (Lang::Ja, "tray_copy_grpc") => "gRPCアドレスをコピー",
-        (Lang::Zh, "tray_copy_grpc") => "复制 gRPC 地址",
+        (Lang::Ko, "tray_characters") => "캐릭터",
+        (Lang::En, "tray_characters") => "Characters",
+        (Lang::Ja, "tray_characters") => "キャラクター",
+        (Lang::Zh, "tray_characters") => "角色",
 
         (Lang::Ko, "grpc_disabled") => "gRPC API: 비활성화됨",
         (Lang::En, "grpc_disabled") => "gRPC API: disabled",
@@ -635,6 +630,16 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "parts_visible_summary") => "表示中のレイヤー",
         (Lang::Zh, "parts_visible_summary") => "可见图层",
 
+        (Lang::Ko, "parts_optional_group") => "선택 파츠",
+        (Lang::En, "parts_optional_group") => "Optional Parts",
+        (Lang::Ja, "parts_optional_group") => "オプションパーツ",
+        (Lang::Zh, "parts_optional_group") => "可选部件",
+
+        (Lang::Ko, "parts_base_group") => "기본 레이어",
+        (Lang::En, "parts_base_group") => "Base Layers",
+        (Lang::Ja, "parts_base_group") => "基本レイヤー",
+        (Lang::Zh, "parts_base_group") => "基础图层",
+
         (Lang::Ko, "no_characters_found") => "검색된 캐릭터가 없습니다",
         (Lang::En, "no_characters_found") => "No characters discovered",
         (Lang::Ja, "no_characters_found") => "キャラクターが見つかりません",
@@ -934,8 +939,7 @@ mod tests {
             "tab_controls",
             "tab_settings",
             "tray_open_panel",
-            "tray_copy_api",
-            "tray_copy_grpc",
+            "tray_characters",
             "grpc_disabled",
             "tray_quit",
             "sec_startup",
@@ -999,6 +1003,8 @@ mod tests {
             "theme_light",
             "theme_system",
             "parts_visible_summary",
+            "parts_optional_group",
+            "parts_base_group",
             "no_characters_found",
             "reset_all",
         ];

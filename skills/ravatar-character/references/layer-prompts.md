@@ -144,14 +144,14 @@ Every transparent-layer prompt starts with an alignment guard (`GUARD`) prepende
 | `cutout` | both | transparent extraction | full canvas | Whole-character silhouette, used only to clip other layers; never exported |
 | `back_hair` | both | transparent extraction + completion | full canvas | Hair behind head, amodally filled behind face and neck |
 | `body` | both | transparent extraction + completion | full canvas | Body; neck extended ~7–8% (~1/3 head height) as a smooth lineless shaded neck plug with zero chin cutout/outline (guarded in `clean`, checked by `A9`) |
-| `head_base` | both | transparent extraction + completion | head crop | Bare head without eyes/brows/mouth/bangs |
-| `eye_white` | both | transparent extraction | head crop | Sclera and lashes; used by Ravatar's `part.wgsl` as the iris alpha/luma mask |
+| `head_base` | both | transparent extraction + completion | head crop | Bare head without eyes/brows/mouth/bangs (preserves blush & subtle eyelid shading) |
+| `eye_white` | both | transparent extraction | head crop | Neutral sclera, dark lashes & eyelid crease only (zero bright eyeshadow/skin; guarded in `clean`, checked by `A10`; used by `part.wgsl` as the iris mask) |
 | `iris` | both | transparent extraction + completion | head crop | Irises completed as full ovals |
 | `eyes_closed` | standard | full-image edit → difference cut | head crop | Closed-eye patch |
 | `brows` | standard | transparent extraction + completion | head crop | Eyebrows, completed behind bangs (drawn twice in Ravatar: z=45 and 50% over front hair) |
 | `nose` | optional | transparent extraction | head crop | Separate nose layer with foreground parallax (`depth: 0.62`) |
 | `mouth_closed` | both | transparent extraction | head crop | Closed mouth; also anchors `mouth_open` edit-cut |
-| `mouth_open` | standard | full-image edit → difference cut | head crop | Open-mouth patch |
+| `mouth_open` | standard | full-image edit → difference cut | head crop | Open-mouth patch clamped below `nose` with stray islands stripped (`clean` guard, checked by `A7`) |
 | `front_hair` | both | transparent extraction | full canvas | Bangs, crown and side locks in front of face |
 
 **Transparent extraction**: `background: transparent` asks Nano Banana 3 for native RGBA. If an image comes

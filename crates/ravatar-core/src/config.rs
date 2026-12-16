@@ -84,6 +84,8 @@ pub struct RigConfig {
     pub manual: BTreeMap<ParamKey, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hidden_parts: BTreeMap<String, Vec<String>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shown_parts: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for RigConfig {
@@ -98,6 +100,7 @@ impl Default for RigConfig {
             pins: BTreeMap::new(),
             manual: BTreeMap::new(),
             hidden_parts: BTreeMap::new(),
+            shown_parts: BTreeMap::new(),
         }
     }
 }
@@ -157,24 +160,29 @@ impl RigConfig {
             }
         }
 
-        self.apply_hidden_parts(sim, character_slug);
+        self.apply_part_visibility(sim, character_slug);
     }
 
-    /// Applies only the persisted hidden-part list for `character_slug`.
-    pub fn apply_hidden_parts(&self, sim: &mut RigSimulation, character_slug: &str) {
+    /// Applies persisted hidden and optional-shown part overrides for `character_slug`.
+    pub fn apply_part_visibility(&self, sim: &mut RigSimulation, character_slug: &str) {
         if let Some(ids) = self.hidden_parts.get(character_slug) {
             for id in ids {
                 let _ = sim.set_part_visible(id, false);
             }
         }
+        if let Some(ids) = self.shown_parts.get(character_slug) {
+            for id in ids {
+                let _ = sim.set_part_visible(id, true);
+            }
+        }
     }
 
-    /// Captures hidden part IDs for `character_slug` from `sim`.
-    pub fn capture_hidden_parts(&mut self, sim: &RigSimulation, character_slug: &str) {
+    /// Captures non-default hidden and optional-shown part IDs for `character_slug` from `sim`.
+    pub fn capture_part_visibility(&mut self, sim: &RigSimulation, character_slug: &str) {
         let mut hidden: Vec<String> = sim
             .parts
             .iter()
-            .filter(|p| !p.visible)
+            .filter(|p| !p.spec.optional && !p.visible)
             .map(|p| p.spec.id.clone())
             .collect();
         hidden.sort();
@@ -183,9 +191,22 @@ impl RigConfig {
         } else {
             self.hidden_parts.insert(character_slug.to_owned(), hidden);
         }
+
+        let mut shown: Vec<String> = sim
+            .parts
+            .iter()
+            .filter(|p| p.spec.optional && p.visible)
+            .map(|p| p.spec.id.clone())
+            .collect();
+        shown.sort();
+        if shown.is_empty() {
+            self.shown_parts.remove(character_slug);
+        } else {
+            self.shown_parts.insert(character_slug.to_owned(), shown);
+        }
     }
 
-    /// Captures all persistent rig controls and per-character hidden parts from `sim`.
+    /// Captures all persistent rig controls and per-character part visibility from `sim`.
     pub fn capture_from_sim(&mut self, sim: &RigSimulation, character_slug: &str) {
         self.mode = sim.mode;
         self.expr = sim.expr;
@@ -195,7 +216,7 @@ impl RigConfig {
         self.layers = sim.explode_target > 0.5;
         self.pins = sim.pins.clone();
         self.manual = sim.manual.clone();
-        self.capture_hidden_parts(sim, character_slug);
+        self.capture_part_visibility(sim, character_slug);
     }
 }
 
@@ -248,10 +269,10 @@ impl Default for AppConfig {
     }
 }
 
-/// Returns the platform-appropriate default `config.json` path (`io.ravatar.ravatar`).
+/// Returns the platform-appropriate default `config.json` path (`dev.homin.ravatar`).
 #[must_use]
 pub fn default_config_path() -> Option<PathBuf> {
-    ProjectDirs::from("io", "ravatar", "ravatar").map(|dirs| dirs.config_dir().join("config.json"))
+    ProjectDirs::from("dev", "homin", "ravatar").map(|dirs| dirs.config_dir().join("config.json"))
 }
 
 impl AppConfig {

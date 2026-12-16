@@ -6613,7 +6613,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-app"
-version = "0.2.2"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -6642,7 +6642,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-core"
-version = "0.2.2"
+version = "0.3.1"
 dependencies = [
  "axum",
  "crossbeam-channel",
@@ -6669,7 +6669,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-rig"
-version = "0.2.2"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",

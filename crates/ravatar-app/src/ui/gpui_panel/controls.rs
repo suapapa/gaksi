@@ -759,6 +759,44 @@ impl PartsView {
     }
 }
 
+fn render_part_row(
+    ix: usize,
+    part: ravatar_core::PartVisibilitySnapshot,
+    lang: crate::i18n::Lang,
+    store: &Entity<PanelStore>,
+) -> SettingRow {
+    let label = part
+        .label
+        .as_ref()
+        .and_then(|l| l.pick(lang.code()))
+        .unwrap_or_else(|| role_label(lang, &part.role))
+        .to_owned();
+    let dims = format!(
+        "{}×{}",
+        part.crop.w.round() as i32,
+        part.crop.h.round() as i32
+    );
+    let part_id = part.id.clone();
+    let st_handle = store.clone();
+
+    SettingRow::new(label).caption(dims).control(
+        Switch::new(("part-vis", ix))
+            .small()
+            .checked(part.visible)
+            .on_change(move |&visible, _, cx| {
+                st_handle.update(cx, |s, _| {
+                    if let Some(p) = s.state.snapshot.parts.iter_mut().find(|p| p.id == part_id) {
+                        p.visible = visible;
+                    }
+                    s.send_command(RigCommand::SetPartVisible {
+                        part_id: part_id.clone(),
+                        visible,
+                    });
+                });
+            }),
+    )
+}
+
 impl Render for PartsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let st = self.store.read(cx);
@@ -771,55 +809,50 @@ impl Render for PartsView {
             tr(lang, "parts_visible_summary")
         );
         let store = self.store.clone();
+        let has_optional = parts.iter().any(|p| p.optional);
 
-        v_flex()
-            .w_full()
-            .gap_4()
-            .child(
-                SectionHeader::new(tr(lang, "g_parts"))
-                    .right(StatusPill::new(PillTone::Muted, summary_text)),
-            )
-            .child(
-                SettingsCard::new().children(parts.into_iter().rev().enumerate().map(
-                    |(ix, part)| {
-                        let label = part
-                            .label
-                            .as_ref()
-                            .and_then(|l| l.pick(lang.code()))
-                            .unwrap_or_else(|| role_label(lang, &part.role))
-                            .to_owned();
-                        let dims = format!(
-                            "{}×{}",
-                            part.crop.w.round() as i32,
-                            part.crop.h.round() as i32
-                        );
-                        let part_id = part.id.clone();
-                        let st_handle = store.clone();
+        let mut root = v_flex().w_full().gap_4().child(
+            SectionHeader::new(tr(lang, "g_parts"))
+                .right(StatusPill::new(PillTone::Muted, summary_text)),
+        );
 
-                        SettingRow::new(label).caption(dims).control(
-                            Switch::new(("part-vis", ix))
-                                .small()
-                                .checked(part.visible)
-                                .on_change(move |&visible, _, cx| {
-                                    st_handle.update(cx, |s, _| {
-                                        if let Some(p) = s
-                                            .state
-                                            .snapshot
-                                            .parts
-                                            .iter_mut()
-                                            .find(|p| p.id == part_id)
-                                        {
-                                            p.visible = visible;
-                                        }
-                                        s.send_command(RigCommand::SetPartVisible {
-                                            part_id: part_id.clone(),
-                                            visible,
-                                        });
-                                    });
-                                }),
-                        )
-                    },
-                )),
-            )
+        if has_optional {
+            let mut optional_rows = Vec::new();
+            let mut base_rows = Vec::new();
+            for (ix, part) in parts.into_iter().rev().enumerate() {
+                let is_optional = part.optional;
+                let row = render_part_row(ix, part, lang, &store);
+                if is_optional {
+                    optional_rows.push(row);
+                } else {
+                    base_rows.push(row);
+                }
+            }
+            root = root
+                .child(
+                    SettingsCard::new()
+                        .title(tr(lang, "parts_optional_group"))
+                        .children(optional_rows),
+                )
+                .when(!base_rows.is_empty(), |this| {
+                    this.child(
+                        SettingsCard::new()
+                            .title(tr(lang, "parts_base_group"))
+                            .children(base_rows),
+                    )
+                });
+        } else {
+            root = root.child(
+                SettingsCard::new().children(
+                    parts
+                        .into_iter()
+                        .rev()
+                        .enumerate()
+                        .map(|(ix, part)| render_part_row(ix, part, lang, &store)),
+                ),
+            );
+        }
+
+        root
     }
 }

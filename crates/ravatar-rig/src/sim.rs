@@ -673,7 +673,7 @@ impl RigSimulation {
         self.expr = ExpressionId::Normal;
         self.mode = RigMode::Follow;
         for p in &mut self.parts {
-            p.visible = true;
+            p.visible = !p.spec.optional;
         }
     }
 }

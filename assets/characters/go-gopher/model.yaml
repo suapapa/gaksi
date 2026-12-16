@@ -173,6 +173,7 @@ parts:
       h: 260
     src: parts/mouth_open.webp
   - id: scarf
+    optional: true
     role: accessory_body
     z: 25
     rest: true
@@ -188,6 +189,7 @@ parts:
       h: 542
     src: parts/scarf.webp
   - id: santa_hat
+    optional: true
     role: accessory_head
     z: 65
     rest: true

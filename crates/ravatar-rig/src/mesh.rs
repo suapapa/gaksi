@@ -92,6 +92,8 @@ pub fn build_part_mesh(spec: PartSpec) -> PartMesh {
         Spring::new(k * jitter, c)
     });
 
+    let visible = !spec.optional;
+
     PartMesh {
         spec,
         cols,
@@ -104,6 +106,6 @@ pub fn build_part_mesh(spec: PartSpec) -> PartMesh {
         len,
         phase,
         spring,
-        visible: true,
+        visible,
     }
 }

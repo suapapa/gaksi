@@ -68,7 +68,7 @@ Dependency order is strictly acyclic: **`ravatar-rig` <- `ravatar-core` <- `rava
   - `Arc<RwLock<RigSnapshot>>` updated at the end of each simulation tick (or synchronously inside `--headless` loop) so `GET /api/v1/state` is lock-fast and non-blocking.
   - Wakes the GUI event loop immediately on external API commands via a generic callback / `Notifier` trait wrapping `EventLoopProxy<AppEvent>`.
 - **Tokio + `axum` REST Server**: Dedicated Tokio multi-thread (2 workers) runtime owned by `CoreRuntime`, independent of the `winit` main thread.
-- **Persistence**: Atomic write (`.json.tmp` -> rename) to `directories::ProjectDirs::from("io", "ravatar", "ravatar")/config.json`.
+- **Persistence**: Atomic write (`.json.tmp` -> rename) to `directories::ProjectDirs::from("dev", "homin", "ravatar")/config.json`.
 
 ### 2.3 `crates/ravatar-app`
 - Binary crate (`ravatar`).
@@ -100,7 +100,8 @@ assets/characters/go-gopher/
 
 ### `model.yaml` Contract
 - `width: 1752`, `height: 2336`, `schema: "ravatar-character/v1"`.
-- `parts[]`: each item contains `{ id, role, z, rest, crop: { x, y, w, h }, src: "parts/<id>.webp", depth?, swing?, label? }`.
+- `parts[]`: each item contains `{ id, role, z, rest, crop: { x, y, w, h }, src: "parts/<id>.webp", depth?, swing?, label?, optional? }`.
+  - `optional` (`bool`, default `false`): when `true`, the part starts unequipped (`visible: false`) until explicitly enabled by the user.
 - `src` uses **relative file paths** (`parts/<id>.webp`), never embedded `data:image/...` URIs.
 - **Multi-character discovery**: On startup, scan `assets/characters/` (and optional user data dir `characters/`) for character directories containing `model.yaml` or `.zip` archives of a character folder, making character switching clean in future waves.
 
@@ -322,7 +323,7 @@ When `open` (`0.0..=1.0`) is supplied with optional `form` (`-1.0..=1.0`) and `t
 ## 8. Persistence & CLI
 
 ### 8.1 Config (`config.json`)
-Stored at `directories::ProjectDirs::from("io", "ravatar", "ravatar").config_dir().join("config.json")` via atomic temp-file + rename:
+Stored at `directories::ProjectDirs::from("dev", "homin", "ravatar").config_dir().join("config.json")` via atomic temp-file + rename:
 - `character_dir`: path to active character directory or `.zip` package (defaults to `assets/characters/go-gopher`)
 - `language`: `"ko"` | `"en"` | `"ja"` | `"zh"` (default `"ko"`)
 - `window`: `{ x, y, width, height, transparent_overlay, click_through, always_on_top, visible, global_cursor, bg }`

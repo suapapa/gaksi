@@ -262,6 +262,7 @@ fn state_from(snapshot: &RigSnapshot) -> State {
                 visible: part.visible,
                 crop: Some(rect(part.crop)),
                 label: part.label.as_ref().map(localized),
+                optional: part.optional,
             })
             .collect(),
         fps: snapshot.fps,
@@ -328,6 +329,7 @@ fn model_from(summary: &ModelSummary) -> Model {
                 z: part.z,
                 crop: Some(rect(part.crop)),
                 label: part.label.as_ref().map(localized),
+                optional: part.optional,
             })
             .collect(),
     }

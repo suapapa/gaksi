@@ -137,6 +137,7 @@ message PartVisibility {
   bool visible = 4;
   Rect crop = 5;
   LocalizedText label = 6;
+  bool optional = 7;
 }
 
 message State {
@@ -168,6 +169,7 @@ message PartSummary {
   double z = 3;
   Rect crop = 4;
   LocalizedText label = 5;
+  bool optional = 6;
 }
 
 message ModelMeta {

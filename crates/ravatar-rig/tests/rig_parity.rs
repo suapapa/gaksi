@@ -309,3 +309,50 @@ fn reset_params_clears_all_persisted_controls() {
     assert!(sim.manual.is_empty());
     assert!(sim.parts.iter().all(|p| p.visible));
 }
+
+#[test]
+fn optional_parts_default_hidden_until_selected_and_reset_restores_default() {
+    let mut model = load_gopher_model();
+    for part in &mut model.parts {
+        if part.id == "santa_hat" {
+            part.optional = true;
+        }
+    }
+
+    let mut sim = RigSimulation::from_model(&model);
+    let hat = sim
+        .parts
+        .iter()
+        .find(|p| p.spec.id == "santa_hat")
+        .expect("santa_hat part");
+    assert!(hat.spec.optional);
+    assert!(!hat.visible);
+    assert!(
+        sim.parts
+            .iter()
+            .filter(|p| p.spec.id != "santa_hat")
+            .all(|p| !p.spec.optional && p.visible)
+    );
+
+    assert!(sim.set_part_visible("santa_hat", true));
+    let hat = sim
+        .parts
+        .iter()
+        .find(|p| p.spec.id == "santa_hat")
+        .expect("santa_hat part");
+    assert!(hat.visible);
+
+    sim.reset_params();
+    let hat = sim
+        .parts
+        .iter()
+        .find(|p| p.spec.id == "santa_hat")
+        .expect("santa_hat part");
+    assert!(!hat.visible);
+    assert!(
+        sim.parts
+            .iter()
+            .filter(|p| p.spec.id != "santa_hat")
+            .all(|p| p.visible)
+    );
+}

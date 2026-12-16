@@ -1,6 +1,6 @@
 APP_NAME           ?= Ravatar
 BIN_NAME           ?= ravatar
-BUNDLE_ID          ?= io.ravatar.ravatar
+BUNDLE_ID          ?= dev.homin.ravatar
 BUNDLED_CHARACTERS ?= go-gopher
 VERSION            ?= $(shell awk -F'"' '/^version = / { print $$2; exit }' Cargo.toml)
 ARCH               ?= $(shell uname -m)

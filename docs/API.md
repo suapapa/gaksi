@@ -30,7 +30,7 @@ Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON
 
 ### `config.json` 설정
 
-macOS에서는 기본 설정 파일이 `~/Library/Application Support/io.ravatar.ravatar/config.json`에 저장됩니다.
+macOS에서는 기본 설정 파일이 `~/Library/Application Support/dev.homin.ravatar/config.json`에 저장됩니다.
 
 ```json
 {
@@ -405,7 +405,7 @@ curl -s -X PATCH http://127.0.0.1:7780/api/v1/toggles \
 
 ### `PATCH /api/v1/parts/{id}`
 
-개별 파츠 레이어의 표시 여부를 전환합니다. 존재하지 않는 ID를 지정하면 `404 Not Found` (`unknown_part`)를 반환합니다.
+개별 파츠 레이어의 표시(장착) 여부를 전환합니다. `model.yaml`에서 `optional: true`(기본값 `false`)로 지정된 파츠는 초기 상태에서 숨겨져(`visible: false`) 있으며, 사용자가 선택해 `{"visible": true}`로 전환했을 때만 표시됩니다. 존재하지 않는 ID를 지정하면 `404 Not Found` (`unknown_part`)를 반환합니다.
 
 `go-gopher` 기본 파츠 ID (z 순서):
 `body`, `scarf`, `head_base`, `eye_white`, `iris`, `eyes_closed`, `mouth_open`, `mouth_closed`, `nose`, `santa_hat`

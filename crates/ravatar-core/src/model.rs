@@ -203,10 +203,10 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
     entries
 }
 
-/// Returns the platform-appropriate user characters directory (`io.ravatar.ravatar/characters`).
+/// Returns the platform-appropriate user characters directory (`dev.homin.ravatar/characters`).
 #[must_use]
 pub fn default_user_characters_dir() -> Option<PathBuf> {
-    directories::ProjectDirs::from("io", "ravatar", "ravatar")
+    directories::ProjectDirs::from("dev", "homin", "ravatar")
         .map(|proj| proj.data_dir().join("characters"))
 }
 

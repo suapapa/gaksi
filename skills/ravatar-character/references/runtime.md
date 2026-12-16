@@ -50,6 +50,7 @@ tuning: { headTurn: 1, hairSwing: 1, breath: 1 }
 ```
 
 - `L` / `R` mean **screen left and right**, not the character's anatomical left and right.
+- `optional` (`bool`, default `false`) on a `parts[]` entry starts that layer unequipped (`visible: false`) until the user enables it in the Parts panel or via REST/gRPC.
 - `src` must be a safe relative path (`parts/<id>.webp`); `data:` URIs, `..` traversal, and `\` are rejected.
 - `master.png` should match `model.width × model.height` so `ravatar-core` crops the exact `landmarks.head`
   region for the macOS menu bar tray icon (`44×44` RGBA).

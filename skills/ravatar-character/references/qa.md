@@ -6,6 +6,7 @@
 - Ravatar package validation (V1–V4)
 - Native WebGPU & REST API QA (R1–R5 + headless)
 - Neck & jawline review
+- Gaze & eyeshadow review
 - Speech review
 - Directory layouts
 
@@ -22,9 +23,10 @@
 | A4 | Irises: height/width ≥ 0.9, sizes within 20% | true | false | two irises not found |
 | A5 | Both eyes inside head, level within 0.8% of canvas height | true | 0.8 to 2% | > 2% or outside head |
 | A6 | Mouth below eyes, horizontally centred | true | – | false |
-| A7 | Open-mouth patch centred on closed mouth | < 8% of head width | ≥ 8% | – |
+| A7 | Open-mouth patch centred horizontally, vertical rig anchor (`y + 0.25h`) aligned to `mouth`, zero nose overlap, no stray islands | centre `< 8%` head.w, `\|anchorDelta\| <= 2.8%` head.h, `noseOverlapPx = 0`, 1 component | centre `>= 8%`, `\|anchorDelta\| > 2.8%`, or `> 1` component | `noseOverlapPx > 0`, stray pixels above mouth, or `anchorDelta` `< -4.5%` / `> 6%` |
 | A8 | Calibration problems (`eye_white`/`iris` missing, etc.) | none | – | any |
 | A9 | Neck plug height (`minAboveJaw / head.h`) & clean jaw seam (`darkJawFrac`, `brightAboveFrac`) | `≥ 14%` & clean (`dark < 12%`, `bright < 25%`) | `8–14%` or mild seam (`dark ≥ 12%` / `bright ≥ 25%`) | `< 8%` (V-cutout/too low) or `dark ≥ 30%` / `bright ≥ 50%` |
+| A10 | `eye_white` iris mask has no bright eyeshadow/skin leak (`farLeakRatio`, `farLeakPx`) | `< 4%` & `< 120 px` | `4–12%` or `>= 120 px` | `≥ 12%` |
 
 Measured healthy baseline: A3 `1`–`8` per layer; re-composite mean diff (`sheet`) `1`–`2.5` out of `255`;
 holes `0.2%`–`0.9%`.
@@ -46,6 +48,8 @@ holes `0.2%`–`0.9%`.
 | `master.png` has bangs over eyes, hands by face, turned torso | Master prompt too loose | Regenerate `master.png` in step 1 before splitting |
 | `body` has V-shaped chin cutout or neck plug too low (`A9` WARN/FATAL) | Model trimmed neck along chin contour | `clean` auto-extends and smooths the neck plug by default; verify `sheets/layers-breakdown.jpg` or move raw `body.png` to `layers/rejected/` and regenerate `body` |
 | Double chin line visible when looking up / tilting (`A9` FATAL) | Residual chin outline or bright face skin left inside `body` neck plug | `clean` strips residual chin seams and bright face skin inside the plug; if still visible in `R2b-tilt.jpg`, regenerate `body` and rerun from `clean` |
+| `mouth_open` includes nostrils / doubled nostrils or mouth corners bob vertically (`A7` WARN/FATAL) | Edit-cut ellipse captured nostril/philtrum diff or stray islands pulled `mouthOpen.y` upward, shifting Ravatar's `y + 0.25h` rig anchor above the corners | `clean` (and `repair --only mouth_open` on built packages) clamps the edit-cut below `nose` and drops disconnected islands; recalibrate/rebuild if testing from `clean` |
+| Iris shows over eyeshadow or under-eye skin on downward/upward gaze (`A10` WARN/FATAL) | `eye_white` retained bright warm eyeshadow/aegyo-sal (`luma > 0.45`), which `part.wgsl` treats as open sclera mask | `clean` (and `repair --only eye_white` on built packages) strips bright non-sclera pixels from `eye_white` and transfers soft shading to `head_base` |
 
 ## Ravatar package validation (`validate`)
 
@@ -122,21 +126,32 @@ bottom row (`az ±15° / ay 1`) of `qa/R2b-tilt.jpg`:
    column (e.g., damaged collar), archive `layers/raw/body.png` to `layers/rejected/`, regenerate `body`, and
    rerun from `clean`.
 
+## Gaze & eyeshadow review
+
+Inspect `qa/R3-gaze.jpg` (`gaze 0,-1` downward and `gaze 0,1` upward) and `qa/R2-turn-matrix.jpg`:
+
+1. **Zero iris leak outside sclera**: the iris must stay cleanly tucked behind the upper and lower lash lines with no brown/colored iris pixels bleeding over peach eyeshadow, under-eye aegyo-sal, or eyelid crease gaps.
+2. **Intact lashes and crease**: dark lashes and eyelid creases (`luma <= 0.43`) remain crisp on `eye_white`, while any transferred soft eyeshadow blends smoothly onto `head_base` with no visible ring edge during `ax = ±1` head turns.
+3. For an existing packaged character, run `node $P repair --dir <character-dir> --only eye_white,eye_socket`, then re-run `validate` and `qa_ravatar.mjs`. If head turns still flash pale flesh in the vacated eye sockets, re-run with `--only eye_socket` (soft lid wash on `head_base`).
+
 ## Speech review
 
 Read the fixed-pose sheet forward and backward through `mOpen` values 0, 0.02, 0.12,
 0.25, 0.5 and 1. Compare each corner separately against the nose and cheeks. Allow
-gradual widening and downward opening. Check especially for a jump at the first
-visible opening or two lip lines during blending. A7 checks horizontal centre only.
-The centre of an open patch can naturally sit lower than the closed line.
+gradual widening and downward opening. Check especially for doubled nostrils above the
+mouth, a jump at the first visible opening (caused by stray upper pixels pulling `mouthOpen.y`
+upward and shifting the `mouthOpen.y + mouthOpen.h * 0.25` rig anchor above the corners),
+or two lip lines during blending. A7 checks horizontal centre, vertical rig-anchor alignment,
+zero nose overlap, and connected components. The centre of an open patch can naturally sit lower than the closed line.
 
-1. If the closed line differs from the master, regenerate `mouth_closed` first and
+1. If nostrils or stray pixels appear in `mouth_open`, run `clean` (or `node $P repair --dir <character-dir> --only mouth_open` on a built package) to strip pixels above the nose-clamped ceiling and drop disconnected islands, then recalibrate/validate.
+2. If the closed line differs from the master, regenerate `mouth_closed` first and
    rerun from `clean` so the edit cut uses the corrected anchor.
-2. If only the speaking mouth drifts, adjust the `mouth_open` prompt in `plan.json`
+3. If only the speaking mouth drifts, adjust the `mouth_open` prompt in `plan.json`
    with the observed direction and affected corner. Keep the original upper lip,
    corner heights and tilt. If an old plan requests 1.3x width, remove that instruction.
    If a second mouth remains visible on the bare head, regenerate `head_base` instead.
-3. Check cost and remaining budget. Archive the rejected raw layer, rerun
+4. Check cost and remaining budget. Archive the rejected raw layer, rerun
    `node --env-file=.env $P layers --plan plan.json --only mouth_open --force --budget 1.2`
    (substitute the affected ID and agreed budget), then repeat steps 4 and 5.
    Use a fresh QA directory and verify the repaired transition before delivery.

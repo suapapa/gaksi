@@ -352,11 +352,17 @@ impl RavatarApp {
             &self.win_state,
             self.fps,
         );
+        let characters = self
+            .characters
+            .read()
+            .map(|guard| guard.clone())
+            .unwrap_or_default();
         match RavatarTray::new(
             self.proxy.clone(),
             self.opts.model.tray_icon_rgba.clone(),
             &self.opts.model.slug,
             self.opts.model.spec.meta.name.clone(),
+            &characters,
             self.api_url.as_deref(),
             self.grpc_addr.as_deref(),
             &snap,
@@ -639,7 +645,11 @@ impl RavatarApp {
         self.search_roots = default_character_search_roots(Some(&self.opts.model.dir));
         let list = discover_characters_with_active(&self.search_roots, Some(&self.opts.model));
         if let Ok(mut guard) = self.characters.write() {
-            *guard = list;
+            *guard = list.clone();
+        }
+        let lang = Lang::from_code(&self.language);
+        if let Some(tray) = &mut self.tray {
+            tray.sync_characters(&list, &self.opts.model.slug, lang);
         }
         self.push_panel_full_state();
     }
@@ -654,12 +664,12 @@ impl RavatarApp {
         self.opts
             .config
             .rig
-            .capture_hidden_parts(&self.sim, &self.opts.model.slug);
+            .capture_part_visibility(&self.sim, &self.opts.model.slug);
         let mut next_sim = reset_sim_for_new_model(&self.sim, &new_model.spec);
         self.opts
             .config
             .rig
-            .apply_hidden_parts(&mut next_sim, &new_model.slug);
+            .apply_part_visibility(&mut next_sim, &new_model.slug);
         self.sim = next_sim;
         self.win_state.zoom = 1.0;
         self.win_state.pan_x = 0.0;
@@ -686,6 +696,7 @@ impl RavatarApp {
 
         let lang = Lang::from_code(&self.language);
         if let Some(tray) = &mut self.tray {
+            tray.sync_characters(&list, &self.opts.model.slug, lang);
             tray.update_character(
                 self.opts.model.tray_icon_rgba.clone(),
                 &self.opts.model.slug,
@@ -1224,16 +1235,6 @@ impl ApplicationHandler<AppEvent> for RavatarApp {
                         }
                         TrayAction::OpenPanel => {
                             self.open_control_panel(None);
-                        }
-                        TrayAction::CopyApiUrl => {
-                            if let Some(url) = self.api_url.clone() {
-                                self.copy_to_clipboard(&url);
-                            }
-                        }
-                        TrayAction::CopyGrpcAddr => {
-                            if let Some(addr) = self.grpc_addr.clone() {
-                                self.copy_to_clipboard(&addr);
-                            }
                         }
                     }
                     self.publish_snapshot();

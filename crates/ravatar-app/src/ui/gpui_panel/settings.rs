@@ -324,43 +324,22 @@ impl Render for OverlaySettingsView {
                         ),
                     )
                     .child(
-                        SettingRow::new(tr(lang, "ov_ignore_mouse_follow")).control(
-                            Switch::new("ov-ignore-mouse")
+                        SettingRow::new(tr(lang, "ov_global_cursor")).control(
+                            Switch::new("ov-global-cursor")
                                 .small()
-                                .checked(win.ignore_mouse_follow)
+                                .checked(win.global_cursor)
                                 .on_change({
                                     let s = store.clone();
                                     move |&v, _, cx| {
                                         s.read(cx).send_command(RigCommand::PatchWindow(
                                             WindowPatch {
-                                                ignore_mouse_follow: Some(v),
+                                                global_cursor: Some(v),
                                                 ..Default::default()
                                             },
                                         ));
                                     }
                                 }),
                         ),
-                    )
-                    .child(
-                        SettingRow::new(tr(lang, "ov_global_cursor"))
-                            .disabled(win.ignore_mouse_follow)
-                            .control(
-                                Switch::new("ov-global-cursor")
-                                    .small()
-                                    .disabled(win.ignore_mouse_follow)
-                                    .checked(win.global_cursor)
-                                    .on_change({
-                                        let s = store.clone();
-                                        move |&v, _, cx| {
-                                            s.read(cx).send_command(RigCommand::PatchWindow(
-                                                WindowPatch {
-                                                    global_cursor: Some(v),
-                                                    ..Default::default()
-                                                },
-                                            ));
-                                        }
-                                    }),
-                            ),
                     )
                     .child(
                         SettingRow::new(tr(lang, "ov_ignore_keyboard")).control(

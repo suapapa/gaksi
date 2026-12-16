@@ -146,15 +146,26 @@ Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - `qa/R5-layers-exploded.png`, `qa/R5-layers-exploded-wire.png`, `qa/R5-wireframe.png`
 - Headless REST API smoke test (`health`, `model`, `state`, `expression`) recorded in `qa/qa.json`
 
+- **R3-gaze**: inspect `qa/R3-gaze.jpg` (`gaze *, -1` and `gaze *, 1`) to verify that `eye_white` contains no bright eyeshadow or under-eye skin that causes the iris to bleed outside the sclera (`A10`).
+- **Automated guards in `clean`**: `clean` automatically repairs short/seamed neck plugs (`body`, `A9`), strips nostril/philtrum bleed and stray islands from `mouth_open` (`A7`), and strips bright warm eyeshadow/skin leaks from `eye_white` while transferring soft shading onto `head_base` (`A10`).
+- **Repairing existing packages**: for an already built character package (`model.yaml` + `parts/*.webp`), run `node $P repair --dir <character-dir>` to deterministically clean `mouth_open` nostrils/stray islands, extend/smooth `body` neck plugs, clean `eye_white` eyeshadow leaks, and bake a soft eyelid wash onto `head_base` under the eyes (`eye_socket`) so head-turn parallax does not flash pale flesh, then re-run `validate` and `qa_ravatar.mjs`.
+
 #### Required neck & jawline review
 
 Inspect `body` in `sheets/layers-breakdown.jpg`, the top row (`ay = 1`) of `qa/R2-turn-matrix.jpg`, and the bottom row (`az ±15° / ay 1`) of `qa/R2b-tilt.jpg` even when `A9` and automated QA pass. Verify that the neck plug extends smoothly upward behind the chin with no V-shaped cutout, no exposed top cut edge during tilt, and no residual dark chin line or bright cheek skin causing a double jawline when looking up. `clean` runs a deterministic neck-plug guard/repair automatically (disable with `--no-neck-repair` only for debugging).
+
+#### Required gaze & eyeshadow review
+
+Inspect `qa/R3-gaze.jpg` (especially `gaze 0,-1` and `gaze 0,1`) even when `A10` and automated QA pass. Because `part.wgsl` masks the iris using `eye_white` alpha (`> 0.22`) and luminance (`> 0.45`), any peach/pink eyeshadow, aegyo-sal, or bright skin left on `eye_white` causes the iris to render over the eyelid or under-eye area during downward or upward gaze. Verify that `eye_white` shows neutral white/grey sclera + dark lashes/crease only, and that `qa/R2-turn-matrix.jpg` shows smooth transferred shading on `head_base` with no sharp ring. `clean` strips eyeshadow leaks automatically (`--no-eye-repair` disables).
 
 #### Required speech review for every character with `mouth_open`
 
 Inspect `qa/R4c-speech.jpg` even when A7 and automated QA pass. Compare the closed mouth
 against the master, then follow both corners and the upper lip as the mouth opens and closes.
-Reject sudden shifts, changes in smile or tilt, doubled outlines and jaw jumps. Follow the
+Verify there are no doubled nostrils or stray lip islands above the mouth: any stray pixels above
+the upper lip pull `landmarks.mouthOpen.y` upward and shift Ravatar's vertical opening anchor
+(`mouthOpen.y + mouthOpen.h * 0.25`) above the lip corners, making the corners bob vertically
+during speech. Reject sudden shifts, changes in smile or tilt, doubled outlines and jaw jumps. Follow the
 [repair procedure](references/qa.md#speech-review) and repeat QA before hand-off.
 If unresolved or blocked by the generation budget, report the issue and mark speech QA incomplete.
 
