@@ -527,6 +527,22 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "set_version") => "バージョン",
         (Lang::Zh, "set_version") => "版本",
 
+        (Lang::Ko, "character_skill_desc") => {
+            "아이디어나 그림을 바탕으로 Gemini API (예, Nano Banana 3)를 이용해 Ravatar 캐릭터를 만드는 AI 에이전트 스킬입니다."
+        }
+        (Lang::En, "character_skill_desc") => {
+            "This AI agent skill uses the Gemini API (e.g., Nano Banana 3) to turn an idea or illustration into a Ravatar character."
+        }
+        (Lang::Ja, "character_skill_desc") => {
+            "Gemini API（例：Nano Banana 3）を使ってアイデアやイラストから Ravatar キャラクターを作る AI エージェント用スキルです。"
+        }
+        (Lang::Zh, "character_skill_desc") => {
+            "这项 AI 智能体技能使用 Gemini API（例如 Nano Banana 3）将创意或插画转化为 Ravatar 角色。"
+        }
+        (Lang::Ko, "copy_install_command") => "설치 명령어 복사",
+        (Lang::En, "copy_install_command") => "Copy install command",
+        (Lang::Ja, "copy_install_command") => "インストールコマンドをコピー",
+        (Lang::Zh, "copy_install_command") => "复制安装命令",
         (Lang::Ko, "copy_addr") => "복사",
         (Lang::En, "copy_addr") => "Copy",
         (Lang::Ja, "copy_addr") => "コピー",
@@ -953,6 +969,8 @@ mod tests {
             "set_app_name",
             "set_author",
             "set_version",
+            "character_skill_desc",
+            "copy_install_command",
             "copy_addr",
             "nav_pose_mood",
             "nav_parameters",

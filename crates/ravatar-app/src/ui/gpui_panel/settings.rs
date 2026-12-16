@@ -429,12 +429,15 @@ impl SelectItem for CharacterOption {
     }
 }
 
+const INSTALL_CHARACTER_SKILL: &str = "npx skills add suapapa/ravatar --skill ravatar-character";
+
 /// Character selector, custom path loader, and user characters folder pane.
 pub struct CharacterSettingsView {
     store: Entity<PanelStore>,
     select_state: Entity<SelectState<SearchableVec<CharacterOption>>>,
     path_input: Entity<InputState>,
     last_synced_char_dir: String,
+    command_copied: bool,
     last_characters: Vec<CharacterEntry>,
     last_model_slug: String,
     last_lang: Lang,
@@ -443,6 +446,23 @@ pub struct CharacterSettingsView {
 }
 
 impl CharacterSettingsView {
+    fn copy_install_command(&mut self, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(
+            INSTALL_CHARACTER_SKILL.to_owned(),
+        ));
+        self.store.read(cx).copy_text(INSTALL_CHARACTER_SKILL);
+        self.command_copied = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(2)).await;
+            _ = this.update(cx, |view, cx| {
+                view.command_copied = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub fn new(store: Entity<PanelStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (lang, initial_dir, initial_slug, initial_chars) = {
             let st = store.read(cx);
@@ -516,6 +536,7 @@ impl CharacterSettingsView {
             select_state,
             path_input,
             last_synced_char_dir: initial_dir,
+            command_copied: false,
             last_characters: initial_chars,
             last_model_slug: initial_slug,
             last_lang: lang,
@@ -579,6 +600,7 @@ impl Render for CharacterSettingsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let st = self.store.read(cx);
         let lang = st.lang();
+        let view = cx.entity();
         let has_chars = !st.state.characters.is_empty();
         let char_error = st.state.character_error.clone();
         let user_dir = st
@@ -688,6 +710,39 @@ impl Render for CharacterSettingsView {
                     ),
                 )
             })
+            .child(
+                SettingsCard::new()
+                    .child(
+                        SettingRow::new("ravatar-character")
+                            .caption(tr(lang, "character_skill_desc"))
+                            .control(
+                                Button::new("copy-character-skill")
+                                    .small()
+                                    .outline()
+                                    .disabled(self.command_copied)
+                                    .icon(
+                                        Icon::new(if self.command_copied {
+                                            IconName::Check
+                                        } else {
+                                            IconName::Copy
+                                        })
+                                        .xsmall(),
+                                    )
+                                    .label(tr(
+                                        lang,
+                                        if self.command_copied {
+                                            "copied"
+                                        } else {
+                                            "copy_install_command"
+                                        },
+                                    ))
+                                    .on_click(move |_, _, cx| {
+                                        view.update(cx, |this, cx| this.copy_install_command(cx));
+                                    }),
+                            ),
+                    )
+                    .child(div().text_xs().child(INSTALL_CHARACTER_SKILL)),
+            )
     }
 }
 
