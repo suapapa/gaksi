@@ -11,7 +11,7 @@
 1. **Character-Only Transparent Desktop Overlay + Tray Control**: Float the animated character directly over any desktop application with zero window chrome, zero drop shadow, full alpha transparency outside the character silhouette, optional click-through, and a macOS menu bar tray icon (`tray-icon` + `muda`).
 2. **Full Web-Viewer Control Parity (Native Control Window)**: Expose every expression, motion, toggle, parameter slider (live tracking + drag-to-pin + double-click unpin), physics/wind setting, part visibility toggle, background mode, and exploded/wireframe inspection mode inside a dedicated GPUI (`gpui-kit`) master-detail window (`--ui-panel` subprocess)—keeping the avatar overlay 100% unobstructed.
 3. **Local REST API (`axum`)**: Provide a localhost-only HTTP/JSON API (`127.0.0.1:7780` by default) so external tools (TTS lip-sync, LLM agents, Stream Deck, shell scripts) can query state and drive expressions, motions, gaze, mouth openness, sliders, and window overlay flags in real time.
-4. **Verified Mathematical Parity (`rust-anything`)**: Port the deterministic deformation, spring physics, and projection math from [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) to Rust and prove equivalence via `rust-anything` (`bridge` -> `record --float-tolerance 1e-6` -> `diff` -> `gate`).
+4. **Native Deterministic 2.5D Rig Engine (`crates/ravatar-rig`)**: Originally bootstrapped from [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) via `rust-anything` in Wave 1 and now independently evolved (`ADR-010`) with unified 3D head dome morphing, 4-substep spring physics, and geometric invariant tests.
 
 ---
 

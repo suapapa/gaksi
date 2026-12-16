@@ -7,7 +7,7 @@ Guidance for coding agents working in **Ravatar** — a pure Rust, macOS-first, 
 ## Core Product Invariants
 
 1. **Terminology Discipline**: Ravatar renders a **Live2D-style desktop avatar** using **Nano Banana 3 separated layers** (`model.yaml` + cropped WebP parts). Never refer to it as official Live2D or a Cubism `.moc3` model; no Live2D Cubism SDK is used.
-2. **Exact Rig Parity**: Mathematical transforms, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and `nose` foreground parallax (`depth = 0.62`) must match [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) and the original web viewer (`../virtuber/.agents/skills/nano-banana-live2d/assets/viewer/runtime.js`).
+2. **Native 2.5D Rig Quality**: `crates/ravatar-rig` is the independent source of truth for Ravatar's 2.5D deformation, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and foreground `nose` parallax (`depth = 0.62`), and is free to evolve beyond the original `../virtuber` `runtime.js` / [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) baseline.
 3. **Read-Only Reference**: `../virtuber` is a read-only sibling repository; never modify files inside it.
 4. **Zero WebView / Zero Tauri**: Render directly via `wgpu` + `winit` (avatar overlay) and GPUI (`gpui-kit`, Control & Settings subprocess `--ui-panel`) — no Electron, Tauri, or embedded browser runtime.
 5. **Localhost-Only REST Security**: Default `axum` API bind is `127.0.0.1:7780`. Optional bearer token via `RAVATAR_API_TOKEN`. Validate every request cleanly with `400 Bad Request` JSON errors.
@@ -47,11 +47,11 @@ ravatar/
 │           ├── master.png             # Reference master illustration
 │           └── parts/*.webp           # 13 cropped RGBA WebP part textures (~406.7 KB total)
 ├── ref/
-│   └── rig-js/                        # Deterministic JS reference core extracted for rust-anything
+│   └── rig-js/                        # Archived Wave 1 deterministic JS reference core (superseded by crates/ravatar-rig)
 │       ├── package.json
 │       ├── README.md
-│       ├── rig_core.mjs               # 17 pure exported functions (no DOM/WebGL/randomness)
-│       ├── rig_core.d.ts              # Typed contracts for rust-anything bridge
+│       ├── rig_core.mjs               # Archived 17 pure exported functions (no DOM/WebGL/randomness)
+│       ├── rig_core.d.ts              # Typed contracts for archived rust-anything bridge
 │       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.yaml
 ├── crates/
 │   ├── ravatar-rig/                  # `#![forbid(unsafe_code)]` math, 4-substep springs, mesh, presets, RigSimulation
@@ -59,12 +59,12 @@ ravatar/
 │   └── ravatar-app/                  # Native `ravatar`: wgpu overlay, GPUI `--ui-panel` subprocess, tray-icon, global cursor
 └── rust/
     ├── MAP.md                         # Wave plan and status
-    ├── DECISIONS.md                   # Architecture Decision Records (ADR-001 .. ADR-009)
+    ├── DECISIONS.md                   # Architecture Decision Records (ADR-001 .. ADR-010)
     ├── GLOSSARY.md                    # JS/Viewer -> Rust domain glossary
     ├── RULES.md                       # Port & coding rules enforced across sessions
     ├── HANDOFF.md                     # Next-session kickoff instructions
     └── units/
-        └── rig-core-rs/               # rust-anything napi-rs verification crate (excluded from Cargo workspace)
+        └── rig-core-rs/               # Archived Wave 1 rust-anything napi-rs crate (excluded from Cargo workspace)
 ```
 
 Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ravatar-app`.
@@ -125,7 +125,6 @@ See [`docs/PACKAGING.md`](docs/PACKAGING.md) for signing, notarization, and Home
 ### Verification Gate
 
 ```sh
-rust-anything gate rust/units/rig-core-rs
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
@@ -143,7 +142,7 @@ For character asset pipeline & WebGPU/REST QA (`ravatar_pipeline.mjs` and `qa_ra
 | [`docs/GRPC.md`](docs/GRPC.md) | gRPC API contract, status mapping, and Go client ([`packages/go`](packages/go)) |
 | [`docs/PACKAGING.md`](docs/PACKAGING.md) | macOS `.app`/`.dmg` packaging, codesigning, notarization, icon generation, and Homebrew cask release |
 | [`rust/MAP.md`](rust/MAP.md) | Implementation wave breakdown and progress tracking |
-| [`rust/DECISIONS.md`](rust/DECISIONS.md) | Architectural choices (`ADR-001` – `ADR-009`) |
+| [`rust/DECISIONS.md`](rust/DECISIONS.md) | Architectural choices (`ADR-001` – `ADR-010`) |
 | [`rust/GLOSSARY.md`](rust/GLOSSARY.md) | Exact mapping between JS viewer concepts and Rust symbols |
 | [`rust/RULES.md`](rust/RULES.md) | Non-negotiable port invariants |
 | [`rust/HANDOFF.md`](rust/HANDOFF.md) | Exact Wave 1 startup commands |

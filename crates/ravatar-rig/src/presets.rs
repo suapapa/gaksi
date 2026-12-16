@@ -265,7 +265,7 @@ pub fn role_defaults(role: &PartRole) -> RoleDefaults {
         PartRole::Body => (28, 36),
         PartRole::BackHair => (26, 32),
         PartRole::FrontHair => (28, 28),
-        PartRole::HeadBase => (24, 24),
+        PartRole::HeadBase => (32, 32),
         PartRole::EyeWhite => (24, 8),
         PartRole::Iris => (20, 10),
         PartRole::EyesClosed => (16, 6),

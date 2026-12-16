@@ -49,7 +49,7 @@ holes `0.2%`–`0.9%`.
 | `body` has V-shaped chin cutout or neck plug too low (`A9` WARN/FATAL) | Model trimmed neck along chin contour | `clean` auto-extends and smooths the neck plug by default; verify `sheets/layers-breakdown.jpg` or move raw `body.png` to `layers/rejected/` and regenerate `body` |
 | Double chin line visible when looking up / tilting (`A9` FATAL) | Residual chin outline or bright face skin left inside `body` neck plug | `clean` strips residual chin seams and bright face skin inside the plug; if still visible in `R2b-tilt.jpg`, regenerate `body` and rerun from `clean` |
 | `mouth_open` includes nostrils / doubled nostrils or mouth corners bob vertically (`A7` WARN/FATAL) | Edit-cut ellipse captured nostril/philtrum diff or stray islands pulled `mouthOpen.y` upward, shifting Ravatar's `y + 0.25h` rig anchor above the corners | `clean` (and `repair --only mouth_open` on built packages) clamps the edit-cut below `nose` and drops disconnected islands; recalibrate/rebuild if testing from `clean` |
-| Iris shows over eyeshadow or under-eye skin on downward/upward gaze (`A10` WARN/FATAL) | `eye_white` retained bright warm eyeshadow/aegyo-sal (`luma > 0.45`), which `part.wgsl` treats as open sclera mask | `clean` (and `repair --only eye_white` on built packages) strips bright non-sclera pixels from `eye_white` and transfers soft shading to `head_base` |
+| Iris shows over eyeshadow or under-eye skin on downward/upward gaze (`A10` WARN/FATAL) | `eye_white` retained bright warm eyeshadow/aegyo-sal (`luma > 0.45`), which `part.wgsl` treats as open sclera mask | `clean` (and `repair --only eye_white` on built packages) strips bright non-sclera pixels from `eye_white` |
 
 ## Ravatar package validation (`validate`)
 
@@ -131,8 +131,8 @@ bottom row (`az ±15° / ay 1`) of `qa/R2b-tilt.jpg`:
 Inspect `qa/R3-gaze.jpg` (`gaze 0,-1` downward and `gaze 0,1` upward) and `qa/R2-turn-matrix.jpg`:
 
 1. **Zero iris leak outside sclera**: the iris must stay cleanly tucked behind the upper and lower lash lines with no brown/colored iris pixels bleeding over peach eyeshadow, under-eye aegyo-sal, or eyelid crease gaps.
-2. **Intact lashes and crease**: dark lashes and eyelid creases (`luma <= 0.43`) remain crisp on `eye_white`, while any transferred soft eyeshadow blends smoothly onto `head_base` with no visible ring edge during `ax = ±1` head turns.
-3. For an existing packaged character, run `node $P repair --dir <character-dir> --only eye_white,eye_socket`, then re-run `validate` and `qa_ravatar.mjs`. If head turns still flash pale flesh in the vacated eye sockets, re-run with `--only eye_socket` (soft lid wash on `head_base`).
+2. **Intact lashes and crease**: dark lashes and eyelid creases (`luma <= 0.43`) remain crisp on `eye_white`.
+3. For an existing packaged character, run `node $P repair --dir <character-dir> --only eye_white`, then re-run `validate` and `qa_ravatar.mjs`.
 
 ## Speech review
 

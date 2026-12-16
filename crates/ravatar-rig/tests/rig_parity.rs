@@ -3,15 +3,19 @@ use std::path::PathBuf;
 use ravatar_rig::{
     DeformFlags, DeformPhys, ExpressionId, ModelSpec, MotionId, ParamKey, PartRole, PointerInput,
     Rect, RigMode, RigParams, RigSimulation, Spring, blink_xform, body_xform, compute_iris_gaze,
-    deform_vertex, inv_blink_xform, role_defaults,
+    deform_vertex, head_xform, inv_blink_xform, role_defaults,
 };
 
-fn load_gopher_model() -> ModelSpec {
+fn load_character_model(slug: &str) -> ModelSpec {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let model_path = manifest_dir.join("../../assets/characters/go-gopher/model.yaml");
+    let model_path = manifest_dir.join(format!("../../assets/characters/{slug}/model.yaml"));
     let raw = std::fs::read_to_string(&model_path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", model_path.display()));
     serde_yaml::from_str(&raw).expect("valid model.yaml")
+}
+
+fn load_gopher_model() -> ModelSpec {
+    load_character_model("go-gopher")
 }
 
 #[test]
@@ -355,4 +359,323 @@ fn optional_parts_default_hidden_until_selected_and_reset_restores_default() {
             .filter(|p| p.spec.id != "santa_hat")
             .all(|p| p.visible)
     );
+}
+
+#[test]
+fn head_xform_rest_pose_is_identity_and_mirrored() {
+    let hc_x = 880.0;
+    let hc_y = 630.0;
+    let rx = 200.0;
+    let ry = 280.0;
+    let pv_x = 880.0;
+    let pv_y = 900.0;
+    let height = 2336.0;
+
+    for &is_head_base in &[false, true] {
+        for &depth in &[-0.5, 0.0, 0.35, 0.55, 0.62] {
+            for iv in -4..=4 {
+                for iu in -5..=5 {
+                    let x = hc_x + (iu as f64) * 0.25 * rx;
+                    let y = hc_y + (iv as f64) * 0.25 * ry;
+                    let [hx, hy] = head_xform(
+                        x,
+                        y,
+                        depth,
+                        depth < 0.0,
+                        is_head_base,
+                        height,
+                        hc_x,
+                        hc_y,
+                        rx,
+                        ry,
+                        pv_x,
+                        pv_y,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                    );
+                    assert!(
+                        (hx - x).abs() < 1e-12 && (hy - y).abs() < 1e-12,
+                        "rest pose drifted for head_base={is_head_base}, depth={depth}: ({hx}, {hy}) vs ({x}, {y})"
+                    );
+                }
+            }
+        }
+    }
+
+    for &is_head_base in &[false, true] {
+        for &depth in &[-0.5, 0.0, 0.35, 0.55, 0.62] {
+            for iv in -4..=4 {
+                for iu in 0..=5 {
+                    let du = (iu as f64) * 0.24 * rx;
+                    let y = hc_y + (iv as f64) * 0.24 * ry;
+                    let [rx_pos, ry_pos] = head_xform(
+                        hc_x + du,
+                        y,
+                        depth,
+                        false,
+                        is_head_base,
+                        height,
+                        hc_x,
+                        hc_y,
+                        rx,
+                        ry,
+                        pv_x,
+                        pv_y,
+                        0.85,
+                        0.4,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                    );
+                    let [lx_neg, ly_neg] = head_xform(
+                        hc_x - du,
+                        y,
+                        depth,
+                        false,
+                        is_head_base,
+                        height,
+                        hc_x,
+                        hc_y,
+                        rx,
+                        ry,
+                        pv_x,
+                        pv_y,
+                        -0.85,
+                        0.4,
+                        0.0,
+                        1.0,
+                        0.0,
+                        0.0,
+                    );
+                    let dx_pos = rx_pos - (hc_x + du);
+                    let dx_neg = lx_neg - (hc_x - du);
+                    assert!(
+                        (dx_pos + dx_neg).abs() < 1e-10 && (ry_pos - ly_neg).abs() < 1e-10,
+                        "mirror asymmetry at depth={depth}, du={du}: dx=({dx_pos}, {dx_neg}), y=({ry_pos}, {ly_neg})"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn head_base_jacobian_stays_strictly_positive_across_extremes() {
+    let hc_x = 880.0;
+    let hc_y = 630.0;
+    let rx = 200.0;
+    let ry = 280.0;
+    let pv_x = 880.0;
+    let pv_y = 900.0;
+    let height = 2336.0;
+    let step = 0.05;
+
+    for &(ax, ay) in &[(-1.0, 0.0), (1.0, 0.0), (1.0, 1.0), (1.0, -1.0)] {
+        for iv in -22..=22 {
+            let v = f64::from(iv) * step;
+            let y = hc_y + v * ry;
+            for iu in -26..26 {
+                let u0 = f64::from(iu) * step;
+                let u1 = f64::from(iu + 1) * step;
+                let [x0, _] = head_xform(
+                    hc_x + u0 * rx,
+                    y,
+                    0.0,
+                    false,
+                    true,
+                    height,
+                    hc_x,
+                    hc_y,
+                    rx,
+                    ry,
+                    pv_x,
+                    pv_y,
+                    ax,
+                    ay,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                );
+                let [x1, _] = head_xform(
+                    hc_x + u1 * rx,
+                    y,
+                    0.0,
+                    false,
+                    true,
+                    height,
+                    hc_x,
+                    hc_y,
+                    rx,
+                    ry,
+                    pv_x,
+                    pv_y,
+                    ax,
+                    ay,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                );
+                let d_x_du = (x1 - x0) / (step * rx);
+                assert!(
+                    d_x_du > 0.25,
+                    "dX/du folded or compressed too much ({d_x_du}) at ax={ax}, ay={ay}, u={u0}, v={v}"
+                );
+            }
+        }
+
+        for iu in -26..=26 {
+            let u = f64::from(iu) * step;
+            let x = hc_x + u * rx;
+            for iv in -22..22 {
+                let v0 = f64::from(iv) * step;
+                let v1 = f64::from(iv + 1) * step;
+                let [_, y0] = head_xform(
+                    x,
+                    hc_y + v0 * ry,
+                    0.0,
+                    false,
+                    true,
+                    height,
+                    hc_x,
+                    hc_y,
+                    rx,
+                    ry,
+                    pv_x,
+                    pv_y,
+                    ax,
+                    ay,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                );
+                let [_, y1] = head_xform(
+                    x,
+                    hc_y + v1 * ry,
+                    0.0,
+                    false,
+                    true,
+                    height,
+                    hc_x,
+                    hc_y,
+                    rx,
+                    ry,
+                    pv_x,
+                    pv_y,
+                    ax,
+                    ay,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                );
+                let d_y_dv = (y1 - y0) / (step * ry);
+                assert!(
+                    d_y_dv > 0.85,
+                    "dY/dv folded or compressed too much ({d_y_dv}) at ax={ax}, ay={ay}, u={u}, v={v0}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn face_morph_locks_eye_socket_foreshortens_far_eye_and_tracks_chin() {
+    for slug in ["rs-homin", "santa-karina"] {
+        let model = load_character_model(slug);
+        let metrics = model.metrics();
+        let eye_l = model.landmarks.eye_l.expect("eyeL landmark");
+        let eye_r = model.landmarks.eye_r.expect("eyeR landmark");
+        let nose = model.landmarks.nose.expect("nose landmark");
+
+        let hb_mesh = role_defaults(&PartRole::HeadBase);
+        assert_eq!((hb_mesh.grid_cols, hb_mesh.grid_rows), (32, 32));
+
+        let warp_point = |x: f64, y: f64, depth: f64, is_head_base: bool, ax: f64, ay: f64| {
+            head_xform(
+                x,
+                y,
+                depth,
+                false,
+                is_head_base,
+                metrics.height,
+                metrics.hc_x,
+                metrics.hc_y,
+                metrics.rx,
+                metrics.ry,
+                metrics.pv_x,
+                metrics.pv_y,
+                ax,
+                ay,
+                0.0,
+                metrics.head_turn,
+                0.0,
+                0.0,
+            )
+        };
+
+        // 1. Eye-socket lock across all extreme horizontal/vertical turns.
+        for &(ax, ay) in &[(-1.0, 0.0), (1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            for eye in [eye_l, eye_r] {
+                let ec = eye.center();
+                let [ex, ey] = warp_point(ec.x, ec.y, 0.55, false, ax, ay);
+                let [hx, hy] = warp_point(ec.x, ec.y, 0.0, true, ax, ay);
+                assert!(
+                    (ex - hx).abs() < 1.0 && (ey - hy).abs() < 1.0,
+                    "{slug} eye-socket slip at (ax={ax}, ay={ay}): eye=({ex},{ey}) vs head_base=({hx},{hy})"
+                );
+            }
+        }
+
+        // 2. Far-eye foreshortening + inside-contour clearance when looking right (ax = 1.0).
+        let er_in = warp_point(eye_r.x, eye_r.center().y, 0.55, false, 1.0, 0.0)[0];
+        let er_out = warp_point(eye_r.x + eye_r.w, eye_r.center().y, 0.55, false, 1.0, 0.0)[0];
+        let far_eye_ratio = (er_out - er_in) / eye_r.w;
+        assert!(
+            far_eye_ratio < 0.94,
+            "{slug} expected far eye foreshortening < 0.94, got {far_eye_ratio}"
+        );
+        let contour_r = warp_point(
+            metrics.hc_x + metrics.rx,
+            eye_r.center().y,
+            0.0,
+            true,
+            1.0,
+            0.0,
+        )[0];
+        assert!(
+            contour_r > er_out + 5.0,
+            "{slug} far eye outer corner ({er_out}) crowded contour ({contour_r})"
+        );
+
+        // 3. Chin tip tracks mouth closely and stays within the halved max-travel envelope.
+        let mouth_dx = warp_point(metrics.mouth_cx, metrics.mouth_cy, 0.50, false, 1.0, 0.0)[0]
+            - metrics.mouth_cx;
+        let chin_dx =
+            warp_point(metrics.hc_x, model.landmarks.neck_y, 0.0, true, 1.0, 0.0)[0] - metrics.hc_x;
+        assert!(
+            mouth_dx < metrics.rx * 0.12,
+            "{slug} expected halved max horizontal travel (< 0.12*rx), got {mouth_dx}"
+        );
+        assert!(
+            (mouth_dx - chin_dx).abs() < 6.0,
+            "{slug} chin drifted from mouth: mouth_dx={mouth_dx}, chin_dx={chin_dx}"
+        );
+
+        // 4. Nose maintains crisp foreground relief relative to underlying skin.
+        let nc = nose.center();
+        let nose_x = warp_point(nc.x, nc.y, 0.62, false, 1.0, 0.0)[0];
+        let skin_x = warp_point(nc.x, nc.y, 0.0, true, 1.0, 0.0)[0];
+        assert!(
+            nose_x - skin_x >= 2.0,
+            "{slug} nose relief too small: nose_x={nose_x}, skin_x={skin_x}"
+        );
+    }
 }

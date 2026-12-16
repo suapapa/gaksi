@@ -1351,35 +1351,10 @@ function analyzeEyeWhiteMask(eyeImg) {
   };
 }
 
-function blurFloatGrid(src, w, h, r) {
-  const tmp = new Float32Array(w * h);
-  const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let s = 0, n = 0;
-      const x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
-      for (let xx = x0; xx <= x1; xx++) { s += src[y * w + xx]; n++; }
-      tmp[y * w + x] = s / n;
-    }
-  }
-  for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
-    for (let x = 0; x < w; x++) {
-      let s = 0, n = 0;
-      for (let yy = y0; yy <= y1; yy++) { s += tmp[yy * w + x]; n++; }
-      out[y * w + x] = s / n;
-    }
-  }
-  return out;
-}
-
-function repairEyeWhiteEyeshadow(eyeImg, headImg, analysis) {
+function repairEyeWhiteEyeshadow(eyeImg, analysis) {
   const W = eyeImg.width;
   const { x: bx, y: by, w: bw, h: bh } = analysis.box;
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-  const dr = new Float32Array(bw * bh);
-  const dg = new Float32Array(bw * bh);
-  const db = new Float32Array(bw * bh);
   let removedPx = 0;
 
   for (let ly = 0; ly < bh; ly++) {
@@ -1399,7 +1374,6 @@ function repairEyeWhiteEyeshadow(eyeImg, headImg, analysis) {
       const w = Math.max(wWarm, wBright);
       if (w <= 0.01) continue;
 
-      const removedAlpha = (a / 255) * w;
       let newA = Math.round(a * (1 - w));
       if (newA < 8) newA = 0;
       if (newA === 0 && a > 40) removedPx++;
@@ -1408,224 +1382,9 @@ function repairEyeWhiteEyeshadow(eyeImg, headImg, analysis) {
       } else {
         eyeImg.data[i + 3] = newA;
       }
-      if (headImg && headImg.data[i + 3] > 200) {
-        dr[p] = (r - headImg.data[i]) * removedAlpha;
-        dg[p] = (g - headImg.data[i + 1]) * removedAlpha;
-        db[p] = (b - headImg.data[i + 2]) * removedAlpha;
-      }
-    }
-  }
-
-  if (headImg) {
-    const bR = blurFloatGrid(blurFloatGrid(dr, bw, bh, 3), bw, bh, 3);
-    const bG = blurFloatGrid(blurFloatGrid(dg, bw, bh, 3), bw, bh, 3);
-    const bB = blurFloatGrid(blurFloatGrid(db, bw, bh, 3), bw, bh, 3);
-    for (let ly = 0; ly < bh; ly++) {
-      for (let lx = 0; lx < bw; lx++) {
-        const p = ly * bw + lx;
-        const i = ((by + ly) * W + (bx + lx)) * 4;
-        if (headImg.data[i + 3] <= 200) continue;
-        headImg.data[i] = Math.max(0, Math.min(255, Math.round(headImg.data[i] + 0.75 * bR[p])));
-        headImg.data[i + 1] = Math.max(0, Math.min(255, Math.round(headImg.data[i + 1] + 0.75 * bG[p])));
-        headImg.data[i + 2] = Math.max(0, Math.min(255, Math.round(headImg.data[i + 2] + 0.75 * bB[p])));
-      }
     }
   }
   return { removedPx };
-}
-
-/**
- * Bake soft eyelid / eyeshadow wash onto head_base under (and around) eye_white.
- * When eye layers parallax during head turn, pale flesh would otherwise show in the
- * vacated eye sockets. Copies warm crease/shadow tones from eye_white and fills the
- * dilated socket region with a soft mid-lid wash — does not modify eye_white.
- */
-function bakeEyeSocketShading(headImg, eyeImg) {
-  const W = eyeImg.width, H = eyeImg.height;
-  const ewBox = alphaBBox(eyeImg, 40);
-  if (!ewBox || !headImg) return { skipped: true, reason: 'missing eye_white or head_base' };
-
-  const midX = Math.round(ewBox.x + ewBox.w / 2);
-  const eyes = [
-    alphaBBox(eyeImg, 40, 0, midX),
-    alphaBBox(eyeImg, 40, midX, W),
-  ].filter(Boolean);
-  if (eyes.length === 0) return { skipped: true, reason: 'no eye halves' };
-
-  // Sample warm/dark crease & eyeshadow colours from eye_white (non-sclera).
-  let sR = 0, sG = 0, sB = 0, sN = 0;
-  for (let y = ewBox.y; y < ewBox.y + ewBox.h; y++) {
-    for (let x = ewBox.x; x < ewBox.x + ewBox.w; x++) {
-      const i = (y * W + x) * 4;
-      const a = eyeImg.data[i + 3];
-      if (a < 60) continue;
-      const r = eyeImg.data[i], g = eyeImg.data[i + 1], b = eyeImg.data[i + 2];
-      const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      const warmth = (r - b) / 255;
-      const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-      if (luma > 0.58) continue; // skip bright sclera
-      if (luma < 0.18) continue; // skip pure lash ink
-      if (warmth < 0.04 && sat < 0.08) continue;
-      sR += r; sG += g; sB += b; sN++;
-    }
-  }
-
-  // Fallback: darkened local skin near each eye with a warm brown bias.
-  if (sN < 40) {
-    sR = 0; sG = 0; sB = 0; sN = 0;
-    for (const e of eyes) {
-      for (let y = e.y; y < e.y + Math.max(4, Math.round(e.h * 0.35)); y++) {
-        for (let x = e.x; x < e.x + e.w; x++) {
-          const i = (y * W + x) * 4;
-          if (headImg.data[i + 3] < 200) continue;
-          sR += headImg.data[i] * 0.82 + 18;
-          sG += headImg.data[i + 1] * 0.72 + 8;
-          sB += headImg.data[i + 2] * 0.62;
-          sN++;
-        }
-      }
-    }
-  }
-  if (sN === 0) return { skipped: true, reason: 'no shadow samples' };
-
-  // Estimate local face skin near the eyes so the wash stays a soft lid tone, not bruise-dark.
-  let skR = 0, skG = 0, skB = 0, skN = 0;
-  for (const e of eyes) {
-    const y0 = Math.max(0, e.y - Math.round(e.h * 0.9));
-    const y1 = Math.min(H, e.y + e.h + Math.round(e.h * 0.4));
-    const x0 = Math.max(0, e.x - Math.round(e.w * 0.35));
-    const x1 = Math.min(W, e.x + e.w + Math.round(e.w * 0.35));
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) {
-        const i = (y * W + x) * 4;
-        if (headImg.data[i + 3] < 200) continue;
-        if (eyeImg.data[i + 3] > 40) continue; // skip under the open eye
-        const r = headImg.data[i], g = headImg.data[i + 1], b = headImg.data[i + 2];
-        const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        if (luma < 0.55 || luma > 0.97) continue;
-        skR += r; skG += g; skB += b; skN++;
-      }
-    }
-  }
-  if (skN < 20) {
-    skR = 248; skG = 220; skB = 205; skN = 1;
-  }
-  skR /= skN; skG /= skN; skB /= skN;
-  // Mix crease into skin for a peach-taupe lid (enough contrast to hide flesh flash).
-  const shR = skR * 0.55 + (sR / sN) * 0.45;
-  const shG = skG * 0.55 + (sG / sN) * 0.45;
-  const shB = skB * 0.55 + (sB / sN) * 0.45;
-
-  // Coverage: eye_white + short upper-lid band, dilated for head-turn parallax.
-  const margin = Math.max(16, Math.round(Math.max(...eyes.map((e) => e.h)) * 0.38));
-  const seed = new Uint8Array(W * H);
-  for (let p = 0; p < W * H; p++) seed[p] = eyeImg.data[p * 4 + 3] > 40 ? 1 : 0;
-  for (const e of eyes) {
-    const top = Math.max(0, e.y - Math.round(e.h * 0.4));
-    const bot = e.y + Math.round(e.h * 0.55);
-    const x0 = Math.max(0, e.x - Math.round(e.w * 0.06));
-    const x1 = Math.min(W, e.x + e.w + Math.round(e.w * 0.06));
-    for (let y = top; y < bot; y++) {
-      for (let x = x0; x < x1; x++) {
-        const nx = (x - (e.x + e.w / 2)) / (e.w * 0.55);
-        const ny = (y - (e.y + e.h * 0.25)) / (e.h * 0.65);
-        if (nx * nx + ny * ny <= 1) seed[y * W + x] = 1;
-      }
-    }
-  }
-  const cover = dilate(seed, W, H, margin);
-  const coverF = new Float32Array(W * H);
-  for (let p = 0; p < W * H; p++) coverF[p] = cover[p] ? 1 : 0;
-  const soft = blurFloatGrid(blurFloatGrid(coverF, W, H, Math.max(3, Math.round(margin / 3))), W, H, Math.max(2, Math.round(margin / 4)));
-
-  // Soft crease/eyeshadow transfer from eye_white (skip sclera & ink).
-  const dR = new Float32Array(W * H);
-  const dG = new Float32Array(W * H);
-  const dB = new Float32Array(W * H);
-  for (let y = Math.max(0, ewBox.y - margin); y < Math.min(H, ewBox.y + ewBox.h + margin); y++) {
-    for (let x = Math.max(0, ewBox.x - margin); x < Math.min(W, ewBox.x + ewBox.w + margin); x++) {
-      const p = y * W + x;
-      const i = p * 4;
-      const a = eyeImg.data[i + 3];
-      if (a < 30 || headImg.data[i + 3] < 200) continue;
-      const r = eyeImg.data[i], g = eyeImg.data[i + 1], b = eyeImg.data[i + 2];
-      const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      if (luma > 0.58 || luma < 0.22) continue;
-      const warmth = (r - b) / 255;
-      if (warmth < 0.05) continue;
-      const w = (a / 255) * Math.min(1, Math.max(0, (0.58 - luma) / 0.28)) * 0.65;
-      const tR = r * 0.4 + skR * 0.6;
-      const tG = g * 0.4 + skG * 0.6;
-      const tB = b * 0.4 + skB * 0.6;
-      dR[p] = (tR - headImg.data[i]) * w;
-      dG[p] = (tG - headImg.data[i + 1]) * w;
-      dB[p] = (tB - headImg.data[i + 2]) * w;
-    }
-  }
-  const bR = blurFloatGrid(blurFloatGrid(dR, W, H, 4), W, H, 3);
-  const bG = blurFloatGrid(blurFloatGrid(dG, W, H, 4), W, H, 3);
-  const bB = blurFloatGrid(blurFloatGrid(dB, W, H, 4), W, H, 3);
-
-  let paintedPx = 0;
-  const minLuma = 0.74; // soft eyelid floor — not bruise-dark
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const p = y * W + x;
-      const wSoft = soft[p];
-      if (wSoft < 0.02) continue;
-      const i = p * 4;
-      if (headImg.data[i + 3] < 200) continue;
-
-      const hr = headImg.data[i], hg = headImg.data[i + 1], hb = headImg.data[i + 2];
-      const skinLuma = (0.299 * hr + 0.587 * hg + 0.114 * hb) / 255;
-      if (skinLuma < minLuma) continue;
-
-      let eyeBoost = 0;
-      for (const e of eyes) {
-        const cx = e.x + e.w / 2, cy = e.y + e.h * 0.42;
-        const nx = (x - cx) / (e.w * 0.6 + margin);
-        const ny = (y - cy) / (e.h * 0.72 + margin * 0.55);
-        const d = nx * nx + ny * ny;
-        if (d < 1) {
-          const radial = 1 - d;
-          const upper = Math.max(0, 1 - (y - e.y) / Math.max(1, e.h * 1.05));
-          eyeBoost = Math.max(eyeBoost, radial * (0.55 + 0.45 * upper));
-        }
-      }
-      // Darken anything brighter than a soft lid; strongest on very pale pixels.
-      const pale = Math.max(0, Math.min(1, (skinLuma - minLuma) / 0.18));
-      const wash = wSoft * Math.max(eyeBoost, 0.35 * wSoft) * (0.22 + 0.38 * pale);
-      let nr = hr, ng = hg, nb = hb;
-      if (wash > 0.01) {
-        nr = hr * (1 - wash) + shR * wash;
-        ng = hg * (1 - wash) + shG * wash;
-        nb = hb * (1 - wash) + shB * wash;
-      }
-      const t = 0.45 * wSoft;
-      if (t > 0.01) {
-        nr += t * bR[p];
-        ng += t * bG[p];
-        nb += t * bB[p];
-      }
-      nr = Math.max(0, Math.min(255, nr));
-      ng = Math.max(0, Math.min(255, ng));
-      nb = Math.max(0, Math.min(255, nb));
-      const outL = (0.299 * nr + 0.587 * ng + 0.114 * nb) / 255;
-      if (outL < minLuma && skinLuma > outL) {
-        const lift = (minLuma - outL) / Math.max(1e-6, (skinLuma - outL));
-        const k = Math.max(0, Math.min(1, lift));
-        nr = nr * (1 - k) + hr * k;
-        ng = ng * (1 - k) + hg * k;
-        nb = nb * (1 - k) + hb * k;
-      }
-      if (Math.abs(nr - hr) + Math.abs(ng - hg) + Math.abs(nb - hb) < 1.5) continue;
-      headImg.data[i] = Math.round(nr);
-      headImg.data[i + 1] = Math.round(ng);
-      headImg.data[i + 2] = Math.round(nb);
-      paintedPx++;
-    }
-  }
-  return { skipped: false, paintedPx, shadowRgb: [Math.round(shR), Math.round(shG), Math.round(shB)], margin };
 }
 
 async function cmdClean(v) {
@@ -1740,13 +1499,11 @@ async function cmdClean(v) {
   const eyeCleanP = path.join(outDir, 'eye_white.png');
   if (fs.existsSync(eyeCleanP)) {
     const eyeImg = await readRGBA(eyeCleanP);
-    const headImg = fs.existsSync(headCleanP) ? await readRGBA(headCleanP) : null;
     const eyeAnalysis = analyzeEyeWhiteMask(eyeImg);
     const eyeEntry = report.find((r) => r.id === 'eye_white');
     if (!eyeAnalysis.skipped && eyeAnalysis.needsRepair && !v['no-eye-repair']) {
-      const rep = repairEyeWhiteEyeshadow(eyeImg, headImg, eyeAnalysis);
+      const rep = repairEyeWhiteEyeshadow(eyeImg, eyeAnalysis);
       await writeRGBA(eyeCleanP, eyeImg);
-      if (headImg) await writeRGBA(headCleanP, headImg);
       const after = analyzeEyeWhiteMask(eyeImg);
       const bb = alphaBBox(eyeImg);
       if (eyeEntry) {
@@ -2460,7 +2217,7 @@ async function cmdRepair(v) {
   const pad = 6;
   const targets = v.only
     ? new Set(v.only.split(',').map((s) => s.trim()).filter(Boolean))
-    : new Set(['mouth_open', 'body', 'eye_white', 'eye_socket']);
+    : new Set(['mouth_open', 'body', 'eye_white']);
 
   const imgs = await unpackModelParts(dir, model);
   const modified = new Set();
@@ -2494,10 +2251,9 @@ async function cmdRepair(v) {
   if (targets.has('eye_white') && !v['no-eye-repair'] && imgs.eye_white) {
     const before = analyzeEyeWhiteMask(imgs.eye_white);
     if (!before.skipped && before.needsRepair) {
-      const rep = repairEyeWhiteEyeshadow(imgs.eye_white, imgs.head_base || null, before);
+      const rep = repairEyeWhiteEyeshadow(imgs.eye_white, before);
       const after = analyzeEyeWhiteMask(imgs.eye_white);
       modified.add('eye_white');
-      if (imgs.head_base) modified.add('head_base');
       const ewBox = alphaBBox(imgs.eye_white, 60);
       if (ewBox) {
         const midX = Math.round(ewBox.x + ewBox.w / 2);
@@ -2510,18 +2266,6 @@ async function cmdRepair(v) {
       console.log(`  [repair:eye_white] eyeshadow leak ${(before.farLeakRatio * 100).toFixed(1)}% (${before.farLeakPx}px) -> ${(after.farLeakRatio * 100).toFixed(1)}% (${after.farLeakPx}px), removed ${rep.removedPx}px`);
     } else {
       console.log(`  [repair:eye_white] ok (${before.skipped ? before.reason : `farLeak ${(before.farLeakRatio * 100).toFixed(2)}%`})`);
-    }
-  }
-
-  // Fill pale eye sockets on head_base so head-turn parallax does not flash flesh.
-  if ((targets.has('eye_socket') || targets.has('eye_white') || targets.has('head_base'))
-      && !v['no-socket-repair'] && imgs.eye_white && imgs.head_base) {
-    const sock = bakeEyeSocketShading(imgs.head_base, imgs.eye_white);
-    if (!sock.skipped && sock.paintedPx > 0) {
-      modified.add('head_base');
-      console.log(`  [repair:eye_socket] baked soft lid wash onto head_base (${sock.paintedPx}px, shadow rgb=${sock.shadowRgb.join(',')}, margin=${sock.margin})`);
-    } else {
-      console.log(`  [repair:eye_socket] ok (${sock.skipped ? sock.reason : 'no pale socket pixels'})`);
     }
   }
 
@@ -2611,7 +2355,7 @@ const HELP = `ravatar_pipeline.mjs <command> [flags]
   sheet     --plan <plan.json>
   build     --dir <work dir> [--out <char dir>] [--slug <name>] [--height 2336] [--quality 90]
   validate  --dir <character dir>
-  repair    --dir <character dir> [--only mouth_open,body,eye_white,eye_socket] [--no-neck-repair] [--no-mouth-repair] [--no-eye-repair] [--no-socket-repair] [--quality 90]
+  repair    --dir <character dir> [--only mouth_open,body,eye_white] [--no-neck-repair] [--no-mouth-repair] [--no-eye-repair] [--quality 90]
   cost      --ledger a.jsonl,b.jsonl  (or --dir <work dir>)
 
 API key: GEMINI_API_KEY (or GOOGLE_API_KEY), via env or --env-file=.env.`;
@@ -2629,7 +2373,6 @@ async function main() {
       master: { type: 'string' }, plan: { type: 'string' }, concurrency: { type: 'string' }, budget: { type: 'string' },
       only: { type: 'string' }, force: { type: 'boolean' }, in: { type: 'string' }, tolerance: { type: 'string' },
       'no-neck-repair': { type: 'boolean' }, 'no-mouth-repair': { type: 'boolean' }, 'no-eye-repair': { type: 'boolean' },
-      'no-socket-repair': { type: 'boolean' },
       'no-lock': { type: 'boolean' }, 'color-lock': { type: 'boolean' }, 'no-clip': { type: 'boolean' }, 'clip-radius': { type: 'string' },
       dir: { type: 'string' }, height: { type: 'string' }, quality: { type: 'string' }, slug: { type: 'string' },
       help: { type: 'boolean' },

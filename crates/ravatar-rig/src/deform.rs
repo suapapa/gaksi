@@ -112,10 +112,18 @@ pub fn body_xform(
     [big_x, big_y + hop_x]
 }
 
-/// Pseudo-3D spherical head bulge, parallax, roll, and neck translation (`headXform` in `rig_core.mjs`).
+/// Smooth 3D head surface dome profile peaking at face center and tapering toward contour/ears.
+fn face_dome(u: f64, v: f64) -> f64 {
+    let zu = (-1.30 * u * u).exp();
+    let v_coeff = if v < 0.0 { 0.42 } else { 0.28 };
+    let zv = 1.0 / (1.0 + v_coeff * v * v);
+    zu * zv
+}
+
+/// Native 2.5D head dome warp, 3/4 silhouette morphing, feature relief, roll, and neck translation.
 #[expect(
     clippy::too_many_arguments,
-    reason = "matches verified rig_core.mjs headXform signature"
+    reason = "self-contained pure head transform matching deform_vertex inputs"
 )]
 #[must_use]
 pub fn head_xform(
@@ -123,6 +131,7 @@ pub fn head_xform(
     y: f64,
     depth: f64,
     hang: bool,
+    is_head_base: bool,
     height: f64,
     hc_x: f64,
     hc_y: f64,
@@ -137,11 +146,71 @@ pub fn head_xform(
     neck_dx: f64,
     neck_dy: f64,
 ) -> [f64; 2] {
-    let u = (x - hc_x) / rx;
-    let v = (y - hc_y) / ry;
-    let bulge = 1.0 / (1.0 + 0.45 * (u * u + v * v));
-    let big_x = x + ax * rx * (0.1 + 0.2 * depth) * bulge * head_turn;
-    let big_y = y - ay * ry * (0.07 + 0.13 * depth) * bulge * head_turn;
+    /// Global amplitude multiplier capping max yaw/pitch travel to half of the legacy range.
+    const HEAD_TURN_SCALE: f64 = 0.5;
+    let safe_rx = rx.max(1e-6);
+    let safe_ry = ry.max(1e-6);
+    let u = (x - hc_x) / safe_rx;
+    let v = (y - hc_y) / safe_ry;
+    let tx = ax * head_turn * HEAD_TURN_SCALE;
+    let ty = ay * head_turn * HEAD_TURN_SCALE;
+
+    let (ux, vy) = if !is_head_base && depth < 0.0 {
+        // Behind-head layers (`back_hair`, `hair_tail`): mild counter-parallax for volume separation.
+        let back_dome = 1.0 / (1.0 + 0.35 * (u * u + v * v));
+        let scale = (-depth / 0.5).clamp(0.0, 2.0);
+        (
+            u * (1.0 - 0.02 * tx * tx) - tx * 0.045 * scale * back_dome,
+            v * (1.0 - 0.015 * ty * ty) + ty * 0.030 * scale * back_dome,
+        )
+    } else {
+        let dome = face_dome(u, v);
+        let cos_x = 1.0 - 0.045 * tx * tx;
+        let cos_y = 1.0 - 0.025 * ty * ty;
+
+        // Relative 3D relief over the unified face surface (`eye_white` depth 0.55 is the 0.0 anchor
+        // so `head_base` eye-socket shading stays locked to the eyes).
+        let (rel_x, rel_y) = if is_head_base {
+            (0.0, 0.0)
+        } else if depth >= 0.60 {
+            (0.040 + (depth - 0.62) * 0.20, 0.028 + (depth - 0.62) * 0.14)
+        } else if depth >= 0.45 {
+            ((depth - 0.55) * 0.18, (depth - 0.55) * 0.12)
+        } else {
+            (0.012 * (depth / 0.35), 0.008 * (depth / 0.35))
+        };
+
+        let mut ux = u * cos_x + tx * (0.205 + rel_x) * dome;
+        let vy = v * cos_y - ty * (0.135 + rel_y) * dome;
+
+        if is_head_base {
+            let sign_x = if tx >= 0.0 { 1.0 } else { -1.0 };
+            let atx = tx.abs();
+            // `s > 0` on the turning-toward (far) side, `s < 0` on the near side.
+            let s = u * sign_x;
+
+            // Far-side 3/4 cheek roundness strictly below the eye band (zero eye-socket slip).
+            let fc_u = smoothstep(0.50, 0.92, s) * (1.0 - smoothstep(1.00, 1.24, s));
+            let fc_v = smoothstep(0.12, 0.36, v) * (1.0 - smoothstep(0.58, 0.90, v));
+            ux += sign_x * atx * 0.042 * fc_u * fc_v;
+
+            // Near-side 3/4 jawline sleek taper below the near eye.
+            let nj_u = smoothstep(0.45, 0.92, -s) * (1.0 - smoothstep(1.02, 1.24, -s));
+            let nj_v = smoothstep(0.18, 0.48, v) * (1.0 - smoothstep(0.78, 1.04, v));
+            ux += sign_x * atx * 0.038 * nj_u * nj_v;
+
+            // Far-side ear tuck outside the face contour.
+            if s > 0.96 {
+                let ear_v = smoothstep(-0.35, -0.05, v) * (1.0 - smoothstep(0.55, 0.85, v));
+                ux -= sign_x * (s - 0.96) * 0.24 * atx * ear_v;
+            }
+        }
+
+        (ux, vy)
+    };
+
+    let big_x = hc_x + ux * safe_rx;
+    let big_y = hc_y + vy * safe_ry;
     let g = if hang {
         1.0 - 0.85 * clamp((y - (pv_y - ry * 0.6)) / (height * 0.22), 0.0, 1.0)
     } else {
@@ -385,7 +454,7 @@ pub fn view_uniform(view: ViewTransform, vw: f64, vh: f64, dx: f64, dy: f64) -> 
 /// Deforms a single rest vertex for a given part role and returns `(x, y, alpha, mu, mv)`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "matches verified rig_core.mjs deformVertex calculation"
+    reason = "pure per-vertex deformation entry point taking explicit simulation state"
 )]
 #[must_use]
 pub fn deform_vertex(
@@ -685,6 +754,7 @@ pub fn deform_vertex(
         vy,
         eff_depth,
         role.is_hanging(),
+        *role == PartRole::HeadBase,
         metrics.height,
         metrics.hc_x,
         metrics.hc_y,
