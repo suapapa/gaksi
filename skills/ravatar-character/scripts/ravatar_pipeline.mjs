@@ -487,7 +487,7 @@ function dilate(mask, width, height, r) {
 }
 // Cut a state patch (e.g. open mouth) out of a full-image edit: alpha comes from where the
 // edit differs from the master, limited to a feathered ellipse around the feature.
-function cutEditPatch(edit, master, ellipses, limit = null) {
+function cutEditPatch(edit, master, ellipses, limit = null, diffMask = null) {
   const { width, height } = master;
   const out = Buffer.alloc(width * height * 4);
   const a = new Float32Array(width * height);
@@ -499,6 +499,7 @@ function cutEditPatch(edit, master, ellipses, limit = null) {
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const e = ell(x, y);
     if (e >= 1) continue;
+    if (diffMask && !diffMask[y * width + x]) continue;
     const i = (y * width + x) * 4;
     const d = Math.max(Math.abs(edit.data[i] - master.data[i]), Math.abs(edit.data[i + 1] - master.data[i + 1]), Math.abs(edit.data[i + 2] - master.data[i + 2]));
     const da = Math.min(1, Math.max(0, (d - 14) / 26));
@@ -1212,6 +1213,115 @@ function sanitizeMouthOpenPatch(patchImg, mouthClosedImg, headImg, noseImg = nul
 }
 
 // ---------------------------------------------------------------------------
+// eyes_closed non-eye island sanitizer (drops stray moles / temple specks)
+// ---------------------------------------------------------------------------
+function sanitizeEyesClosedPatch(patchImg, eyeWhiteImg) {
+  const ab = alphaBBox(eyeWhiteImg, 60);
+  if (!ab) return { skipped: true, modified: false };
+  const W = patchImg.width, H = patchImg.height;
+  const midX = Math.round(ab.x + ab.w / 2);
+  const eyeL = alphaBBox(eyeWhiteImg, 60, 0, midX);
+  const eyeR = alphaBBox(eyeWhiteImg, 60, midX, W);
+  if (!eyeL && !eyeR) return { skipped: true, modified: false };
+
+  const pb = alphaBBox(patchImg, 12);
+  if (!pb) return { skipped: true, modified: false };
+  const bx = Math.max(0, pb.x - 6), by = Math.max(0, pb.y - 6);
+  const bw = Math.min(W - bx, pb.w + 12), bh = Math.min(H - by, pb.h + 12);
+
+  const inPaddedBox = (gx, gy, b) => Boolean(
+    b && gx >= b.x - 4 && gx <= b.x + b.w + 4 && gy >= b.y - 4 && gy <= b.y + b.h + 4
+  );
+
+  const label = new Int32Array(bw * bh).fill(-1);
+  const comps = [];
+  const stack = [];
+  for (let ly = 0; ly < bh; ly++) {
+    for (let lx = 0; lx < bw; lx++) {
+      const p = ly * bw + lx;
+      if (label[p] >= 0) continue;
+      if (patchImg.data[((by + ly) * W + (bx + lx)) * 4 + 3] <= 12) continue;
+      const cid = comps.length;
+      const pixels = [];
+      let overlapsL = false, overlapsR = false, sumX = 0;
+      label[p] = cid;
+      stack.push(p);
+      while (stack.length) {
+        const q = stack.pop();
+        pixels.push(q);
+        const qx = q % bw, qy = (q / bw) | 0;
+        const gx = bx + qx, gy = by + qy;
+        sumX += gx;
+        if (inPaddedBox(gx, gy, eyeL)) overlapsL = true;
+        if (inPaddedBox(gx, gy, eyeR)) overlapsR = true;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = qx + dx, ny = qy + dy;
+            if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+            const np = ny * bw + nx;
+            if (label[np] < 0 && patchImg.data[((by + ny) * W + (bx + nx)) * 4 + 3] > 12) {
+              label[np] = cid;
+              stack.push(np);
+            }
+          }
+        }
+      }
+      comps.push({
+        cid,
+        pixels,
+        size: pixels.length,
+        overlapsL,
+        overlapsR,
+        meanX: sumX / pixels.length,
+      });
+    }
+  }
+  if (!comps.length) return { skipped: true, modified: false };
+
+  const kept = new Set(comps.filter((c) => (c.overlapsL || c.overlapsR) && c.size >= 25));
+  const ensureSide = (hasEye, pred, fallbackPred) => {
+    if (!hasEye || [...kept].some(pred)) return;
+    let best = null;
+    for (const c of comps) {
+      if (pred(c) && (!best || c.size > best.size)) best = c;
+    }
+    if (!best) {
+      for (const c of comps) {
+        if (fallbackPred(c) && (!best || c.size > best.size)) best = c;
+      }
+    }
+    if (best) kept.add(best);
+  };
+  ensureSide(Boolean(eyeL), (c) => c.overlapsL, (c) => c.meanX < midX);
+  ensureSide(Boolean(eyeR), (c) => c.overlapsR, (c) => c.meanX >= midX);
+
+  const droppedIslands = Math.max(0, comps.length - kept.size);
+  let droppedPixels = 0;
+  if (droppedIslands > 0) {
+    const keepSeed = new Uint8Array(bw * bh);
+    for (const c of kept) for (const p of c.pixels) keepSeed[p] = 1;
+    const keep = dilate(keepSeed, bw, bh, 4);
+    for (let ly = 0; ly < bh; ly++) {
+      for (let lx = 0; lx < bw; lx++) {
+        if (keep[ly * bw + lx]) continue;
+        const i = ((by + ly) * W + (bx + lx)) * 4;
+        if (patchImg.data[i + 3] > 2) droppedPixels++;
+        patchImg.data[i] = 0; patchImg.data[i + 1] = 0; patchImg.data[i + 2] = 0; patchImg.data[i + 3] = 0;
+      }
+    }
+  }
+
+  return {
+    skipped: false,
+    modified: droppedPixels > 0,
+    totalComponents: comps.length,
+    droppedIslands,
+    droppedPixels,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // eye_white eyeshadow mask-leak detector & cleaner
 // ---------------------------------------------------------------------------
 function analyzeEyeWhiteMask(eyeImg) {
@@ -1415,6 +1525,7 @@ async function cmdClean(v) {
       const edit = await readRGBA(src, MASTER_W, MASTER_H);
       let ellipses;
       let noseImg = null;
+      let diffMask = null;
       if (l.role === 'eyes_closed') {
         const ab = alphaBBox(anchor, 60);
         const mid = Math.round(ab.x + ab.w / 2);
@@ -1424,6 +1535,25 @@ async function cmdClean(v) {
           // would swallow the muzzle. Keep the blink patch on the eye itself.
           ry: e.h / Math.max(1, e.w) > 0.85 ? e.h * 0.52 : Math.max(e.h * 1.0, e.w * 0.5),
         }));
+        const fhP = path.join(outDir, 'front_hair.png');
+        const brP = path.join(outDir, 'brows.png');
+        const fhImg = fs.existsSync(fhP) ? await readRGBA(fhP) : null;
+        const brImg = fs.existsSync(brP) ? await readRGBA(brP) : null;
+        if (fhImg || brImg) {
+          const occluder = new Uint8Array(MASTER_W * MASTER_H);
+          for (let p = 0; p < occluder.length; p++) {
+            const fhA = fhImg ? fhImg.data[p * 4 + 3] : 0;
+            const brA = brImg ? brImg.data[p * 4 + 3] : 0;
+            if (fhA > 20 || brA > 20) occluder[p] = 1;
+          }
+          const occDiff = dilate(occluder, MASTER_W, MASTER_H, 4);
+          const occCut = dilate(occluder, MASTER_W, MASTER_H, 1);
+          diffMask = new Uint8Array(MASTER_W * MASTER_H);
+          for (let p = 0; p < diffMask.length; p++) {
+            diffMask[p] = faceInterior[p] && !occDiff[p] ? 1 : 0;
+            if (occCut[p]) faceInterior[p] = 0;
+          }
+        }
       } else {
         const mb = alphaBBox(anchor, 60);
         const noseP = path.join(outDir, 'nose.png');
@@ -1433,8 +1563,9 @@ async function cmdClean(v) {
         for (let p = 0; p < ceilingY * MASTER_W; p++) faceInterior[p] = 0;
         ellipses = [{ cx: mb.x + mb.w / 2, cy: mb.y + mb.h / 2 + hb.h * 0.035, rx: Math.max(mb.w * 1.0, hb.w * 0.13), ry: Math.max(mb.w * 0.8, hb.h * 0.1) }];
       }
-      const patch = cutEditPatch(edit, masterImg, ellipses, faceInterior);
+      const patch = cutEditPatch(edit, masterImg, ellipses, faceInterior, diffMask);
       let mouthSanitize = null;
+      let eyeClosedSanitize = null;
       if (l.role === 'mouth_open' && !v['no-mouth-repair']) {
         mouthSanitize = sanitizeMouthOpenPatch(patch, anchor, headImg, noseImg);
         if (!mouthSanitize.skipped && mouthSanitize.modified) {
@@ -1457,6 +1588,11 @@ async function cmdClean(v) {
           }
           patch.count = kept;
         }
+        eyeClosedSanitize = sanitizeEyesClosedPatch(patch, anchor);
+        if (!eyeClosedSanitize.skipped && eyeClosedSanitize.modified) {
+          patch.count = alphaBBox(patch, 128)?.count ?? patch.count;
+          console.log(`  [eyes_closed] stripped ${eyeClosedSanitize.droppedIslands} stray island(s) / ${eyeClosedSanitize.droppedPixels}px`);
+        }
       }
       await writeRGBA(path.join(outDir, `${l.id}.png`), patch);
       const bb = alphaBBox(patch);
@@ -1464,6 +1600,7 @@ async function cmdClean(v) {
         id: l.id, status: patch.count > 50 ? 'ok' : 'empty patch', strategy: 'edit-cut', channels: 4, resized: false, keyed: false,
         patchPixels: patch.count, ellipses, bbox: bb && { x: bb.x, y: bb.y, w: bb.w, h: bb.h },
         ...(mouthSanitize ? { mouthSanitize } : {}),
+        ...(eyeClosedSanitize ? { eyeClosedSanitize } : {}),
       });
       continue;
     }
