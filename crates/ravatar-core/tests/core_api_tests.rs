@@ -102,14 +102,14 @@ fn rejects_unsafe_relative_part_paths() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create temp dir");
 
-    let mut raw_model: serde_yaml::Value = serde_yaml::from_str(
+    let mut raw_model: serde_yaml_ng::Value = serde_yaml_ng::from_str(
         &std::fs::read_to_string(gopher_dir().join("model.yaml")).expect("read model.yaml"),
     )
     .expect("parse model.yaml");
-    raw_model["parts"][0]["src"] = serde_yaml::Value::String("../../etc/passwd".into());
+    raw_model["parts"][0]["src"] = serde_yaml_ng::Value::String("../../etc/passwd".into());
     std::fs::write(
         tmp.join("model.yaml"),
-        serde_yaml::to_string(&raw_model).expect("serialize model.yaml"),
+        serde_yaml_ng::to_string(&raw_model).expect("serialize model.yaml"),
     )
     .expect("write temp model");
 
@@ -841,10 +841,10 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     assert!(discover_characters(&roots).is_empty());
 
     // 5. Unsafe traversal part.src inside model.yaml
-    let mut raw_model: serde_yaml::Value =
-        serde_yaml::from_slice(&model_yaml).expect("parse model.yaml");
-    raw_model["parts"][0]["src"] = serde_yaml::Value::String("../../etc/passwd".into());
-    let unsafe_yaml = serde_yaml::to_string(&raw_model)
+    let mut raw_model: serde_yaml_ng::Value =
+        serde_yaml_ng::from_slice(&model_yaml).expect("parse model.yaml");
+    raw_model["parts"][0]["src"] = serde_yaml_ng::Value::String("../../etc/passwd".into());
+    let unsafe_yaml = serde_yaml_ng::to_string(&raw_model)
         .expect("serialize unsafe model")
         .into_bytes();
     let unsafe_zip = tmp.path().join("unsafe-part.zip");
@@ -987,14 +987,14 @@ async fn optional_parts_default_unequipped_persist_and_toggle_via_rest() {
 
     let model_path = char_dir.join("model.yaml");
     let raw = std::fs::read_to_string(&model_path).expect("read model.yaml");
-    let mut doc: serde_yaml::Value = serde_yaml::from_str(&raw).expect("parse model.yaml");
+    let mut doc: serde_yaml_ng::Value = serde_yaml_ng::from_str(&raw).expect("parse model.yaml");
     let parts_seq = doc["parts"].as_sequence_mut().expect("parts sequence");
     for item in parts_seq {
         if item["id"].as_str() == Some("santa_hat") {
-            item["optional"] = serde_yaml::Value::Bool(true);
+            item["optional"] = serde_yaml_ng::Value::Bool(true);
         }
     }
-    let updated_yaml = serde_yaml::to_string(&doc).expect("serialize model.yaml");
+    let updated_yaml = serde_yaml_ng::to_string(&doc).expect("serialize model.yaml");
     std::fs::write(&model_path, updated_yaml).expect("write updated model.yaml");
 
     let model = CharacterModel::load(&char_dir).expect("load optional character");

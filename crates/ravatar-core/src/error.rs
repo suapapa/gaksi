@@ -24,7 +24,7 @@ pub enum CoreError {
     Yaml {
         path: PathBuf,
         #[source]
-        source: serde_yaml::Error,
+        source: serde_yaml_ng::Error,
     },
 
     #[error("image decode error at {path}: {source}")]

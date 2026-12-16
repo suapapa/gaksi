@@ -11,7 +11,7 @@ fn load_character_model(slug: &str) -> ModelSpec {
     let model_path = manifest_dir.join(format!("../../assets/characters/{slug}/model.yaml"));
     let raw = std::fs::read_to_string(&model_path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", model_path.display()));
-    serde_yaml::from_str(&raw).expect("valid model.yaml")
+    serde_yaml_ng::from_str(&raw).expect("valid model.yaml")
 }
 
 fn load_gopher_model() -> ModelSpec {
@@ -312,11 +312,7 @@ fn reset_params_clears_all_persisted_controls() {
     assert!(sim.pins.is_empty());
     assert!(sim.manual.is_empty());
     // Required parts stay visible; optional parts restore to hidden default.
-    assert!(
-        sim.parts
-            .iter()
-            .all(|p| p.visible == !p.spec.optional)
-    );
+    assert!(sim.parts.iter().all(|p| p.visible == !p.spec.optional));
 }
 
 #[test]

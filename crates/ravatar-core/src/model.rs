@@ -174,7 +174,7 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
                 let Ok(raw) = std::fs::read_to_string(&model_path) else {
                     continue;
                 };
-                let Ok(spec) = serde_yaml::from_str::<ModelSpec>(&raw) else {
+                let Ok(spec) = serde_yaml_ng::from_str::<ModelSpec>(&raw) else {
                     continue;
                 };
                 spec
@@ -370,7 +370,7 @@ impl CharacterSource {
                     path: model_path.clone(),
                     source,
                 })?;
-                serde_yaml::from_str(&raw).map_err(|source| CoreError::Yaml {
+                serde_yaml_ng::from_str(&raw).map_err(|source| CoreError::Yaml {
                     path: model_path,
                     source,
                 })
@@ -421,10 +421,10 @@ impl ZipCharacterArchive {
         let mut all_files = HashMap::new();
         let mut model_yaml_candidates = Vec::new();
         for idx in 0..archive.len() {
-            let Some(raw_name) = archive.name_for_index(idx) else {
+            let Some(Ok(raw_name)) = archive.name_for_index(idx) else {
                 continue;
             };
-            let Some(segments) = normalize_zip_entry_path(raw_name) else {
+            let Some(segments) = normalize_zip_entry_path(raw_name.as_ref()) else {
                 continue;
             };
             let norm_key = segments.join("/");
@@ -535,7 +535,7 @@ impl ZipCharacterArchive {
             path: self.path.clone(),
             message: format!("model.yaml is not valid UTF-8: {err}"),
         })?;
-        serde_yaml::from_str(&raw).map_err(|source| CoreError::Yaml {
+        serde_yaml_ng::from_str(&raw).map_err(|source| CoreError::Yaml {
             path: self.path.join("model.yaml"),
             source,
         })
