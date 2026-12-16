@@ -1,0 +1,235 @@
+schema: ravatar-character/v1
+width: 1752
+height: 2336
+meta:
+  name:
+    ko: RS-Homin
+    zh: RS-Homin
+    en: RS-Homin
+    ja: RS-Homin
+  intro:
+    ko: 레이어드 단발과 블루 후디, 크림 티, 차콜 테니스 스커트 차림의 테크 크리에이터 아바타.
+    en: Tech creator VTuber avatar with a layered short bob, royal blue hoodie, cream tee, and charcoal tennis skirt.
+    ja: レイヤーボブと青いパーカー、クリームT、チャコールのテニススカートのテッククリエイターVTuber。
+    zh: 层次短发搭配蓝色连帽衫、奶油色T恤与炭灰网球裙的技术创作者虚拟形象。
+  generatedBy: Nano Banana 3 via Gemini API
+  tier: standard
+landmarks:
+  head:
+    x: 622
+    y: 311
+    w: 516
+    h: 613
+  headCenter:
+    x: 880
+    y: 629.76
+  face:
+    rx: 216.72
+    ry: 306.5
+  headPivot:
+    x: 880
+    y: 899.48
+  eyeLine: 632
+  eyeL:
+    x: 678
+    y: 592
+    w: 140
+    h: 80
+  eyeR:
+    x: 933
+    y: 592
+    w: 139
+    h: 80
+  irisL:
+    x: 735
+    y: 609
+    w: 63
+    h: 60
+  irisR:
+    x: 953
+    y: 609
+    w: 64
+    h: 60
+  browL:
+    x: 677
+    y: 546
+    w: 146
+    h: 30
+  browR:
+    x: 924
+    y: 545
+    w: 147
+    h: 28
+  closedL:
+    x: 658
+    y: 557
+    w: 166
+    h: 129
+  closedR:
+    x: 928
+    y: 556
+    w: 164
+    h: 126
+  mouth:
+    x: 811
+    y: 798
+    w: 131
+    h: 37
+  mouthOpen:
+    x: 807
+    y: 784
+    w: 140
+    h: 97
+  nose:
+    x: 850
+    y: 699
+    w: 55
+    h: 68
+  body:
+    x: 416
+    y: 716
+    w: 920
+    h: 1620
+  neckY: 924
+  hairTop: 224
+  frontHair:
+    x: 529
+    y: 224
+    w: 699
+    h: 628
+  backHair:
+    x: 530
+    y: 234
+    w: 697
+    h: 719
+parts:
+  - id: back_hair
+    role: back_hair
+    z: 10
+    rest: true
+  - id: body
+    role: body
+    z: 20
+    rest: true
+  - id: arm_L
+    role: arm
+    z: 23
+    rest: true
+    label:
+      ko: 왼팔
+      zh: 左臂
+      en: Left arm
+      ja: 左腕
+  - id: arm_R
+    role: arm
+    z: 24
+    rest: true
+    label:
+      ko: 오른팔
+      zh: 右臂
+      en: Right arm
+      ja: 右腕
+  - id: id_badge
+    role: accessory_body
+    optional: true
+    z: 26
+    rest: true
+    swing: 0.35
+    label:
+      ko: 사원증
+      en: ID badge
+      ja: 社員証
+      zh: 工牌
+    crop:
+      x: 727
+      y: 958
+      w: 298
+      h: 1008
+    src: parts/id_badge.webp
+  - id: scarf
+    optional: true
+    role: accessory_body
+    z: 27
+    rest: true
+    swing: 0.7
+    label:
+      ko: 크리스마스 스카프
+      en: Christmas scarf
+      ja: クリスマススカーフ
+      zh: 圣诞围巾
+    crop:
+      x: 573
+      y: 843
+      w: 616
+      h: 930
+    src: parts/scarf.webp
+  - id: head_base
+    role: head_base
+    z: 30
+    rest: true
+    crop:
+      x: 615
+      y: 305
+      w: 529
+      h: 625
+  - id: eye_white
+    role: eye_white
+    z: 40
+    rest: true
+  - id: iris
+    role: iris
+    z: 41
+    rest: true
+  - id: eyes_closed
+    role: eyes_closed
+    z: 42
+    rest: false
+  - id: brows
+    role: brows
+    z: 45
+    rest: true
+  - id: nose
+    role: nose
+    z: 48
+    rest: true
+    label:
+      ko: 코
+      zh: 鼻子
+      en: Nose
+      ja: 鼻
+    depth: 0.62
+  - id: mouth_closed
+    role: mouth_closed
+    z: 50
+    rest: true
+  - id: mouth_open
+    role: mouth_open
+    z: 51
+    rest: false
+  - id: front_hair
+    role: front_hair
+    z: 60
+    rest: true
+  - id: santa_hat
+    optional: true
+    role: accessory_head
+    z: 72
+    rest: true
+    swing: 0.55
+    label:
+      ko: 산타 모자
+      en: Santa hat
+      ja: サンタ帽
+      zh: 圣诞帽
+    crop:
+      x: 545
+      y: 107
+      w: 847
+      h: 612
+    src: parts/santa_hat.webp
+tuning:
+  headTurn: 1
+  hairSwing: 1
+  breath: 1
+  mouthExclusive: true
+problems: []
