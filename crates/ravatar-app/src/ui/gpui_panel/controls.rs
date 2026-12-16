@@ -28,6 +28,7 @@ struct PoseSnapshotKey {
     active_motion: Option<MotionId>,
     talking: bool,
     mode: RigMode,
+    ignore_mouse_follow: bool,
     auto: AutoFlags,
     wire: bool,
     layers: bool,
@@ -41,6 +42,7 @@ impl PoseSnapshotKey {
             active_motion: s.active_motion,
             talking: s.talking,
             mode: s.mode,
+            ignore_mouse_follow: s.window.ignore_mouse_follow,
             auto: s.auto,
             wire: s.wire,
             layers: s.layers,
@@ -87,7 +89,7 @@ impl Render for PoseAndMoodView {
         let active_expr = snap.expr;
         let talking = snap.talking;
         let active_motion = snap.active_motion;
-        let follow_on = snap.mode == RigMode::Follow;
+        let follow_on = snap.mouse_follow_enabled();
         let auto = snap.auto;
         let wire = snap.wire;
         let layers_on = snap.layers;

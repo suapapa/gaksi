@@ -200,6 +200,17 @@ pub struct RigSnapshot {
     pub fps: f32,
 }
 
+impl RigSnapshot {
+    /// Effective mouse-follow state shared by tray and control-panel toggles.
+    ///
+    /// Follow is on only when the rig is in [`RigMode::Follow`] and the window
+    /// has not opted out via `ignore_mouse_follow`.
+    #[must_use]
+    pub fn mouse_follow_enabled(&self) -> bool {
+        self.mode == RigMode::Follow && !self.window.ignore_mouse_follow
+    }
+}
+
 /// Part summary entry returned by `GET /api/v1/model`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PartSummary {
@@ -406,6 +417,12 @@ pub fn apply_command(
         } => {
             if let Some(m) = mode {
                 sim.set_mode(m);
+                // Enabling Follow from tray/controls clears the window-level
+                // ignore flag so both UIs stay synchronized on "mouse follow".
+                if m == RigMode::Follow && window.ignore_mouse_follow {
+                    window.ignore_mouse_follow = false;
+                    outcome.window_changed = true;
+                }
                 outcome.config_dirty = true;
             }
             if let Some(v) = blink {

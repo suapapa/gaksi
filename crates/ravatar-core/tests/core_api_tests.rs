@@ -230,6 +230,41 @@ fn init_sim_from_config_restores_and_sanitizes_state() {
 }
 
 #[test]
+fn enabling_follow_mode_clears_ignore_mouse_follow() {
+    let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
+    let cfg = AppConfig::default();
+    let mut sim = init_sim_from_config(&model.spec, &model.slug, &cfg);
+    let mut win = WindowState::from_config(&cfg.window);
+    let mut lang = cfg.language.clone();
+
+    win.ignore_mouse_follow = true;
+    sim.set_mode(RigMode::Idle);
+
+    let outcome = apply_command(
+        &mut sim,
+        &mut win,
+        &mut lang,
+        RigCommand::PatchToggles {
+            mode: Some(RigMode::Follow),
+            blink: None,
+            breath: None,
+            physics: None,
+            idle: None,
+            wire: None,
+            layers: None,
+            bg: None,
+            global_cursor: None,
+        },
+    )
+    .expect("enable follow");
+
+    assert_eq!(sim.mode, RigMode::Follow);
+    assert!(!win.ignore_mouse_follow);
+    assert!(outcome.window_changed);
+    assert!(outcome.config_dirty);
+}
+
+#[test]
 fn apply_command_marks_config_dirty_for_persistent_rig_controls() {
     let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
     let cfg = AppConfig::default();

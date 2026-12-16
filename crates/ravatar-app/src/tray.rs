@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use ravatar_core::{CharacterEntry, RigCommand, RigSnapshot, WindowPatch};
-use ravatar_rig::LocalizedText;
+use ravatar_rig::{LocalizedText, RigMode};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use winit::event_loop::EventLoopProxy;
 
@@ -28,7 +28,7 @@ pub struct RavatarTray {
     click_through_item: CheckMenuItem,
     always_on_top_item: CheckMenuItem,
     global_cursor_item: CheckMenuItem,
-    ignore_mouse_follow_item: CheckMenuItem,
+    mouse_follow_item: CheckMenuItem,
     ignore_keyboard_item: CheckMenuItem,
     open_panel_item: MenuItem,
     character_submenu: Submenu,
@@ -41,7 +41,7 @@ pub struct RavatarTray {
     click_through_id: MenuId,
     always_on_top_id: MenuId,
     global_cursor_id: MenuId,
-    ignore_mouse_follow_id: MenuId,
+    mouse_follow_id: MenuId,
     ignore_keyboard_id: MenuId,
     open_panel_id: MenuId,
     reset_view_id: MenuId,
@@ -108,18 +108,14 @@ impl RavatarTray {
             snap.window.always_on_top,
             None,
         );
+        let follow_on = snap.mouse_follow_enabled();
         let global_cursor_item = CheckMenuItem::new(
             tr(lang, "ov_global_cursor"),
-            !snap.window.ignore_mouse_follow,
+            follow_on,
             snap.window.global_cursor,
             None,
         );
-        let ignore_mouse_follow_item = CheckMenuItem::new(
-            tr(lang, "ov_ignore_mouse_follow"),
-            true,
-            snap.window.ignore_mouse_follow,
-            None,
-        );
+        let mouse_follow_item = CheckMenuItem::new(tr(lang, "tb_follow"), true, follow_on, None);
         let ignore_keyboard_item = CheckMenuItem::new(
             tr(lang, "ov_ignore_keyboard"),
             true,
@@ -140,7 +136,7 @@ impl RavatarTray {
         let click_through_id = click_through_item.id().clone();
         let always_on_top_id = always_on_top_item.id().clone();
         let global_cursor_id = global_cursor_item.id().clone();
-        let ignore_mouse_follow_id = ignore_mouse_follow_item.id().clone();
+        let mouse_follow_id = mouse_follow_item.id().clone();
         let ignore_keyboard_id = ignore_keyboard_item.id().clone();
         let open_panel_id = open_panel_item.id().clone();
         let reset_view_id = reset_view_item.id().clone();
@@ -157,7 +153,7 @@ impl RavatarTray {
             &click_through_item,
             &always_on_top_item,
             &global_cursor_item,
-            &ignore_mouse_follow_item,
+            &mouse_follow_item,
             &ignore_keyboard_item,
             &PredefinedMenuItem::separator(),
             &open_panel_item,
@@ -188,7 +184,7 @@ impl RavatarTray {
             click_through_item,
             always_on_top_item,
             global_cursor_item,
-            ignore_mouse_follow_item,
+            mouse_follow_item,
             ignore_keyboard_item,
             open_panel_item,
             character_submenu,
@@ -201,7 +197,7 @@ impl RavatarTray {
             click_through_id,
             always_on_top_id,
             global_cursor_id,
-            ignore_mouse_follow_id,
+            mouse_follow_id,
             ignore_keyboard_id,
             open_panel_id,
             reset_view_id,
@@ -290,10 +286,9 @@ impl RavatarTray {
             .set_checked(snap.window.always_on_top);
         self.global_cursor_item
             .set_checked(snap.window.global_cursor);
-        self.global_cursor_item
-            .set_enabled(!snap.window.ignore_mouse_follow);
-        self.ignore_mouse_follow_item
-            .set_checked(snap.window.ignore_mouse_follow);
+        let follow_on = snap.mouse_follow_enabled();
+        self.global_cursor_item.set_enabled(follow_on);
+        self.mouse_follow_item.set_checked(follow_on);
         self.ignore_keyboard_item
             .set_checked(snap.window.ignore_keyboard);
 
@@ -307,8 +302,7 @@ impl RavatarTray {
                 .set_text(tr(lang, "ov_always_on_top"));
             self.global_cursor_item
                 .set_text(tr(lang, "ov_global_cursor"));
-            self.ignore_mouse_follow_item
-                .set_text(tr(lang, "ov_ignore_mouse_follow"));
+            self.mouse_follow_item.set_text(tr(lang, "tb_follow"));
             self.ignore_keyboard_item
                 .set_text(tr(lang, "ov_ignore_keyboard"));
             self.open_panel_item.set_text(tr(lang, "tray_open_panel"));
@@ -374,11 +368,23 @@ impl RavatarTray {
                 ..Default::default()
             })));
         }
-        if *id == self.ignore_mouse_follow_id {
-            return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
-                ignore_mouse_follow: Some(!snap.window.ignore_mouse_follow),
-                ..Default::default()
-            })));
+        if *id == self.mouse_follow_id {
+            let follow_on = snap.mouse_follow_enabled();
+            return Some(TrayAction::Command(RigCommand::PatchToggles {
+                mode: Some(if follow_on {
+                    RigMode::Idle
+                } else {
+                    RigMode::Follow
+                }),
+                blink: None,
+                breath: None,
+                physics: None,
+                idle: None,
+                wire: None,
+                layers: None,
+                bg: None,
+                global_cursor: None,
+            }));
         }
         if *id == self.ignore_keyboard_id {
             return Some(TrayAction::Command(RigCommand::PatchWindow(WindowPatch {
