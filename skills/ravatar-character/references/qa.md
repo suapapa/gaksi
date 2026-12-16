@@ -69,6 +69,7 @@ node $Q --character <character-dir> --out qa [--ravatar path/to/ravatar] [--skip
 | `R2-turn-matrix.jpg` | 9 head turns (`ax, ay ∈ [-1, 0, 1]`): depth parallax, `nose` foreground depth (`0.62`), no gaps at face edge, forehead, or neck |
 | `R2b-tilt.jpg` | `±12°` tilt: hair hangs via gravity fade instead of rotating stiffly |
 | `R3-gaze.jpg` | 9 gaze directions: irises clipped cleanly inside `eye_white` alpha & luma mask |
+| `R4c-speech.jpg` | Required visual speech review when `mouth_open` exists |
 | `R4-eyes-mouth.jpg` | Eye open `1.0 / 0.5 / 0.0`, mouth open `0.5 / 1.0`, cheek blush (`cheek: 1`) |
 | `R4b-expressions.jpg` | All 8 expressions (`normal`, `smile`, `tsun`, `shy`, `wink`, `surprised`, `sleepy`, `angry`) settled cleanly |
 | `R5-layers-exploded.png`, `R5-layers-exploded-wire.png`, `R5-wireframe.png` | Exploded stack (`1000×750`) and per-role triangle mesh wireframes |
@@ -101,3 +102,22 @@ assets/characters/<slug>/
   master.png         1752×2336 reference portrait (used for macOS tray icon head crop)
   parts/*.webp       Cropped RGBA WebP layer textures
 ```
+
+## Speech review
+
+Read the fixed-pose sheet forward and backward through `mOpen` values 0, 0.02, 0.12,
+0.25, 0.5 and 1. Compare each corner separately against the nose and cheeks. Allow
+gradual widening and downward opening. Check especially for a jump at the first
+visible opening or two lip lines during blending. A7 checks horizontal centre only.
+The centre of an open patch can naturally sit lower than the closed line.
+
+1. If the closed line differs from the master, regenerate `mouth_closed` first and
+   rerun from `clean` so the edit cut uses the corrected anchor.
+2. If only the speaking mouth drifts, adjust the `mouth_open` prompt in `plan.json`
+   with the observed direction and affected corner. Keep the original upper lip,
+   corner heights and tilt. If an old plan requests 1.3x width, remove that instruction.
+   If a second mouth remains visible on the bare head, regenerate `head_base` instead.
+3. Check cost and remaining budget. Archive the rejected raw layer, rerun
+   `node --env-file=.env $P layers --plan plan.json --only mouth_open --force --budget 1.2`
+   (substitute the affected ID and agreed budget), then repeat steps 4 and 5.
+   Use a fresh QA directory and verify the repaired transition before delivery.

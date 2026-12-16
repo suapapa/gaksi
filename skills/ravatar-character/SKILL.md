@@ -95,7 +95,7 @@ Google AI / Cloud project. `layers` stops at `--budget` (use `1.2` per character
   ```
   A front-facing image on a flat background can be used as `master.png` directly.
 - **Inspect the master before continuing**: front-facing, both eyes open and not covered by bangs,
-  no hands near the face, flat background. If flawed, regenerate `master.png`; do not split a flawed master.
+  relaxed closed mouth with visible corners, no hands near the face, flat background. If flawed, regenerate `master.png`; do not split a flawed master.
 
 ### 2. Write `profile.json`
 Fill it in after inspecting `master.png`; fields are documented in
@@ -146,6 +146,14 @@ Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - `qa/R5-layers-exploded.png`, `qa/R5-layers-exploded-wire.png`, `qa/R5-wireframe.png`
 - Headless REST API smoke test (`health`, `model`, `state`, `expression`) recorded in `qa/qa.json`
 
+#### Required speech review for every character with `mouth_open`
+
+Inspect `qa/R4c-speech.jpg` even when A7 and automated QA pass. Compare the closed mouth
+against the master, then follow both corners and the upper lip as the mouth opens and closes.
+Reject sudden shifts, changes in smile or tilt, doubled outlines and jaw jumps. Follow the
+[repair procedure](references/qa.md#speech-review) and repeat QA before hand-off.
+If unresolved or blocked by the generation budget, report the issue and mark speech QA incomplete.
+
 ### 6. Launch in Ravatar & hand-off
 ```bash
 ./target/release/ravatar --character assets/characters/<slug>
@@ -153,7 +161,7 @@ Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 ./target/release/ravatar --character assets/characters/<slug> --control-panel
 ```
 Include a concise hand-off note: character package path, tier, call count & cost
-(`node $P cost --dir .`), audit & validate results, remaining WARNs, native QA verdict, and known limits.
+(`node $P cost --dir .`), audit & validate results, remaining WARNs, native QA verdict, visual speech result (or N/A for lite), and known limits.
 
 ## Rules
 - Every layer is generated with `master.png` as reference at `1752×2336`. Never hand-edit files in

@@ -134,8 +134,9 @@ const LAYERS = {
     strategy: 'edit-cut',
     background: 'opaque',
     prompt:
-      'Edit the reference image: change ONLY the mouth into an open talking mouth (as if saying "ah"), about 1.3x ' +
-      'the reference mouth width, with a dark-red mouth interior, a hint of upper teeth and the tongue, in exactly the ' +
+      'Edit the reference image: change ONLY the mouth into an open talking mouth (as if saying "ah"), keeping the ' +
+      'upper lip and both corners at their original coordinates. Preserve the tilt, asymmetry and smile. ' +
+      'Open mainly downward between the corners without moving the chin. Use a dark-red mouth interior, a hint of upper teeth and the tongue, in exactly the ' +
       'same lineart and colouring. Keep everything else exactly identical: same canvas, framing, pose, face, eyes, ' +
       'hair, clothes and background, pixel for pixel.',
   },

@@ -337,6 +337,17 @@ async function main() {
     gazeItems.push({ fullPath, cropPath, label: `gaze ${x},${y}` });
   }
 
+  const speechItems = [];
+  if (model.parts.some((part) => part.role === 'mouth_open')) {
+    // Sample both the exclusive switch above 0.01 and the normal crossfade.
+    for (const mOpen of [0, 0.02, 0.12, 0.25, 0.5, 1]) {
+      const fullPath = path.join(shotsDir, `speech_${mOpen}_full.png`);
+      const cropPath = path.join(shotsDir, `speech_${mOpen}.png`);
+      jobs.push({ outPath: fullPath, bg: 'studio', params: { mOpen, mForm: 0.15 } });
+      speechItems.push({ fullPath, cropPath, label: `mOpen ${mOpen}` });
+    }
+  }
+
   const stateItems = [];
   for (const [label, params] of [
     ['eyes 1.0', {}],
@@ -391,7 +402,7 @@ async function main() {
   }
 
   // Crop head close-ups and assemble contact sheets
-  const allCropItems = [...turnItems, ...tiltItems, ...gazeItems, ...stateItems, ...exprItems];
+  const allCropItems = [...turnItems, ...tiltItems, ...gazeItems, ...stateItems, ...speechItems, ...exprItems];
   await runPool(allCropItems, concurrency, async (item) => {
     if (!fs.existsSync(item.fullPath)) return;
     await sharp(item.fullPath).extract(headCrop).png().toFile(item.cropPath);
@@ -416,6 +427,7 @@ async function main() {
     R3_gaze: await makeGrid(gazeItems, 3, 'R3-gaze.jpg'),
     R4_eyesMouth: await makeGrid(stateItems, 3, 'R4-eyes-mouth.jpg'),
     R4b_expressions: await makeGrid(exprItems, 4, 'R4b-expressions.jpg'),
+    R4c_speech: speechItems.length ? await makeGrid(speechItems, 3, 'R4c-speech.jpg', 420) : null,
     R5_layersExploded: fs.existsSync(r5ExplodedPath) ? r5ExplodedPath : null,
     R5_layersExplodedWire: fs.existsSync(r5ExplodedWirePath) ? r5ExplodedWirePath : null,
     R5_wireframe: fs.existsSync(r5WirePath) ? r5WirePath : null,
