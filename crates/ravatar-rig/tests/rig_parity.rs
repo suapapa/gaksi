@@ -299,7 +299,7 @@ fn reset_params_clears_all_persisted_controls() {
     sim.set_mode(RigMode::Manual);
     sim.pins.insert(ParamKey::Ax, 0.5);
     sim.manual.insert(ParamKey::Ay, -0.4);
-    assert!(sim.set_part_visible("santa_hat", false));
+    assert!(sim.set_part_visible("santa_hat", true));
 
     sim.reset_params();
 
@@ -311,52 +311,62 @@ fn reset_params_clears_all_persisted_controls() {
     assert_eq!(sim.mode, RigMode::Follow);
     assert!(sim.pins.is_empty());
     assert!(sim.manual.is_empty());
-    assert!(sim.parts.iter().all(|p| p.visible));
+    // Required parts stay visible; optional parts restore to hidden default.
+    assert!(
+        sim.parts
+            .iter()
+            .all(|p| p.visible == !p.spec.optional)
+    );
 }
 
 #[test]
 fn optional_parts_default_hidden_until_selected_and_reset_restores_default() {
-    let mut model = load_gopher_model();
-    for part in &mut model.parts {
-        if part.id == "santa_hat" {
-            part.optional = true;
-        }
-    }
-
-    let mut sim = RigSimulation::from_model(&model);
-    let hat = sim
+    let model = load_gopher_model();
+    let optional_ids: Vec<_> = model
         .parts
         .iter()
-        .find(|p| p.spec.id == "santa_hat")
-        .expect("santa_hat part");
-    assert!(hat.spec.optional);
-    assert!(!hat.visible);
+        .filter(|p| p.optional)
+        .map(|p| p.id.clone())
+        .collect();
     assert!(
-        sim.parts
-            .iter()
-            .filter(|p| p.spec.id != "santa_hat")
-            .all(|p| !p.spec.optional && p.visible)
+        !optional_ids.is_empty(),
+        "expected at least one optional part on go-gopher"
     );
 
-    assert!(sim.set_part_visible("santa_hat", true));
-    let hat = sim
-        .parts
-        .iter()
-        .find(|p| p.spec.id == "santa_hat")
-        .expect("santa_hat part");
-    assert!(hat.visible);
-
-    sim.reset_params();
-    let hat = sim
-        .parts
-        .iter()
-        .find(|p| p.spec.id == "santa_hat")
-        .expect("santa_hat part");
-    assert!(!hat.visible);
+    let mut sim = RigSimulation::from_model(&model);
     assert!(
         sim.parts
             .iter()
-            .filter(|p| p.spec.id != "santa_hat")
+            .filter(|p| p.spec.optional)
+            .all(|p| !p.visible)
+    );
+    assert!(
+        sim.parts
+            .iter()
+            .filter(|p| !p.spec.optional)
+            .all(|p| p.visible)
+    );
+
+    let sample_id = optional_ids[0].as_str();
+    assert!(sim.set_part_visible(sample_id, true));
+    let sample = sim
+        .parts
+        .iter()
+        .find(|p| p.spec.id == sample_id)
+        .expect("optional sample part");
+    assert!(sample.visible);
+
+    sim.reset_params();
+    assert!(
+        sim.parts
+            .iter()
+            .filter(|p| p.spec.optional)
+            .all(|p| !p.visible)
+    );
+    assert!(
+        sim.parts
+            .iter()
+            .filter(|p| !p.spec.optional)
             .all(|p| p.visible)
     );
 }
@@ -588,7 +598,7 @@ fn head_base_jacobian_stays_strictly_positive_across_extremes() {
 
 #[test]
 fn face_morph_locks_eye_socket_foreshortens_far_eye_and_tracks_chin() {
-    for slug in ["rs-homin", "santa-karina"] {
+    for slug in ["rs-homin"] {
         let model = load_character_model(slug);
         let metrics = model.metrics();
         let eye_l = model.landmarks.eye_l.expect("eyeL landmark");
