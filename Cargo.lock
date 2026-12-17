@@ -6545,7 +6545,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-app"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "arboard",
@@ -6575,7 +6575,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-core"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "axum",
  "crossbeam-channel",
@@ -6603,7 +6603,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-model"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "image",
  "ravatar-rig",
@@ -6615,7 +6615,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-render"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -6627,7 +6627,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-rig"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -6636,7 +6636,7 @@ dependencies = [
 
 [[package]]
 name = "ravatar-web"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "console_error_panic_hook",
  "getrandom 0.4.4",
