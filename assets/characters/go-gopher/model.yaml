@@ -193,10 +193,10 @@ parts:
       ja: クリスマススカーフ
       zh: 圣诞围巾
     crop:
-      x: 472
-      y: 1223
-      w: 808
-      h: 542
+      x: 473
+      y: 1170
+      w: 805
+      h: 595
     src: parts/scarf.webp
   - id: santa_hat
     optional: true
