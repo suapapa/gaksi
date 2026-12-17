@@ -39,7 +39,7 @@ build_wasm() {
   fi
 
   echo "Building ravatar-web (${WASM_TARGET}, release)..."
-  cargo build --release --target "$WASM_TARGET" -p ravatar-web
+  CARGO_PROFILE_RELEASE_STRIP=none cargo build --release --target "$WASM_TARGET" -p ravatar-web
 
   rm -rf "${SITE_DIR}/pkg"
   mkdir -p "${SITE_DIR}/pkg"
@@ -54,6 +54,11 @@ build_wasm() {
   if command -v wasm-opt >/dev/null 2>&1; then
     echo "Optimizing WASM with wasm-opt..."
     wasm-opt -Oz \
+      --enable-bulk-memory \
+      --enable-nontrapping-float-to-int \
+      --enable-sign-ext \
+      --enable-mutable-globals \
+      --enable-reference-types \
       -o "${SITE_DIR}/pkg/ravatar_web_bg.wasm.opt" \
       "${SITE_DIR}/pkg/ravatar_web_bg.wasm"
     mv "${SITE_DIR}/pkg/ravatar_web_bg.wasm.opt" "${SITE_DIR}/pkg/ravatar_web_bg.wasm"
