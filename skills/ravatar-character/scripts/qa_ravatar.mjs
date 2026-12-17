@@ -54,8 +54,18 @@ function findRavatarBin(explicit) {
     if (resolved) return resolved;
   } catch { /* not in PATH */ }
 
+  if (process.platform === 'darwin') {
+    const macApps = [
+      '/Applications/Ravatar.app/Contents/MacOS/ravatar',
+      path.join(process.env.HOME || '', 'Applications/Ravatar.app/Contents/MacOS/ravatar'),
+    ];
+    for (const c of macApps) {
+      if (c && fs.existsSync(c)) return c;
+    }
+  }
+
   throw new Error(
-    'Could not locate the `ravatar` binary. Build it with `cargo build --release -p ravatar-app` or pass --ravatar <path>.'
+    'Could not locate the `ravatar` binary. Install it via `brew install --cask suapapa/tools/ravatar`, pass --ravatar <path> (or RAVATAR_BIN), or build from source with `cargo build --release -p ravatar-app`.'
   );
 }
 

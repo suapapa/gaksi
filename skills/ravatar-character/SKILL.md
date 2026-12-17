@@ -24,10 +24,10 @@ metadata:
 
 Input: one character image or one-line idea. Output: a lightweight Ravatar character package
 (`model.yaml` + cropped RGBA `parts/*.webp` + `master.png` + `rig.yaml`) ready to run on the
-native Rust WebGPU transparent desktop overlay:
+native Rust WebGPU transparent desktop overlay (or zipped for sharing / the web demo):
 
 ```bash
-./target/release/ravatar --character assets/characters/<slug>
+ravatar --character ~/Library/Application\ Support/dev.homin.ravatar/characters/<slug>
 ```
 
 - **Not Live2D Cubism.** No `.moc3`, no Cubism SDK. Always describe the output as a
@@ -48,11 +48,16 @@ cd <skill-root>/scripts && npm install          # sharp and yaml (zero Playwrigh
 - **API key**: set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for the Google Gemini API.
   - Pass via `node --env-file=<.env> ...`; see `.env.example`.
 - **Ravatar binary** (needed for native WebGPU QA in step 5 and launching):
-  - Build once from the Ravatar workspace root: `cargo build --release -p ravatar-app`
-  - `qa_ravatar.mjs` auto-discovers `target/release/ravatar` (or pass `--ravatar <path>` / `RAVATAR_BIN`).
-- Below, `P=<skill-root>/scripts/ravatar_pipeline.mjs` and `Q=<skill-root>/scripts/qa_ravatar.mjs`.
-  Use one working folder per character (outside `assets/characters/`) and run the commands inside it;
-  `build` writes only the lightweight runtime package into `assets/characters/<slug>/` (or `dist/<slug>/`).
+  - **Recommended (Homebrew)**: `brew install --cask suapapa/tools/ravatar` — installs `/Applications/Ravatar.app` and links `ravatar` into your `PATH`.
+  - **macOS `.app` without `PATH` symlink**: `/Applications/Ravatar.app/Contents/MacOS/ravatar` (auto-discovered by `qa_ravatar.mjs`, or pass `--ravatar <path>` / `RAVATAR_BIN`).
+  - **From source checkout (optional)**: `cargo build --release -p ravatar-app` produces `target/release/ravatar`.
+- **Working directory & output path**:
+  - Below, `P=<skill-root>/scripts/ravatar_pipeline.mjs` and `Q=<skill-root>/scripts/qa_ravatar.mjs`.
+  - Create one working folder per character anywhere convenient (e.g., `~/ravatar-work/<slug>/`) and run the pipeline commands inside it; do **not** put `layers/`, `reports/`, `sheets/`, or `qa/` inside the final character package.
+  - `build` writes only the lightweight runtime package. Recommended output locations:
+    - **Installed Ravatar app (macOS auto-discovery)**: `~/Library/Application Support/dev.homin.ravatar/characters/<slug>` (appears automatically in **Tray → Character** and **Settings (`Cmd+,`) → Character**; Linux uses `~/.local/share/dev.homin.ravatar/characters/<slug>`).
+    - **Portable / custom location**: `./dist/<slug>` (launch with `ravatar --character ./dist/<slug>`, or zip it for `--character ./<slug>.zip` or the WASM web viewer).
+    - **Source repo checkout**: `<ravatar-repo>/assets/characters/<slug>`.
 
 ## Cost and time (2K, 3:4)
 
@@ -129,14 +134,16 @@ node $P audit --dir . ; node $P sheet --plan plan.json
   (a healthy re-composite mean diff is 1 to 2.5 out of 255).
 
 ### 5. Build Ravatar package, validate, and run native WebGPU QA
-Package the character into `assets/characters/<slug>/` (or `dist/<slug>/`) at native resolution (`2336`)
-so `master.png` matches `landmarks.head` for Ravatar's macOS tray icon cropper:
+Package the character at native resolution (`2336`) so `master.png` matches `landmarks.head` for Ravatar's macOS tray icon cropper. Set `OUT` to Ravatar's user characters folder (or `./dist/<slug>`):
 
 ```bash
-node $P build --dir . --out <ravatar-repo>/assets/characters/<slug>
-node $P validate --dir <ravatar-repo>/assets/characters/<slug>
-node $Q --character <ravatar-repo>/assets/characters/<slug> --out qa
+OUT="$HOME/Library/Application Support/dev.homin.ravatar/characters/<slug>"
+node $P build --dir . --slug <slug> --out "$OUT"
+node $P validate --dir "$OUT"
+node $Q --character "$OUT" --out qa
 ```
+
+(If working inside a Ravatar source checkout, `OUT="assets/characters/<slug>"` works as well. For portable `.zip` sharing or drag-and-drop preview in the web viewer, you can zip the built folder: `(cd "$(dirname "$OUT")" && zip -r "<slug>.zip" "<slug>")`.)
 
 Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - `qa/R1-neutral-transparent.png` & `qa/R1-neutral-dark.png` (clean alpha outside silhouette)
@@ -171,10 +178,11 @@ If unresolved or blocked by the generation budget, report the issue and mark spe
 
 ### 6. Launch in Ravatar & hand-off
 ```bash
-./target/release/ravatar --character assets/characters/<slug>
-# Or open the native egui Control Panel immediately:
-./target/release/ravatar --character assets/characters/<slug> --control-panel
+ravatar --character "$OUT"
+# Or open the native Control Panel immediately:
+ravatar --character "$OUT" --control-panel
 ```
+If `OUT` is inside `~/Library/Application Support/dev.homin.ravatar/characters/`, an already-running Ravatar instance can also switch to it from **Settings (`Cmd+,`) → Character** or the menu bar tray (or reload after restarting).
 Include a concise hand-off note: character package path, tier, call count & cost
 (`node $P cost --dir .`), audit & validate results, remaining WARNs, native QA verdict, visual speech result (or N/A for lite), and known limits.
 
@@ -185,7 +193,7 @@ Include a concise hand-off note: character package path, tier, call count & cost
   ghost outlines of upper layers onto lower ones.
 - An extra's `removeHint` goes to part layers only, never to `cutout` or `edit-cut` layers (`eyes_closed`,
   `mouth_open`).
-- Keep Ravatar character packages light: `assets/characters/<slug>/` should contain only `model.yaml`,
+- Keep Ravatar character packages light: the built package (`$OUT/`) should contain only `model.yaml`,
   `parts/*.webp`, `master.png`, and `rig.yaml` — keep `layers/`, `reports/`, `sheets/`, and `qa/` in the
   separate working folder.
 - Never call the result "official Live2D" or "a Cubism model"; say "Live2D-style desktop avatar" and

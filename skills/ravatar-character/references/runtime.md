@@ -1,12 +1,12 @@
 # Ravatar native WebGPU runtime
 
-Ravatar (`ravatar`) renders a character package directly via native Rust `wgpu` + `winit` + `egui`
+Ravatar (`ravatar`) renders a character package directly via native Rust `wgpu` + `winit` + GPUI (`gpui-kit`)
 (zero WebView, zero Tauri/Electron, zero Cubism `.moc3` SDK).
 
 ## Character package contract (`model.yaml`)
 
-`build` packages `rig.yaml`, `layers/locked/*.png`, and `master.png` into a self-contained directory
-discovered by `ravatar-core::discover_characters()` (such as `assets/characters/<slug>/`):
+`build` packages `rig.yaml`, `layers/locked/*.png`, and `master.png` into a self-contained directory (or `.zip` archive)
+discovered by `ravatar-core::discover_characters()` (such as `~/Library/Application Support/dev.homin.ravatar/characters/<slug>/` or `assets/characters/<slug>/`):
 
 ```yaml
 schema: ravatar-character/v1
@@ -105,8 +105,8 @@ Settings (`0.0 ..= 2.0`, UI wind slider `0.0 ..= 1.5`): `breath` (`1.0`), `physi
 - **Shortcuts**: `w` wireframe, `e` exploded layer breakdown, `Space` hop, `Cmd+,` Control Panel,
   `Cmd+Shift+T` Click-Through toggle
 - **Relevant CLI flags**:
-  - `--character <DIR>`: load character package containing `model.yaml`
-  - `--control-panel`: open native `egui` control panel (`ko` / `en` / `ja` / `zh`) on startup
+  - `--character <DIR_OR_ZIP>`: load character package directory or `.zip` archive containing `model.yaml`
+  - `--control-panel`: open native GPUI control panel (`ko` / `en` / `ja` / `zh`) on startup
   - `--transparent` / `--opaque`: transparent borderless overlay vs opaque window
   - `--headless --api-bind 127.0.0.1:7780`: simulation + localhost REST API without GUI/tray (see `docs/API.md`)
   - `--render-snapshot <PNG> [--snapshot-expr ...] [--snapshot-params '<JSON>'] [--snapshot-bg transparent|dark|studio|green] [--snapshot-wire] [--snapshot-layers] [--snapshot-width 520] [--snapshot-height 680]`
