@@ -566,10 +566,10 @@ async function loadBundledCharacters() {
       els.bundledList.appendChild(btn);
     }
 
-    const first = list[0];
-    const firstResp = await fetch(`./characters/${first.file}`);
-    if (firstResp.ok) {
-      await loadZipBytes(first.file, await firstResp.arrayBuffer());
+    const defaultChar = list.find((entry) => entry.slug === "rs-homin") || list[0];
+    const defaultResp = await fetch(`./characters/${defaultChar.file}`);
+    if (defaultResp.ok) {
+      await loadZipBytes(defaultChar.file, await defaultResp.arrayBuffer());
     }
   } catch {
     // Bundled characters are optional; Drag & Drop always works without them.

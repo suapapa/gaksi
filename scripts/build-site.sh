@@ -96,8 +96,8 @@ if filter_slugs is not None:
     by_name = {p.name: p for p in candidates}
     candidates = [by_name[s] for s in filter_slugs if s in by_name]
 
-# Prefer go-gopher first when present so the default sample loads fast.
-candidates.sort(key=lambda p: (0 if p.name == "go-gopher" else 1, p.name))
+# Prefer rs-homin first as the default web demo character.
+candidates.sort(key=lambda p: (0 if p.name == "rs-homin" else 1, p.name))
 
 def extract_display_name(yaml_text: str, fallback: str) -> str:
     in_meta = False
