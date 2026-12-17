@@ -13,10 +13,11 @@ crossbeam-channel.workspace = true
 directories.workspace = true
 image.workspace = true
 prost = "0.14.6"
+ravatar-model = { path = "../ravatar-model" }
 ravatar-rig = { path = "../ravatar-rig" }
 serde.workspace = true
 serde_json.workspace = true
-serde_yaml_ng = "0.10"
+serde_yaml_ng.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-stream = { version = "0.1.19", features = ["sync"] }

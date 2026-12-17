@@ -22,6 +22,7 @@ image.workspace = true
 muda.workspace = true
 pollster.workspace = true
 ravatar-core = { path = "../ravatar-core" }
+ravatar-render = { path = "../ravatar-render" }
 ravatar-rig = { path = "../ravatar-rig" }
 raw-window-handle.workspace = true
 serde.workspace = true

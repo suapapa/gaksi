@@ -1,0 +1,29 @@
+[package]
+name = "ravatar-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ravatar-model = { path = "../ravatar-model" }
+ravatar-render = { path = "../ravatar-render" }
+ravatar-rig = { path = "../ravatar-rig" }
+serde.workspace = true
+serde_json.workspace = true
+wgpu.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1.7"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = [
+    "HtmlCanvasElement",
+] }
+wgpu = { workspace = true, features = ["webgl"] }

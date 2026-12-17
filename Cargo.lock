@@ -6560,6 +6560,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "pollster 1.0.3",
  "ravatar-core",
+ "ravatar-render",
  "ravatar-rig",
  "raw-window-handle",
  "serde",
@@ -6583,6 +6584,7 @@ dependencies = [
  "image",
  "prost",
  "protox",
+ "ravatar-model",
  "ravatar-rig",
  "serde",
  "serde_json",
@@ -6600,12 +6602,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "ravatar-model"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "ravatar-rig",
+ "serde",
+ "serde_yaml_ng",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "ravatar-render"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "pollster 1.0.3",
+ "ravatar-model",
+ "ravatar-rig",
+ "wgpu",
+]
+
+[[package]]
 name = "ravatar-rig"
 version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
+]
+
+[[package]]
+name = "ravatar-web"
+version = "0.4.0"
+dependencies = [
+ "console_error_panic_hook",
+ "getrandom 0.4.4",
+ "ravatar-model",
+ "ravatar-render",
+ "ravatar-rig",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wgpu",
 ]
 
 [[package]]

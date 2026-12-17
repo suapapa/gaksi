@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use ravatar_model::ModelError;
 use thiserror::Error;
 
 /// Structured errors returned by `ravatar-core`.
@@ -61,4 +62,17 @@ pub enum CoreError {
 
     #[error("simulation command channel closed")]
     ChannelClosed,
+}
+
+impl From<ModelError> for CoreError {
+    fn from(err: ModelError) -> Self {
+        match err {
+            ModelError::Io { path, source } => Self::Io { path, source },
+            ModelError::Yaml { path, source } => Self::Yaml { path, source },
+            ModelError::Image { path, source } => Self::Image { path, source },
+            ModelError::Zip { path, message } => Self::Zip { path, message },
+            ModelError::UnsafePartPath { id, src } => Self::UnsafePartPath { id, src },
+            ModelError::DuplicatePartId { id } => Self::DuplicatePartId { id },
+        }
+    }
 }

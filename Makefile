@@ -25,6 +25,9 @@ NOTARY_PROFILE ?=
 SIGN_IDENTITY  ?=
 INSTALL_DIR    ?= /Applications
 P12_PASSWORD   ?= $(shell awk -F= '/^MACOS_SIGN_P12_PASSWORD=/{gsub(/\r/,""); print $$2; exit}' "$(KEYS_DIR)/.env" 2>/dev/null)
+SITE_DIR       ?= site
+SITE_PORT      ?= 8080
+SITE_CHARACTERS ?=
 
 define RESOLVE_SIGN_IDENTITY
 if [ -n "$(SIGN_IDENTITY)" ]; then \
@@ -44,7 +47,7 @@ else \
 fi
 endef
 
-.PHONY: all help build dev test check icon bundle sign app dmg zip package notarize release import-cert signing-info install run clean clean-all
+.PHONY: all help build dev test check icon bundle sign app dmg zip package notarize release import-cert signing-info install run site site-wasm site-characters site-serve site-clean clean clean-all
 
 all: package
 
@@ -68,6 +71,11 @@ help:
 	@echo "  make signing-info Show available signing identities and key files"
 	@echo "  make install      Install $(APP_BUNDLE) to $(INSTALL_DIR)"
 	@echo "  make run          Launch $(APP_BUNDLE)"
+	@echo "  make site         Build WASM bundle and package character .zips into $(SITE_DIR)/"
+	@echo "  make site-wasm    Rebuild only $(SITE_DIR)/pkg via wasm-bindgen"
+	@echo "  make site-characters Rebuild only $(SITE_DIR)/characters/*.zip"
+	@echo "  make site-serve   Serve $(SITE_DIR)/ locally on http://127.0.0.1:$(SITE_PORT)"
+	@echo "  make site-clean   Remove generated $(SITE_DIR)/pkg and $(SITE_DIR)/characters"
 	@echo "  make clean        Remove $(DIST_DIR)"
 	@echo "  make clean-all    Remove $(DIST_DIR) and Cargo target/"
 	@echo ""
@@ -215,6 +223,22 @@ install: app
 
 run: app
 	@open "$(APP_BUNDLE)"
+
+site:
+	@SITE_DIR="$(SITE_DIR)" SITE_CHARACTERS="$(SITE_CHARACTERS)" ./scripts/build-site.sh
+
+site-wasm:
+	@SITE_DIR="$(SITE_DIR)" ./scripts/build-site.sh --wasm-only
+
+site-characters:
+	@SITE_DIR="$(SITE_DIR)" SITE_CHARACTERS="$(SITE_CHARACTERS)" ./scripts/build-site.sh --characters-only
+
+site-serve:
+	@echo "Serving $(SITE_DIR)/ at http://127.0.0.1:$(SITE_PORT)"
+	@python3 -m http.server "$(SITE_PORT)" --bind 127.0.0.1 --directory "$(SITE_DIR)"
+
+site-clean:
+	@rm -rf "$(SITE_DIR)/pkg" "$(SITE_DIR)/characters"
 
 clean:
 	@rm -rf "$(DIST_DIR)"

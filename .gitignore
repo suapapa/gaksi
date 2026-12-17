@@ -12,3 +12,5 @@ assets/characters/*
 __MACOSX/
 _orig.webp
 .DS_Store
+site/pkg/
+site/characters/

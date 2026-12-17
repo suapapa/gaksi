@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ravatar Web Viewer (WASM)</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <main id="stage-wrap" class="stage-wrap bg-checker">
+        <canvas id="avatar-canvas"></canvas>
+
+        <div class="hud-top">
+          <div class="brand">
+            <span class="brand-dot"></span>
+            <span class="brand-title">Ravatar</span>
+            <span id="backend-badge" class="badge">Initializing…</span>
+          </div>
+          <div id="char-pill" class="char-pill hidden">
+            <strong id="char-name"></strong>
+            <span id="char-meta"></span>
+          </div>
+        </div>
+
+        <div id="empty-hint" class="empty-hint">
+          <div class="empty-card">
+            <p class="empty-title">캐릭터 <code>.zip</code> 파일을 여기에 드롭하세요</p>
+            <p class="empty-sub">
+              <code>model.yaml</code> + <code>parts/*.webp</code>가 포함된 Ravatar 캐릭터 패키지를
+              브라우저에서 바로 렌더링합니다.
+            </p>
+            <label class="btn btn-primary" for="zip-input">ZIP 파일 선택</label>
+          </div>
+        </div>
+
+        <div id="drop-overlay" class="drop-overlay hidden">
+          <div class="drop-overlay-box">
+            <p>여기에 <code>.zip</code> 파일을 놓아 캐릭터 로드</p>
+          </div>
+        </div>
+
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <div class="hud-bottom">
+          <span>클릭: 리액션 점프</span>
+          <span>휠: 줌</span>
+          <span>우클릭/Shift+드래그: 이동</span>
+          <span>더블클릭: 카메라 리셋</span>
+        </div>
+      </main>
+
+      <aside class="panel">
+        <section class="card">
+          <div class="card-head">
+            <h2>캐릭터 패키지 (.zip)</h2>
+            <label class="btn btn-sm btn-primary" for="zip-input">열기</label>
+            <input id="zip-input" type="file" accept=".zip,application/zip" hidden />
+          </div>
+          <div id="bundled-list" class="chip-row"></div>
+          <p id="char-intro" class="muted"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>표정 (Expressions)</h2>
+            <button id="btn-poke" class="btn btn-sm" type="button">Poke</button>
+          </div>
+          <div id="expr-grid" class="btn-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>모션 (Motions)</h2>
+          </div>
+          <div id="motion-grid" class="btn-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>모드 &amp; 뷰</h2>
+            <button id="btn-reset-pose" class="btn btn-sm" type="button">초기화</button>
+          </div>
+
+          <div class="sub-label">트래킹 모드</div>
+          <div id="mode-group" class="seg-row"></div>
+
+          <div class="sub-label">배경</div>
+          <div id="bg-group" class="seg-row"></div>
+
+          <div class="toggle-grid">
+            <label class="toggle"><input id="chk-wire" type="checkbox" /> Wireframe</label>
+            <label class="toggle"><input id="chk-explode" type="checkbox" /> Explode</label>
+            <label class="toggle"><input id="chk-blink" type="checkbox" checked /> Blink</label>
+            <label class="toggle"><input id="chk-idle" type="checkbox" checked /> Idle</label>
+            <label class="toggle"><input id="chk-breath" type="checkbox" checked /> Breath</label>
+            <label class="toggle"><input id="chk-physics" type="checkbox" checked /> Physics</label>
+          </div>
+
+          <div class="slider-row single-slider">
+            <div class="slider-head">
+              <label for="slider-zoom">Zoom</label>
+              <span id="val-zoom" class="mono">1.00</span>
+            </div>
+            <input id="slider-zoom" type="range" min="0.6" max="3.0" step="0.02" value="1.0" />
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>물리 &amp; 바람</h2>
+          </div>
+          <div id="setting-sliders" class="slider-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>파라미터 슬라이더</h2>
+            <button id="btn-clear-pins" class="btn btn-sm" type="button">핀 해제</button>
+          </div>
+          <div id="param-sliders" class="slider-list"></div>
+        </section>
+
+        <details class="card" id="parts-details">
+          <summary class="card-head summary-head">
+            <h2>파츠 레이어</h2>
+            <span id="parts-count" class="badge">0</span>
+          </summary>
+          <div id="parts-list" class="parts-list"></div>
+        </details>
+      </aside>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
