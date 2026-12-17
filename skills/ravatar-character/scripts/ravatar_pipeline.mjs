@@ -2252,7 +2252,7 @@ async function cmdValidate(v) {
     if (!L.face || !isFiniteNum(L.face.rx) || L.face.rx <= 0 || !isFiniteNum(L.face.ry) || L.face.ry <= 0) lmErrors.push('invalid landmarks.face');
     if (!L.headPivot || !isFiniteNum(L.headPivot.x) || !isFiniteNum(L.headPivot.y)) lmErrors.push('invalid landmarks.headPivot');
     if (!isFiniteNum(L.neckY)) lmErrors.push('invalid landmarks.neckY');
-    for (const optRect of ['eyeL', 'eyeR', 'irisL', 'irisR', 'browL', 'browR', 'closedL', 'closedR', 'mouth', 'mouthOpen', 'nose', 'body', 'frontHair', 'backHair']) {
+    for (const optRect of ['eyeL', 'eyeR', 'irisL', 'irisR', 'browL', 'browR', 'closedL', 'closedR', 'cheekL', 'cheekR', 'mouth', 'mouthOpen', 'nose', 'body', 'frontHair', 'backHair']) {
       if (L[optRect] != null && !isRect(L[optRect])) lmErrors.push(`invalid landmarks.${optRect}`);
     }
     for (const optNum of ['eyeLine', 'hairTop']) {

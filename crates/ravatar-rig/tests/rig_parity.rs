@@ -685,3 +685,76 @@ fn face_morph_locks_eye_socket_foreshortens_far_eye_and_tracks_chin() {
         );
     }
 }
+
+#[test]
+fn blush_landmarks_and_tuning_override_defaults() {
+    let mut model = load_gopher_model();
+
+    // Verify go-gopher's configured cheekL/cheekR & tuning.blush produce elliptical cheeks above chin.
+    let gm = model.metrics();
+    assert!((gm.cheek[0] - 650.0).abs() < 1e-3);
+    assert!((gm.cheek[1] - 1246.0).abs() < 1e-3);
+    assert!((gm.cheek[2] - 1103.0).abs() < 1e-3);
+    assert!((gm.cheek[3] - 1246.0).abs() < 1e-3);
+    assert_eq!(gm.cheek_radii, [68.0, 41.0, 68.0, 41.0]);
+    assert!((gm.blush_angle - (-6.0_f64.to_radians() as f32)).abs() < 1e-6);
+    assert!((gm.blush_intensity - 1.35).abs() < 1e-6);
+    assert_eq!(gm.blush_color, [1.0, 0.44, 0.56]);
+    assert!(
+        f64::from(gm.cheek[1]) < model.landmarks.neck_y - 100.0,
+        "cheek blush y ({}) should stay well above neckY ({})",
+        gm.cheek[1],
+        model.landmarks.neck_y
+    );
+
+    // Stripping cheekL/cheekR and blush tuning restores the original eye-derived fallback.
+    model.landmarks.cheek_l = None;
+    model.landmarks.cheek_r = None;
+    model.tuning.blush = ravatar_rig::BlushTuning::default();
+    let fallback = model.metrics();
+    let eye_l = model.landmarks.eye_l.expect("eyeL");
+    let eye_r = model.landmarks.eye_r.expect("eyeR");
+    assert!((fallback.cheek[0] - eye_l.center().x as f32).abs() < 1e-3);
+    assert!((fallback.cheek[1] - (eye_l.y + eye_l.h * 1.75) as f32).abs() < 1e-3);
+    assert!((fallback.cheek[2] - eye_r.center().x as f32).abs() < 1e-3);
+    assert!((fallback.cheek[3] - (eye_r.y + eye_r.h * 1.75) as f32).abs() < 1e-3);
+    let expected_r = (eye_l.w * 0.6) as f32;
+    assert_eq!(
+        fallback.cheek_radii,
+        [expected_r, expected_r, expected_r, expected_r]
+    );
+    assert_eq!(fallback.blush_angle, 0.0);
+    assert!((fallback.blush_softness - 2.2).abs() < 1e-6);
+    assert!((fallback.blush_intensity - 1.0).abs() < 1e-6);
+    assert_eq!(fallback.blush_color, [1.0, 0.42, 0.5]);
+
+    // YAML tuning.blush supports offsets, elliptical rx/ry, angle, softness, intensity, and hex color.
+    let yaml = r##"
+headTurn: 1.0
+hairSwing: 1.0
+breath: 1.0
+blush:
+  offsetX: 12.0
+  offsetY: -8.0
+  rx: 55.0
+  ry: 30.0
+  angle: 10.0
+  softness: 3.0
+  intensity: 0.8
+  color: "#ff8099"
+"##;
+    let parsed: ravatar_rig::Tuning = serde_yaml_ng::from_str(yaml).expect("valid blush tuning");
+    model.tuning = parsed;
+    let custom = model.metrics();
+    assert!((custom.cheek[0] - (eye_l.center().x - 12.0) as f32).abs() < 1e-3);
+    assert!((custom.cheek[1] - (eye_l.y + eye_l.h * 1.75 - 8.0) as f32).abs() < 1e-3);
+    assert!((custom.cheek[2] - (eye_r.center().x + 12.0) as f32).abs() < 1e-3);
+    assert!((custom.cheek[3] - (eye_r.y + eye_r.h * 1.75 - 8.0) as f32).abs() < 1e-3);
+    assert_eq!(custom.cheek_radii, [55.0, 30.0, 55.0, 30.0]);
+    assert!((custom.blush_angle - (10.0_f64.to_radians() as f32)).abs() < 1e-6);
+    assert!((custom.blush_softness - 3.0).abs() < 1e-6);
+    assert!((custom.blush_intensity - 0.8).abs() < 1e-6);
+    assert!((custom.blush_color[0] - 1.0).abs() < 1e-5);
+    assert!((custom.blush_color[1] - (128.0 / 255.0)).abs() < 1e-5);
+    assert!((custom.blush_color[2] - (153.0 / 255.0)).abs() < 1e-5);
+}

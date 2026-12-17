@@ -773,15 +773,10 @@ fn render_part_row(
         .and_then(|l| l.pick(lang.code()))
         .unwrap_or_else(|| role_label(lang, &part.role))
         .to_owned();
-    let dims = format!(
-        "{}×{}",
-        part.crop.w.round() as i32,
-        part.crop.h.round() as i32
-    );
     let part_id = part.id.clone();
     let st_handle = store.clone();
 
-    SettingRow::new(label).caption(dims).control(
+    SettingRow::new(label).control(
         Switch::new(("part-vis", ix))
             .small()
             .checked(part.visible)
@@ -834,23 +829,25 @@ impl Render for PartsView {
                 .child(
                     SettingsCard::new()
                         .title(tr(lang, "parts_optional_group"))
-                        .children(optional_rows),
+                        .child(v_flex().w_full().gap_1p5().children(optional_rows)),
                 )
                 .when(!base_rows.is_empty(), |this| {
                     this.child(
                         SettingsCard::new()
                             .title(tr(lang, "parts_base_group"))
-                            .children(base_rows),
+                            .child(v_flex().w_full().gap_1p5().children(base_rows)),
                     )
                 });
         } else {
             root = root.child(
-                SettingsCard::new().children(
-                    parts
-                        .into_iter()
-                        .rev()
-                        .enumerate()
-                        .map(|(ix, part)| render_part_row(ix, part, lang, &store)),
+                SettingsCard::new().child(
+                    v_flex().w_full().gap_1p5().children(
+                        parts
+                            .into_iter()
+                            .rev()
+                            .enumerate()
+                            .map(|(ix, part)| render_part_row(ix, part, lang, &store)),
+                    ),
                 ),
             );
         }

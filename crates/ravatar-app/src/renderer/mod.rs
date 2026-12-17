@@ -24,8 +24,35 @@ pub struct PartVertex {
 struct PartUniforms {
     view: [f32; 4],
     cheek: [f32; 4],
+    cheek_radii: [f32; 4],
+    blush_style: [f32; 4],
     tint_and_amt: [f32; 4],
     flags: [f32; 4],
+}
+
+impl PartUniforms {
+    fn from_metrics(
+        metrics: &ravatar_rig::ModelMetrics,
+        view: [f32; 4],
+        tint: [f32; 3],
+        use_mask: f32,
+        alpha_mul: f32,
+        part_blush: f32,
+    ) -> Self {
+        Self {
+            view,
+            cheek: metrics.cheek,
+            cheek_radii: metrics.cheek_radii,
+            blush_style: [
+                metrics.blush_color[0],
+                metrics.blush_color[1],
+                metrics.blush_color[2],
+                metrics.blush_softness,
+            ],
+            tint_and_amt: [tint[0], tint[1], tint[2], 0.0],
+            flags: [use_mask, alpha_mul, part_blush, metrics.blush_angle],
+        }
+    }
 }
 
 #[repr(C)]
@@ -393,9 +420,7 @@ impl AvatarRenderer {
         sim.deform_all_visible();
         let viewport = [vw.max(1.0), vh.max(1.0)];
         let mask_iris = sim.should_mask_iris();
-        let blush = sim.params.cheek as f32;
-        let cheek = sim.metrics.cheek;
-        let cheek_r = sim.metrics.cheek_r;
+        let blush = sim.params.cheek as f32 * sim.metrics.blush_intensity;
 
         if sim.bg != BackgroundMode::Transparent {
             let mode = match sim.bg {
@@ -451,12 +476,14 @@ impl AvatarRenderer {
             queue.write_buffer(
                 &gpu.uniform_buffer,
                 0,
-                bytemuck::bytes_of(&PartUniforms {
-                    view: view_u,
-                    cheek,
-                    tint_and_amt: [gpu.tint[0], gpu.tint[1], gpu.tint[2], 0.0],
-                    flags: [use_mask, 1.0, part_blush, cheek_r],
-                }),
+                bytemuck::bytes_of(&PartUniforms::from_metrics(
+                    &sim.metrics,
+                    view_u,
+                    gpu.tint,
+                    use_mask,
+                    1.0,
+                    part_blush,
+                )),
             );
 
             if sim.wire {
@@ -478,12 +505,14 @@ impl AvatarRenderer {
             queue.write_buffer(
                 &sb.uniform_buffer,
                 0,
-                bytemuck::bytes_of(&PartUniforms {
-                    view: view_u,
-                    cheek,
-                    tint_and_amt: [tint[0], tint[1], tint[2], 0.0],
-                    flags: [0.0, 0.5, 0.0, cheek_r],
-                }),
+                bytemuck::bytes_of(&PartUniforms::from_metrics(
+                    &sim.metrics,
+                    view_u,
+                    tint,
+                    0.0,
+                    0.5,
+                    0.0,
+                )),
             );
         }
 
@@ -748,12 +777,14 @@ fn build_gpu_parts(
 
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some(&format!("{}-uni", mesh.spec.id)),
-            contents: bytemuck::bytes_of(&PartUniforms {
-                view: [1.0, 1.0, 0.0, 0.0],
-                cheek: sim.metrics.cheek,
-                tint_and_amt: [1.0, 1.0, 1.0, 0.0],
-                flags: [0.0, 1.0, 0.0, sim.metrics.cheek_r],
-            }),
+            contents: bytemuck::bytes_of(&PartUniforms::from_metrics(
+                &sim.metrics,
+                [1.0, 1.0, 0.0, 0.0],
+                [1.0, 1.0, 1.0],
+                0.0,
+                1.0,
+                0.0,
+            )),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let wire_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -851,12 +882,14 @@ fn build_gpu_parts(
         let brows_view = &texture_views[part_index];
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("brows-secondary-uni"),
-            contents: bytemuck::bytes_of(&PartUniforms {
-                view: [1.0, 1.0, 0.0, 0.0],
-                cheek: sim.metrics.cheek,
-                tint_and_amt: [1.0, 1.0, 1.0, 0.0],
-                flags: [0.0, 0.5, 0.0, sim.metrics.cheek_r],
-            }),
+            contents: bytemuck::bytes_of(&PartUniforms::from_metrics(
+                &sim.metrics,
+                [1.0, 1.0, 0.0, 0.0],
+                [1.0, 1.0, 1.0],
+                0.0,
+                0.5,
+                0.0,
+            )),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {

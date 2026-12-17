@@ -279,10 +279,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Zh, "tab_settings") => "设置",
 
         // Tray items
-        (Lang::Ko, "tray_open_panel") => "설정 / 컨트롤 열기…",
-        (Lang::En, "tray_open_panel") => "Open Settings / Controls…",
-        (Lang::Ja, "tray_open_panel") => "設定 / コントロールを開く…",
-        (Lang::Zh, "tray_open_panel") => "打开设置 / 控制面板…",
+        (Lang::Ko, "tray_open_panel") => "제어판…",
+        (Lang::En, "tray_open_panel") => "Control Panel…",
+        (Lang::Ja, "tray_open_panel") => "コントロールパネル…",
+        (Lang::Zh, "tray_open_panel") => "控制面板…",
 
         (Lang::Ko, "tray_characters") => "캐릭터",
         (Lang::En, "tray_characters") => "Characters",

@@ -1,8 +1,13 @@
 struct PartUniforms {
     view: vec4<f32>,
+    // xy = left cheek center, zw = right cheek center
     cheek: vec4<f32>,
+    // xy = left cheek radii (rx, ry), zw = right cheek radii (rx, ry)
+    cheek_radii: vec4<f32>,
+    // xyz = blush RGB color, w = gaussian softness factor
+    blush_style: vec4<f32>,
     tint_and_amt: vec4<f32>,
-    // x = use_mask, y = alpha_mul, z = blush, w = cheek_r
+    // x = use_mask, y = alpha_mul, z = blush, w = cheek_angle_rad
     flags: vec4<f32>,
 };
 
@@ -59,12 +64,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         c *= inside * behind;
     }
     if (u.flags.z > 0.0) {
-        let r = max(u.flags.w, 1.0);
-        let d1 = distance(in.rest, u.cheek.xy) / r;
-        let d2 = distance(in.rest, u.cheek.zw) / r;
-        let b = (exp(-d1 * d1 * 2.2) + exp(-d2 * d2 * 2.2)) * u.flags.z * 0.42;
+        let theta = u.flags.w;
+        let ca = cos(theta);
+        let sa = sin(theta);
+        let p1 = in.rest - u.cheek.xy;
+        let q1 = vec2<f32>(p1.x * ca - p1.y * sa, p1.x * sa + p1.y * ca)
+            / max(u.cheek_radii.xy, vec2<f32>(1.0));
+        let p2 = in.rest - u.cheek.zw;
+        let q2 = vec2<f32>(p2.x * ca + p2.y * sa, -p2.x * sa + p2.y * ca)
+            / max(u.cheek_radii.zw, vec2<f32>(1.0));
+        let d1_sq = dot(q1, q1);
+        let d2_sq = dot(q2, q2);
+        let softness = max(u.blush_style.w, 0.1);
+        let b = (exp(-d1_sq * softness) + exp(-d2_sq * softness)) * u.flags.z * 0.42;
         c = vec4<f32>(
-            mix(c.rgb, vec3<f32>(1.0, 0.42, 0.5) * c.a, clamp(b, 0.0, 1.0)),
+            mix(c.rgb, u.blush_style.rgb * c.a, clamp(b, 0.0, 1.0)),
             c.a,
         );
     }

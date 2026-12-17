@@ -224,6 +224,10 @@ pub struct Landmarks {
     pub closed_l: Option<Rect>,
     #[serde(rename = "closedR", default)]
     pub closed_r: Option<Rect>,
+    #[serde(rename = "cheekL", default, skip_serializing_if = "Option::is_none")]
+    pub cheek_l: Option<Rect>,
+    #[serde(rename = "cheekR", default, skip_serializing_if = "Option::is_none")]
+    pub cheek_r: Option<Rect>,
     #[serde(default)]
     pub mouth: Option<Rect>,
     #[serde(rename = "mouthOpen", default)]
@@ -242,6 +246,105 @@ pub struct Landmarks {
     pub back_hair: Option<Rect>,
 }
 
+const DEFAULT_BLUSH_SOFTNESS: f64 = 2.2;
+const DEFAULT_BLUSH_COLOR: [f32; 3] = [1.0, 0.42, 0.5];
+
+fn default_blush_softness() -> f64 {
+    DEFAULT_BLUSH_SOFTNESS
+}
+
+fn default_blush_color() -> [f32; 3] {
+    DEFAULT_BLUSH_COLOR
+}
+
+fn deserialize_blush_color<'de, D>(deserializer: D) -> Result<[f32; 3], D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum ColorInput {
+        Rgb([f32; 3]),
+        Hex(String),
+    }
+
+    match ColorInput::deserialize(deserializer)? {
+        ColorInput::Rgb(rgb) => Ok(rgb),
+        ColorInput::Hex(s) => {
+            let hex = s.trim().strip_prefix('#').unwrap_or(s.trim());
+            if hex.len() != 6 || !hex.is_ascii() {
+                return Err(serde::de::Error::custom(
+                    "expected 6-digit hex color (#RRGGBB) or [r, g, b]",
+                ));
+            }
+            let r = u8::from_str_radix(&hex[0..2], 16)
+                .map_err(|_| serde::de::Error::custom("invalid hex red component"))?;
+            let g = u8::from_str_radix(&hex[2..4], 16)
+                .map_err(|_| serde::de::Error::custom("invalid hex green component"))?;
+            let b = u8::from_str_radix(&hex[4..6], 16)
+                .map_err(|_| serde::de::Error::custom("invalid hex blue component"))?;
+            Ok([
+                f32::from(r) / 255.0,
+                f32::from(g) / 255.0,
+                f32::from(b) / 255.0,
+            ])
+        }
+    }
+}
+
+/// Optional per-model cheek blush shape, position, and style overrides (`tuning.blush` in `model.yaml`).
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BlushTuning {
+    /// Symmetrical outward horizontal offset in canvas pixels (positive moves left cheek left and right cheek right).
+    #[serde(rename = "offsetX", default)]
+    pub offset_x: f64,
+    /// Vertical offset in canvas pixels (positive moves both cheeks down).
+    #[serde(rename = "offsetY", default)]
+    pub offset_y: f64,
+    /// Optional horizontal ellipse radius override in canvas pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rx: Option<f64>,
+    /// Optional vertical ellipse radius override in canvas pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ry: Option<f64>,
+    /// Symmetrical tilt angle in degrees (left cheek rotated `-angle`, right cheek `+angle`).
+    #[serde(default)]
+    pub angle: f64,
+    /// Gaussian falloff sharpness (`exp(-d^2 * softness)`). Default `2.2`.
+    #[serde(default = "default_blush_softness")]
+    pub softness: f64,
+    /// Intensity multiplier applied on top of the base blush strength. Default `1.0`.
+    #[serde(default = "default_one")]
+    pub intensity: f64,
+    /// Blush RGB color in `[0.0 ..= 1.0]` or `"#RRGGBB"` hex string. Default `[1.0, 0.42, 0.5]`.
+    #[serde(
+        default = "default_blush_color",
+        deserialize_with = "deserialize_blush_color"
+    )]
+    pub color: [f32; 3],
+}
+
+impl Default for BlushTuning {
+    fn default() -> Self {
+        Self {
+            offset_x: 0.0,
+            offset_y: 0.0,
+            rx: None,
+            ry: None,
+            angle: 0.0,
+            softness: DEFAULT_BLUSH_SOFTNESS,
+            intensity: 1.0,
+            color: DEFAULT_BLUSH_COLOR,
+        }
+    }
+}
+
+impl BlushTuning {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Optional per-model tuning multipliers (`tuning` block in `model.yaml`).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Tuning {
@@ -254,6 +357,9 @@ pub struct Tuning {
     /// When true, show either the closed mouth or the open mouth, never both.
     #[serde(rename = "mouthExclusive", default)]
     pub mouth_exclusive: bool,
+    /// Optional cheek blush position, ellipse radii, tilt, softness, intensity, and color overrides.
+    #[serde(default, skip_serializing_if = "BlushTuning::is_default")]
+    pub blush: BlushTuning,
 }
 
 fn default_one() -> f64 {
@@ -267,6 +373,7 @@ impl Default for Tuning {
             hair_swing: 1.0,
             breath: 1.0,
             mouth_exclusive: false,
+            blush: BlushTuning::default(),
         }
     }
 }
@@ -315,30 +422,15 @@ impl ModelSpec {
         let mouth_center = l.mouth.map(Rect::center);
         let mouth_open_center = l.mouth_open.map(Rect::center).or(mouth_center);
 
-        let (cheek, cheek_r) = match (l.eye_l, l.eye_r) {
-            (Some(el), Some(er)) => {
-                let lc = el.center();
-                let rc = er.center();
-                (
-                    [
-                        lc.x as f32,
-                        (el.y + el.h * 1.75) as f32,
-                        rc.x as f32,
-                        (er.y + er.h * 1.75) as f32,
-                    ],
-                    (el.w * 0.6) as f32,
-                )
-            }
-            _ => (
-                [
-                    (hc.x - rx * 0.5) as f32,
-                    (hc.y + ry * 0.2) as f32,
-                    (hc.x + rx * 0.5) as f32,
-                    (hc.y + ry * 0.2) as f32,
-                ],
-                (rx * 0.3) as f32,
-            ),
-        };
+        let (
+            cheek,
+            cheek_r,
+            cheek_radii,
+            blush_angle,
+            blush_softness,
+            blush_intensity,
+            blush_color,
+        ) = derive_blush_metrics(l, &self.tuning.blush);
 
         let mut min_x = f64::INFINITY;
         let mut min_y = f64::INFINITY;
@@ -428,7 +520,131 @@ impl ModelSpec {
             has_open,
             cheek,
             cheek_r,
+            cheek_radii,
+            blush_angle,
+            blush_softness,
+            blush_intensity,
+            blush_color,
         }
+    }
+}
+
+fn derive_blush_metrics(
+    l: &Landmarks,
+    blush: &BlushTuning,
+) -> ([f32; 4], f32, [f32; 4], f32, f32, f32, [f32; 3]) {
+    let hc = l.head_center;
+    let rx = l.face.rx;
+    let ry = l.face.ry;
+
+    let (auto_l, auto_r, auto_rad) = match (l.eye_l, l.eye_r) {
+        (Some(el), Some(er)) => {
+            let lc = el.center();
+            let rc = er.center();
+            (
+                Point2 {
+                    x: lc.x,
+                    y: el.y + el.h * 1.75,
+                },
+                Point2 {
+                    x: rc.x,
+                    y: er.y + er.h * 1.75,
+                },
+                (el.w * 0.6).max(1.0),
+            )
+        }
+        _ => (
+            Point2 {
+                x: hc.x - rx * 0.5,
+                y: hc.y + ry * 0.2,
+            },
+            Point2 {
+                x: hc.x + rx * 0.5,
+                y: hc.y + ry * 0.2,
+            },
+            (rx * 0.3).max(1.0),
+        ),
+    };
+
+    let (mut lx, mut ly, mut lrx, mut lry) = match l.cheek_l {
+        Some(cl) if cl.w > 0.0 && cl.h > 0.0 => {
+            let c = cl.center();
+            (c.x, c.y, cl.w * 0.5, cl.h * 0.5)
+        }
+        _ => (auto_l.x, auto_l.y, auto_rad, auto_rad),
+    };
+    let (mut r_cx, mut r_cy, mut rrx, mut rry) = match l.cheek_r {
+        Some(cr) if cr.w > 0.0 && cr.h > 0.0 => {
+            let c = cr.center();
+            (c.x, c.y, cr.w * 0.5, cr.h * 0.5)
+        }
+        _ => (auto_r.x, auto_r.y, auto_rad, auto_rad),
+    };
+
+    if blush.offset_x.is_finite() {
+        lx -= blush.offset_x;
+        r_cx += blush.offset_x;
+    }
+    if blush.offset_y.is_finite() {
+        ly += blush.offset_y;
+        r_cy += blush.offset_y;
+    }
+    if let Some(brx) = blush.rx
+        && brx.is_finite()
+        && brx > 0.0
+    {
+        lrx = brx;
+        rrx = brx;
+    }
+    if let Some(bry) = blush.ry
+        && bry.is_finite()
+        && bry > 0.0
+    {
+        lry = bry;
+        rry = bry;
+    }
+
+    let lrx = lrx.max(1.0) as f32;
+    let lry = lry.max(1.0) as f32;
+    let rrx = rrx.max(1.0) as f32;
+    let rry = rry.max(1.0) as f32;
+    let angle = if blush.angle.is_finite() {
+        blush.angle.to_radians() as f32
+    } else {
+        0.0
+    };
+    let softness = if blush.softness.is_finite() && blush.softness > 0.0 {
+        blush.softness as f32
+    } else {
+        DEFAULT_BLUSH_SOFTNESS as f32
+    };
+    let intensity = if blush.intensity.is_finite() && blush.intensity >= 0.0 {
+        blush.intensity as f32
+    } else {
+        1.0
+    };
+    let color = [
+        sanitize_channel(blush.color[0], DEFAULT_BLUSH_COLOR[0]),
+        sanitize_channel(blush.color[1], DEFAULT_BLUSH_COLOR[1]),
+        sanitize_channel(blush.color[2], DEFAULT_BLUSH_COLOR[2]),
+    ];
+
+    (
+        [lx as f32, ly as f32, r_cx as f32, r_cy as f32],
+        lrx.max(lry),
+        [lrx, lry, rrx, rry],
+        angle,
+        softness,
+        intensity,
+        color,
+    )
+}
+
+fn sanitize_channel(val: f32, fallback: f32) -> f32 {
+    if val.is_finite() {
+        val.clamp(0.0, 1.0)
+    } else {
+        fallback
     }
 }
 
@@ -476,4 +692,9 @@ pub struct ModelMetrics {
     pub has_open: bool,
     pub cheek: [f32; 4],
     pub cheek_r: f32,
+    pub cheek_radii: [f32; 4],
+    pub blush_angle: f32,
+    pub blush_softness: f32,
+    pub blush_intensity: f32,
+    pub blush_color: [f32; 3],
 }

@@ -25,6 +25,6 @@ pub use physics::{Spring, step_spring};
 pub use presets::{ExpressionId, MotionDelta, MotionId, RoleDefaults, eval_motion, role_defaults};
 pub use sim::{ActiveMotion, LiveTalk, PointerInput, RigSimulation};
 pub use types::{
-    Landmarks, LocalizedText, ModelMeta, ModelMetrics, ModelSpec, PartRole, PartSpec, Point2,
-    Radii, Rect, Tuning,
+    BlushTuning, Landmarks, LocalizedText, ModelMeta, ModelMetrics, ModelSpec, PartRole, PartSpec,
+    Point2, Radii, Rect, Tuning,
 };

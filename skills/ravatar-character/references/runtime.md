@@ -31,6 +31,8 @@ landmarks:
   browR: { x: 924, y: 545, w: 147, h: 28 }
   closedL: { x: 667, y: 557, w: 156, h: 129 }
   closedR: { x: 929, y: 556, w: 152, h: 120 }
+  cheekL: { x: 640, y: 710, w: 120, h: 70 }   # optional blush region (center + rx=w/2, ry=h/2)
+  cheekR: { x: 1000, y: 710, w: 120, h: 70 }
   mouth: { x: 811, y: 798, w: 131, h: 37 }
   mouthOpen: { x: 807, y: 784, w: 140, h: 97 }
   nose: { x: 849, y: 693, w: 61, h: 75 }
@@ -50,6 +52,7 @@ tuning: { headTurn: 1, hairSwing: 1, breath: 1 }
 ```
 
 - `L` / `R` mean **screen left and right**, not the character's anatomical left and right.
+- `landmarks.cheekL` / `landmarks.cheekR` (`{ x, y, w, h }`, optional) override the auto-derived cheek blush centers and elliptical radii (`rx = w/2`, `ry = h/2`); `tuning.blush` (`{ offsetX, offsetY, rx, ry, angle, softness, intensity, color }`, all optional) further adjusts position, ellipse shape/tilt, falloff, strength, and RGB/hex color.
 - `optional` (`bool`, default `false`) on a `parts[]` entry starts that layer unequipped (`visible: false`) until the user enables it in the Parts panel or via REST/gRPC.
 - `src` must be a safe relative path (`parts/<id>.webp`); `data:` URIs, `..` traversal, and `\` are rejected.
 - `master.png` should match `model.width × model.height` so `ravatar-core` crops the exact `landmarks.head`

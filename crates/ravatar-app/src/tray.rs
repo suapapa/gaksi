@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use muda::accelerator::{Accelerator, CMD_OR_CTRL, Code, Modifiers};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use ravatar_core::{CharacterEntry, RigCommand, RigSnapshot, WindowPatch};
 use ravatar_rig::{LocalizedText, RigMode};
@@ -100,7 +101,7 @@ impl RavatarTray {
             tr(lang, "ov_click_through"),
             true,
             snap.window.click_through,
-            None,
+            Some(Accelerator::new(CMD_OR_CTRL | Modifiers::SHIFT, Code::KeyT)),
         );
         let always_on_top_item = CheckMenuItem::new(
             tr(lang, "ov_always_on_top"),
@@ -123,13 +124,21 @@ impl RavatarTray {
             None,
         );
 
-        let open_panel_item = MenuItem::new(tr(lang, "tray_open_panel"), true, None);
+        let open_panel_item = MenuItem::new(
+            tr(lang, "tray_open_panel"),
+            true,
+            Some(Accelerator::new(CMD_OR_CTRL, Code::Comma)),
+        );
         let character_submenu = Submenu::new(tr(lang, "tray_characters"), true);
         let character_items =
             populate_character_submenu(&character_submenu, characters, char_slug, lang)?;
         let reset_view_item = MenuItem::new(tr(lang, "tb_view"), true, None);
         let reset_all_item = MenuItem::new(tr(lang, "reset_all"), true, None);
-        let quit_item = MenuItem::new(tr(lang, "tray_quit"), true, None);
+        let quit_item = MenuItem::new(
+            tr(lang, "tray_quit"),
+            true,
+            Some(Accelerator::new(CMD_OR_CTRL, Code::KeyQ)),
+        );
 
         let show_id = show_item.id().clone();
         let transparent_id = transparent_item.id().clone();

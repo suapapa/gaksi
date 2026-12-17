@@ -1094,13 +1094,29 @@ impl RavatarApp {
     }
 
     fn handle_shortcut(&mut self, event_loop: &ActiveEventLoop, key: &Key) {
-        let super_down = self.interaction.modifiers.super_key();
+        let cmd_down = if cfg!(target_os = "macos") {
+            self.interaction.modifiers.super_key()
+        } else {
+            self.interaction.modifiers.control_key()
+        };
         let shift_down = self.interaction.modifiers.shift_key();
+        let any_mod = self.interaction.modifiers.super_key()
+            || self.interaction.modifiers.control_key()
+            || self.interaction.modifiers.alt_key();
         match key {
-            Key::Character(c) if super_down && c.as_str() == "," => {
+            Key::Character(c) if cmd_down && c.as_str() == "," => {
+                self.open_control_panel(None);
+            }
+            Key::Character(c) if cmd_down && c.as_str() == "1" => {
+                self.open_control_panel(Some(PanelTab::Controls));
+            }
+            Key::Character(c) if cmd_down && c.as_str() == "2" => {
                 self.open_control_panel(Some(PanelTab::Settings));
             }
-            Key::Character(c) if super_down && shift_down && c.eq_ignore_ascii_case("t") => {
+            Key::Character(c) if cmd_down && c.eq_ignore_ascii_case("q") => {
+                let _ = self.apply_and_sync(event_loop, RigCommand::Quit);
+            }
+            Key::Character(c) if cmd_down && shift_down && c.eq_ignore_ascii_case("t") => {
                 let _ = self.apply_and_sync(
                     event_loop,
                     RigCommand::PatchWindow(WindowPatch {
@@ -1109,7 +1125,7 @@ impl RavatarApp {
                     }),
                 );
             }
-            Key::Character(c) if c.eq_ignore_ascii_case("w") => {
+            Key::Character(c) if !any_mod && c.eq_ignore_ascii_case("w") => {
                 let _ = self.apply_and_sync(
                     event_loop,
                     RigCommand::PatchToggles {
@@ -1125,7 +1141,7 @@ impl RavatarApp {
                     },
                 );
             }
-            Key::Character(c) if c.eq_ignore_ascii_case("e") => {
+            Key::Character(c) if !any_mod && c.eq_ignore_ascii_case("e") => {
                 let next_layers = self.sim.explode_target <= 0.5;
                 let _ = self.apply_and_sync(
                     event_loop,
@@ -1142,7 +1158,7 @@ impl RavatarApp {
                     },
                 );
             }
-            Key::Named(NamedKey::Space) => {
+            Key::Named(NamedKey::Space) if !any_mod => {
                 let _ = self.apply_and_sync(
                     event_loop,
                     RigCommand::PlayMotion {

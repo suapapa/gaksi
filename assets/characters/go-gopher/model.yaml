@@ -60,6 +60,16 @@ landmarks:
     y: 943.91
     w: 262.64
     h: 248.08
+  cheekL:
+    x: 582.0
+    y: 1205.0
+    w: 136.0
+    h: 82.0
+  cheekR:
+    x: 1035.0
+    y: 1205.0
+    w: 136.0
+    h: 82.0
   mouth:
     x: 775.98
     y: 1218.31
@@ -208,3 +218,7 @@ tuning:
   headTurn: 0.85
   hairSwing: 0.4
   breath: 1
+  blush:
+    angle: -6.0
+    intensity: 1.35
+    color: [1.0, 0.44, 0.56]
