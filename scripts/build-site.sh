@@ -90,14 +90,21 @@ if not chars_root.is_dir():
 
 candidates = sorted(
     p for p in chars_root.iterdir()
-    if p.is_dir() and (p / "model.yaml").is_file()
+    if p.is_dir() and ((p / "model.yaml").is_file() or (p / "model3d.yaml").is_file())
 )
 if filter_slugs is not None:
     by_name = {p.name: p for p in candidates}
     candidates = [by_name[s] for s in filter_slugs if s in by_name]
 
-# Prefer rs-homin first as the default web demo character.
-candidates.sort(key=lambda p: (0 if p.name == "rs-homin" else 1, p.name))
+# Prefer rs-homin-3d first (3D showcase), then rs-homin, then alphabetical.
+def sort_key(p: Path):
+    if p.name == "rs-homin-3d":
+        return (0, p.name)
+    if p.name == "rs-homin":
+        return (1, p.name)
+    return (2, p.name)
+
+candidates.sort(key=sort_key)
 
 def extract_display_name(yaml_text: str, fallback: str) -> str:
     in_meta = False
@@ -126,26 +133,42 @@ for char_dir in candidates:
     slug = char_dir.name
     zip_name = f"{slug}.zip"
     zip_path = out_dir / zip_name
-    model_yaml = (char_dir / "model.yaml").read_text(encoding="utf-8")
 
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        zf.write(char_dir / "model.yaml", arcname=f"{slug}/model.yaml")
-        parts_dir = char_dir / "parts"
-        if parts_dir.is_dir():
-            for part_file in sorted(parts_dir.rglob("*")):
-                if not part_file.is_file():
+    is_3d = (char_dir / "model3d.yaml").is_file()
+    if is_3d:
+        model_yaml = (char_dir / "model3d.yaml").read_text(encoding="utf-8")
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            zf.write(char_dir / "model3d.yaml", arcname=f"{slug}/model3d.yaml")
+            for extra_file in sorted(char_dir.rglob("*")):
+                if not extra_file.is_file():
                     continue
-                if part_file.name.startswith("._") or part_file.name in {".DS_Store", "Thumbs.db"}:
+                if extra_file.name in {"model3d.yaml", ".DS_Store", "Thumbs.db"} or extra_file.name.startswith("._"):
                     continue
-                rel = part_file.relative_to(char_dir)
-                zf.write(part_file, arcname=f"{slug}/{rel.as_posix()}")
+                rel = extra_file.relative_to(char_dir)
+                zf.write(extra_file, arcname=f"{slug}/{rel.as_posix()}")
+        kind = "vrm_3d"
+    else:
+        model_yaml = (char_dir / "model.yaml").read_text(encoding="utf-8")
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            zf.write(char_dir / "model.yaml", arcname=f"{slug}/model.yaml")
+            parts_dir = char_dir / "parts"
+            if parts_dir.is_dir():
+                for part_file in sorted(parts_dir.rglob("*")):
+                    if not part_file.is_file():
+                        continue
+                    if part_file.name.startswith("._") or part_file.name in {".DS_Store", "Thumbs.db"}:
+                        continue
+                    rel = part_file.relative_to(char_dir)
+                    zf.write(part_file, arcname=f"{slug}/{rel.as_posix()}")
+        kind = "layered_2d"
 
     size_kb = zip_path.stat().st_size / 1024.0
-    print(f"  - {zip_path} ({size_kb:.1f} KiB)")
+    print(f"  - {zip_path} ({kind}, {size_kb:.1f} KiB)")
     index.append({
         "slug": slug,
         "name": extract_display_name(model_yaml, slug),
         "file": zip_name,
+        "kind": kind,
     })
 
 (out_dir / "index.json").write_text(

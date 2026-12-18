@@ -9,6 +9,9 @@ use ravatar_model::LoadedPart;
 use ravatar_rig::{BackgroundMode, PartRole, RigSimulation, role_defaults};
 use wgpu::util::DeviceExt;
 
+pub mod vrm3d;
+pub use vrm3d::{Vrm3DRenderer, VrmRenderVertex};
+
 const PART_WGSL: &str = include_str!("shaders/part.wgsl");
 const WIRE_WGSL: &str = include_str!("shaders/wire.wgsl");
 const BG_WGSL: &str = include_str!("shaders/bg.wgsl");
@@ -992,7 +995,7 @@ fn build_gpu_parts(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn unpremultiply_rgba8(rgba: &mut [u8]) {
+pub(crate) fn unpremultiply_rgba8(rgba: &mut [u8]) {
     for px in rgba.as_chunks_mut::<4>().0 {
         let a = px[3];
         if a == 0 {

@@ -10,9 +10,14 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 bytemuck.workspace = true
+glam.workspace = true
 ravatar-model = { path = "../ravatar-model" }
 ravatar-rig = { path = "../ravatar-rig" }
+ravatar-vrm = { path = "../ravatar-vrm" }
 wgpu.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster.workspace = true
+
+[dev-dependencies]
+image.workspace = true

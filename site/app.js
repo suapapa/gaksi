@@ -11,12 +11,19 @@ const EXPRESSIONS = [
   { id: "sleepy", label: "Sleepy" },
 ];
 
-const MOTIONS = [
+const SHARED_MOTIONS = [
   { id: "nod", label: "Nod" },
   { id: "tilt", label: "Tilt" },
   { id: "breeze", label: "Breeze" },
   { id: "hop", label: "Hop" },
   { id: "talk", label: "Talk" },
+];
+
+const VRM_MOTIONS = [
+  { id: "wave", label: "Wave" },
+  { id: "bow", label: "Bow" },
+  { id: "clap", label: "Clap" },
+  { id: "shrug", label: "Shrug" },
 ];
 
 const MODES = [
@@ -30,6 +37,14 @@ const BACKGROUNDS = [
   { id: "dark", label: "Dark" },
   { id: "studio", label: "Studio" },
   { id: "green", label: "Green" },
+];
+
+const FRAMINGS = [
+  { id: "face", label: "Face" },
+  { id: "bust", label: "Bust" },
+  { id: "waist", label: "Waist" },
+  { id: "full", label: "Full" },
+  { id: "reset", label: "Reset" },
 ];
 
 const SETTINGS = [
@@ -73,6 +88,9 @@ const els = {
   motionGrid: document.getElementById("motion-grid"),
   modeGroup: document.getElementById("mode-group"),
   bgGroup: document.getElementById("bg-group"),
+  framingWrap: document.getElementById("framing-3d-wrap"),
+  framingGroup: document.getElementById("framing-group"),
+  hudBottom: document.getElementById("hud-bottom"),
   chkWire: document.getElementById("chk-wire"),
   chkExplode: document.getElementById("chk-explode"),
   chkBlink: document.getElementById("chk-blink"),
@@ -92,6 +110,7 @@ const els = {
 
 let viewer = null;
 let toastTimer = null;
+let currentAvatarKind = "layered_2d";
 const paramControls = new Map();
 const settingControls = new Map();
 
@@ -133,23 +152,7 @@ function buildButtonUI() {
     els.exprGrid.appendChild(btn);
   }
 
-  for (const item of MOTIONS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "btn";
-    btn.textContent = item.label;
-    btn.dataset.motion = item.id;
-    btn.addEventListener("click", () => {
-      if (!viewer) return;
-      try {
-        viewer.trigger_motion(item.id);
-        syncStateFromViewer();
-      } catch (err) {
-        showToast(String(err), true);
-      }
-    });
-    els.motionGrid.appendChild(btn);
-  }
+  renderMotionButtons(false);
 
   for (const item of MODES) {
     const btn = document.createElement("button");
@@ -188,6 +191,29 @@ function buildButtonUI() {
       }
     });
     els.bgGroup.appendChild(btn);
+  }
+
+  for (const item of FRAMINGS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = item.label;
+    btn.dataset.framing = item.id;
+    if (item.id === "bust") btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      if (!viewer) return;
+      try {
+        if (item.id === "reset") {
+          viewer.reset_camera();
+        } else {
+          viewer.set_camera_framing(item.id);
+        }
+        syncStateFromViewer();
+      } catch (err) {
+        showToast(String(err), true);
+      }
+    });
+    els.framingGroup.appendChild(btn);
   }
 
   for (const item of SETTINGS) {
@@ -337,7 +363,7 @@ function bindControlEvents() {
 
 function bindCanvasEvents() {
   const canvas = els.canvas;
-  let panning = false;
+  let dragMode = null; // "pan" | "orbit" | null
   let lastX = 0;
   let lastY = 0;
   let movedWhileDown = false;
@@ -350,7 +376,10 @@ function bindCanvasEvents() {
     lastX = e.clientX;
     lastY = e.clientY;
     if (e.button === 1 || e.button === 2 || e.shiftKey) {
-      panning = true;
+      dragMode = "pan";
+      canvas.setPointerCapture(e.pointerId);
+    } else if (e.button === 0 && currentAvatarKind === "vrm_3d") {
+      dragMode = "orbit";
       canvas.setPointerCapture(e.pointerId);
     }
   });
@@ -358,7 +387,7 @@ function bindCanvasEvents() {
   canvas.addEventListener("pointermove", (e) => {
     if (!viewer) return;
     const rect = canvas.getBoundingClientRect();
-    if (panning) {
+    if (dragMode === "pan") {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       if (Math.abs(dx) + Math.abs(dy) > 2) movedWhileDown = true;
@@ -367,16 +396,28 @@ function bindCanvasEvents() {
       viewer.add_pan(dx, dy);
       return;
     }
+    if (dragMode === "orbit") {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) movedWhileDown = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (movedWhileDown) {
+        viewer.orbit_camera(-dx * 0.45, dy * 0.35);
+      }
+      return;
+    }
     viewer.set_pointer(e.clientX - rect.left, e.clientY - rect.top);
   });
 
   canvas.addEventListener("pointerup", (e) => {
     if (!viewer) return;
-    if (panning) {
-      panning = false;
-      if (canvas.hasPointerCapture(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
+    const prevMode = dragMode;
+    dragMode = null;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+    if (prevMode === "pan") {
       return;
     }
     if (!movedWhileDown && e.button === 0) {
@@ -385,7 +426,7 @@ function bindCanvasEvents() {
   });
 
   canvas.addEventListener("pointerleave", () => {
-    if (viewer && !panning) viewer.clear_pointer();
+    if (viewer && !dragMode) viewer.clear_pointer();
   });
 
   canvas.addEventListener(
@@ -393,11 +434,16 @@ function bindCanvasEvents() {
     (e) => {
       if (!viewer) return;
       e.preventDefault();
-      const cur = Number(els.sliderZoom.value);
-      const next = Math.min(3.0, Math.max(0.6, cur * (e.deltaY < 0 ? 1.08 : 0.925)));
-      els.sliderZoom.value = next.toFixed(2);
-      els.valZoom.textContent = next.toFixed(2);
-      viewer.set_zoom(next);
+      if (currentAvatarKind === "vrm_3d") {
+        viewer.dolly_camera(e.deltaY < 0 ? 0.90 : 1.11);
+        syncStateFromViewer();
+      } else {
+        const cur = Number(els.sliderZoom.value);
+        const next = Math.min(3.0, Math.max(0.6, cur * (e.deltaY < 0 ? 1.08 : 0.925)));
+        els.sliderZoom.value = next.toFixed(2);
+        els.valZoom.textContent = next.toFixed(2);
+        viewer.set_zoom(next);
+      }
     },
     { passive: false }
   );
@@ -405,8 +451,7 @@ function bindCanvasEvents() {
   canvas.addEventListener("dblclick", () => {
     if (!viewer) return;
     viewer.reset_camera();
-    els.sliderZoom.value = "1.00";
-    els.valZoom.textContent = "1.00";
+    syncStateFromViewer();
   });
 }
 
@@ -439,11 +484,12 @@ function bindDragAndDrop() {
     e.preventDefault();
     dragDepth = 0;
     els.dropOverlay.classList.add("hidden");
-    const file = Array.from(e.dataTransfer?.files || []).find((f) =>
-      f.name.toLowerCase().endsWith(".zip")
-    );
+    const file = Array.from(e.dataTransfer?.files || []).find((f) => {
+      const lower = f.name.toLowerCase();
+      return lower.endsWith(".zip") || lower.endsWith(".vrm");
+    });
     if (!file) {
-      showToast(".zip 캐릭터 패키지 파일을 드롭해 주세요.", true);
+      showToast(".zip 또는 .vrm 캐릭터 파일을 드롭해 주세요.", true);
       return;
     }
     await loadZipFile(file);
@@ -470,12 +516,55 @@ function renderPartsList(parts) {
   }
 }
 
+function renderMotionButtons(is3d) {
+  if (!els.motionGrid) return;
+  els.motionGrid.innerHTML = "";
+  const items = is3d ? [...SHARED_MOTIONS, ...VRM_MOTIONS] : SHARED_MOTIONS;
+  for (const item of items) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = item.label;
+    btn.dataset.motion = item.id;
+    if (VRM_MOTIONS.some((m) => m.id === item.id)) {
+      btn.classList.add("is-3d-only");
+      btn.title = "VRM 3D only";
+    }
+    btn.addEventListener("click", () => {
+      if (!viewer) return;
+      try {
+        viewer.trigger_motion(item.id);
+        syncStateFromViewer();
+      } catch (err) {
+        showToast(String(err), true);
+      }
+    });
+    els.motionGrid.appendChild(btn);
+  }
+}
+
 function applyCharacterSummary(summary) {
+  currentAvatarKind = summary.avatarKind || "layered_2d";
+  const is3d = currentAvatarKind === "vrm_3d";
   els.emptyHint.classList.add("hidden");
   els.charPill.classList.remove("hidden");
   els.charName.textContent = summary.name || summary.slug;
-  els.charMeta.textContent = `${Math.round(summary.width)}×${Math.round(summary.height)} · ${summary.parts.length} parts`;
+  if (is3d) {
+    const ver = summary.vrmVersion || "VRM";
+    els.charMeta.textContent = `3D VRM · ${ver} · ${summary.parts.length} parts`;
+  } else {
+    els.charMeta.textContent = `2.5D · ${Math.round(summary.width)}×${Math.round(summary.height)} · ${summary.parts.length} parts`;
+  }
   els.charIntro.textContent = summary.intro || "";
+  if (els.framingWrap) {
+    els.framingWrap.classList.toggle("hidden", !is3d);
+  }
+  if (els.hudBottom) {
+    els.hudBottom.innerHTML = is3d
+      ? "<span>좌드래그: 3D 회전</span><span>클릭: 점프</span><span>휠: 거리</span><span>우클릭/Shift+드래그: 이동</span><span>더블클릭: 리셋</span>"
+      : "<span>클릭: 리액션 점프</span><span>휠: 줌</span><span>우클릭/Shift+드래그: 이동</span><span>더블클릭: 카메라 리셋</span>";
+  }
+  renderMotionButtons(is3d);
   renderPartsList(summary.parts || []);
   syncStateFromViewer();
 }
@@ -483,9 +572,15 @@ function applyCharacterSummary(summary) {
 function syncStateFromViewer() {
   if (!viewer) return;
   const st = JSON.parse(viewer.get_state_json());
+  if (st.avatarKind) {
+    currentAvatarKind = st.avatarKind;
+  }
   setActiveButton(els.exprGrid, "expr", st.expr);
   setActiveButton(els.modeGroup, "mode", st.mode);
   setActiveButton(els.bgGroup, "bg", st.bg);
+  if (st.framing && els.framingGroup) {
+    setActiveButton(els.framingGroup, "framing", st.framing);
+  }
 
   const talkBtn = els.motionGrid.querySelector('button[data-motion="talk"]');
   if (talkBtn) talkBtn.classList.toggle("active", Boolean(st.talking));
@@ -526,13 +621,13 @@ async function loadZipBytes(name, arrayBuffer) {
   if (!viewer) return;
   try {
     const bytes = new Uint8Array(arrayBuffer);
-    const json = viewer.load_zip(name, bytes);
+    const json = viewer.load_avatar(name, bytes);
     const summary = JSON.parse(json);
     applyCharacterSummary(summary);
     setActiveButton(els.bundledList, "slug", summary.slug);
     showToast(`로드 완료: ${summary.name || summary.slug}`);
   } catch (err) {
-    showToast(`ZIP 로드 실패: ${err}`, true);
+    showToast(`캐릭터 로드 실패: ${err}`, true);
   }
 }
 
@@ -552,9 +647,14 @@ async function loadBundledCharacters() {
     for (const entry of list) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn btn-sm";
+      btn.className = "btn btn-sm char-chip";
       btn.dataset.slug = entry.slug;
-      btn.textContent = entry.name || entry.slug;
+      const badge = document.createElement("span");
+      badge.className = entry.kind === "vrm_3d" ? "char-badge is-3d" : "char-badge";
+      badge.textContent = entry.kind === "vrm_3d" ? "3D" : "2.5D";
+      const text = document.createElement("span");
+      text.textContent = entry.name || entry.slug;
+      btn.append(badge, text);
       btn.addEventListener("click", async () => {
         const res = await fetch(`./characters/${entry.file}`);
         if (!res.ok) {
@@ -566,7 +666,11 @@ async function loadBundledCharacters() {
       els.bundledList.appendChild(btn);
     }
 
-    const defaultChar = list.find((entry) => entry.slug === "rs-homin") || list[0];
+    const defaultChar =
+      list.find((entry) => entry.slug === "rs-homin-3d") ||
+      list.find((entry) => entry.kind === "vrm_3d") ||
+      list.find((entry) => entry.slug === "rs-homin") ||
+      list[0];
     const defaultResp = await fetch(`./characters/${defaultChar.file}`);
     if (defaultResp.ok) {
       await loadZipBytes(defaultChar.file, await defaultResp.arrayBuffer());

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/ravatar-rig",
+    "crates/ravatar-vrm",
     "crates/ravatar-model",
     "crates/ravatar-render",
     "crates/ravatar-core",
@@ -32,9 +33,11 @@ bytemuck = { version = "1", features = ["derive"] }
 clap = { version = "4", features = ["derive"] }
 crossbeam-channel = "0.5"
 directories = "6"
+glam = { version = "0.30", features = ["serde"] }
+gltf = { version = "1.4", default-features = false, features = ["names", "utils", "extras", "KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
 gpui-kit = "1.0.0"
 http-body-util = "0.1"
-image = { version = "0.25", default-features = false, features = ["webp", "png"] }
+image = { version = "0.25", default-features = false, features = ["webp", "png", "jpeg"] }
 muda = "0.22"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false }

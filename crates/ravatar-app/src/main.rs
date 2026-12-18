@@ -6,14 +6,18 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use image::RgbaImage;
 use ravatar_app::app::{GuiOptions, run_gui};
-use ravatar_app::renderer::AvatarRenderer;
 use ravatar_app::ui::{PanelTab, run_gpui_panel};
 use ravatar_core::{
     ApiConfig, ApiContext, AppConfig, CharacterModel, HeadlessConfig,
     default_character_search_roots, default_config_path, discover_characters,
     resolve_character_dir, run_headless,
 };
+use ravatar_model::{LoadedAvatar, load_avatar_from_path};
+use ravatar_render::{AvatarRenderer, Vrm3DRenderer};
 use ravatar_rig::{BackgroundMode, ExpressionId, ParamKey, RigMode, RigSimulation};
+use ravatar_vrm::{
+    CameraFraming, VrmExpressionId, VrmMode, VrmParamKey, VrmSimulation, VrmVisemes,
+};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -110,6 +114,30 @@ struct Cli {
     /// Output PNG height for --render-snapshot
     #[arg(long, default_value_t = 680)]
     snapshot_height: u32,
+
+    /// 3D camera framing preset for --render-snapshot (face, bust, waist, full)
+    #[arg(long)]
+    snapshot_framing: Option<String>,
+
+    /// 3D camera orbit yaw degrees for --render-snapshot
+    #[arg(long, allow_hyphen_values = true)]
+    snapshot_yaw: Option<f32>,
+
+    /// 3D camera orbit pitch degrees for --render-snapshot
+    #[arg(long, allow_hyphen_values = true)]
+    snapshot_pitch: Option<f32>,
+
+    /// 3D camera dolly scale multiplier for --render-snapshot (>1 zooms out, <1 zooms in)
+    #[arg(long)]
+    snapshot_dolly: Option<f32>,
+
+    /// Optional JSON map of 3D part visibility overrides for --render-snapshot (e.g. '{"Acc_SantaHat":true}')
+    #[arg(long, value_name = "JSON")]
+    snapshot_parts: Option<String>,
+
+    /// Optional 3D mouth viseme override for --render-snapshot (aa, ih, ou, ee, oh)
+    #[arg(long)]
+    snapshot_viseme: Option<String>,
 }
 
 fn main() -> Result<()> {
@@ -151,9 +179,17 @@ fn main() -> Result<()> {
     };
 
     if let Some(dir) = cli.character.as_ref() {
-        let target = dir.to_string_lossy();
-        config.character_dir = resolve_character_dir(&target, &search_roots)
-            .with_context(|| format!("resolve character `{}`", dir.display()))?;
+        if cli.render_snapshot.is_some()
+            && (dir.is_file()
+                || dir.join("model3d.yaml").is_file()
+                || dir.join("model.yaml").is_file())
+        {
+            config.character_dir = dir.clone();
+        } else {
+            let target = dir.to_string_lossy();
+            config.character_dir = resolve_character_dir(&target, &search_roots)
+                .with_context(|| format!("resolve character `{}`", dir.display()))?;
+        }
     } else {
         let configured = config.character_dir.to_string_lossy().into_owned();
         match resolve_character_dir(&configured, &search_roots) {
@@ -191,49 +227,124 @@ fn main() -> Result<()> {
         config.api.cors_enabled = true;
     }
 
-    let model = CharacterModel::load(&config.character_dir)
-        .with_context(|| format!("load character from {}", config.character_dir.display()))?;
-
     if let Some(out_path) = cli.render_snapshot {
-        let expr = ExpressionId::parse(&cli.snapshot_expr)
-            .with_context(|| format!("unknown snapshot expression: {}", cli.snapshot_expr))?;
         let bg = BackgroundMode::parse(&cli.snapshot_bg)
             .with_context(|| format!("unknown snapshot background: {}", cli.snapshot_bg))?;
+        let avatar = load_avatar_from_path(&config.character_dir)
+            .with_context(|| format!("load character from {}", config.character_dir.display()))?;
 
-        let mut sim = RigSimulation::from_model(&model.spec);
-        sim.auto.blink = false;
-        sim.bg = bg;
-        sim.wire = cli.snapshot_wire;
-        sim.explode_target = if cli.snapshot_layers { 1.0 } else { 0.0 };
-        sim.set_expression(expr);
-        let settle_secs = if let Some(raw_params) = cli.snapshot_params.as_deref() {
-            let overrides = parse_snapshot_params(raw_params)?;
-            sim.auto.breath = false;
-            sim.mode = RigMode::Manual;
-            expr.apply_to(&mut sim.params);
-            for (key, val) in overrides {
-                sim.manual.insert(key, val);
-                sim.params.set(key, val);
+        let rgba = match avatar {
+            LoadedAvatar::Layered2D(model) => {
+                let expr = ExpressionId::parse(&cli.snapshot_expr).with_context(|| {
+                    format!("unknown snapshot expression: {}", cli.snapshot_expr)
+                })?;
+                let mut sim = RigSimulation::from_model(&model.spec);
+                sim.auto.blink = false;
+                sim.bg = bg;
+                sim.wire = cli.snapshot_wire;
+                sim.explode_target = if cli.snapshot_layers { 1.0 } else { 0.0 };
+                sim.set_expression(expr);
+                let settle_secs = if let Some(raw_params) = cli.snapshot_params.as_deref() {
+                    let overrides = parse_snapshot_params(raw_params)?;
+                    sim.auto.breath = false;
+                    sim.mode = RigMode::Manual;
+                    expr.apply_to(&mut sim.params);
+                    for (key, val) in overrides {
+                        sim.manual.insert(key, val);
+                        sim.params.set(key, val);
+                    }
+                    1.2
+                } else {
+                    1.0
+                };
+                sim.settle(
+                    settle_secs,
+                    [
+                        f64::from(cli.snapshot_width),
+                        f64::from(cli.snapshot_height),
+                    ],
+                    [0.0; 3],
+                );
+                AvatarRenderer::render_offscreen_parts_rgba8(
+                    &model.parts,
+                    &mut sim,
+                    cli.snapshot_width,
+                    cli.snapshot_height,
+                )?
             }
-            1.2
-        } else {
-            1.0
-        };
-        sim.settle(
-            settle_secs,
-            [
-                f64::from(cli.snapshot_width),
-                f64::from(cli.snapshot_height),
-            ],
-            [0.0; 3],
-        );
+            LoadedAvatar::Vrm3D(pkg) => {
+                let expr = VrmExpressionId::parse(&cli.snapshot_expr).with_context(|| {
+                    format!("unknown snapshot expression: {}", cli.snapshot_expr)
+                })?;
+                let mut sim = VrmSimulation::new(pkg.model.clone(), pkg.spec.clone());
+                sim.auto.blink = false;
+                sim.wire = cli.snapshot_wire;
+                sim.explode_target = if cli.snapshot_layers { 1.0 } else { 0.0 };
+                sim.set_expression(expr);
 
-        let rgba = AvatarRenderer::render_offscreen_rgba8(
-            &model,
-            &mut sim,
-            cli.snapshot_width,
-            cli.snapshot_height,
-        )?;
+                if let Some(framing_raw) = cli.snapshot_framing.as_deref() {
+                    let framing = CameraFraming::parse(framing_raw)
+                        .with_context(|| format!("unknown snapshot framing: {framing_raw}"))?;
+                    sim.set_camera_framing(framing);
+                }
+                if let Some(yaw) = cli.snapshot_yaw {
+                    sim.camera.yaw_deg = yaw;
+                }
+                if let Some(pitch) = cli.snapshot_pitch {
+                    sim.camera.pitch_deg = pitch.clamp(-80.0, 80.0);
+                }
+                if let Some(dolly) = cli.snapshot_dolly {
+                    sim.camera.dolly(dolly);
+                }
+                if let Some(raw_parts) = cli.snapshot_parts.as_deref() {
+                    let part_map: BTreeMap<String, bool> = serde_json::from_str(raw_parts)
+                        .context("invalid JSON for --snapshot-parts")?;
+                    for (part_id, visible) in part_map {
+                        if !sim.set_part_visible(&part_id, visible) {
+                            bail!("unknown 3D part `{part_id}` in --snapshot-parts");
+                        }
+                    }
+                }
+                if let Some(viseme) = cli.snapshot_viseme.as_deref() {
+                    let mut v = VrmVisemes::default();
+                    match viseme {
+                        "aa" => v.aa = 1.0,
+                        "ih" => v.ih = 1.0,
+                        "ou" => v.ou = 1.0,
+                        "ee" => v.ee = 1.0,
+                        "oh" => v.oh = 1.0,
+                        _ => bail!("unknown snapshot viseme `{viseme}` (expected aa|ih|ou|ee|oh)"),
+                    }
+                    sim.set_visemes(Some(v));
+                }
+                let settle_secs = if let Some(raw_params) = cli.snapshot_params.as_deref() {
+                    let overrides = parse_snapshot_params(raw_params)?;
+                    sim.auto.breath = false;
+                    sim.mode = VrmMode::Manual;
+                    for (key, val) in overrides {
+                        if let Some(vkey) = VrmParamKey::parse(key.as_str()) {
+                            sim.manual.insert(vkey, val as f32);
+                            sim.params.set(vkey, val as f32);
+                        }
+                    }
+                    0.8
+                } else {
+                    0.6
+                };
+                sim.settle(
+                    settle_secs,
+                    [cli.snapshot_width as f32, cli.snapshot_height as f32],
+                );
+                Vrm3DRenderer::render_offscreen_vrm_rgba8(
+                    &pkg,
+                    &sim,
+                    cli.snapshot_width,
+                    cli.snapshot_height,
+                    bg,
+                )?
+            }
+        };
+
         let img = RgbaImage::from_raw(cli.snapshot_width, cli.snapshot_height, rgba)
             .context("invalid snapshot RGBA dimensions")?;
         if let Some(parent) = out_path.parent()
@@ -245,6 +356,9 @@ fn main() -> Result<()> {
             .with_context(|| format!("save snapshot PNG to {}", out_path.display()))?;
         return Ok(());
     }
+
+    let model = CharacterModel::load(&config.character_dir)
+        .with_context(|| format!("load character from {}", config.character_dir.display()))?;
 
     let (bind_addr, grpc_bind, startup_server_error) =
         resolve_server_addrs(&cli, &config.api, cli.headless)?;
@@ -456,5 +570,38 @@ mod tests {
         assert_eq!(cli.panel_ipc.as_deref(), Some("/tmp/ravatar-test.sock"));
         assert_eq!(cli.panel_tab.as_deref(), Some("settings"));
         assert_eq!(PanelTab::parse("settings"), Some(PanelTab::Settings));
+    }
+
+    #[test]
+    fn cli_parses_3d_vrm_snapshot_flags() {
+        let cli = Cli::try_parse_from([
+            "ravatar",
+            "--character",
+            "assets/characters/rs-homin-3d",
+            "--render-snapshot",
+            "/tmp/out.png",
+            "--snapshot-framing",
+            "full",
+            "--snapshot-yaw",
+            "-45",
+            "--snapshot-pitch",
+            "6",
+            "--snapshot-dolly",
+            "0.9",
+            "--snapshot-viseme",
+            "aa",
+            "--snapshot-parts",
+            r#"{"Acc_SantaHat":true}"#,
+        ])
+        .expect("parse 3d snapshot flags");
+        assert_eq!(cli.snapshot_framing.as_deref(), Some("full"));
+        assert_eq!(cli.snapshot_yaw, Some(-45.0));
+        assert_eq!(cli.snapshot_pitch, Some(6.0));
+        assert_eq!(cli.snapshot_dolly, Some(0.9));
+        assert_eq!(cli.snapshot_viseme.as_deref(), Some("aa"));
+        assert_eq!(
+            cli.snapshot_parts.as_deref(),
+            Some(r#"{"Acc_SantaHat":true}"#)
+        );
     }
 }

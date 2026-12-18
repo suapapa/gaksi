@@ -1,0 +1,65 @@
+schema: ravatar-3d/v1
+vrm: minimal_humanoid_vrm1.vrm
+thumbnail: thumbnail.png
+
+meta:
+  name:
+    ko: 테스트 아바타
+    en: Test Avatar
+    ja: テストアバター
+    zh: 测试角色
+  intro:
+    ko: Ravatar 3D VRM 테스트용 인간형 아바타
+    en: Humanoid VRM test fixture for Ravatar 3D
+  generatedBy: ravatar-vrm/v1
+  sourceKind: external_vrm
+  baseMesh: ravatar-cc0-anime-v1
+
+camera:
+  framing: bust
+  fovDeg: 28.0
+  yawDeg: 0.0
+  pitchDeg: 4.0
+  targetOffset: [0.0, 0.02, 0.0]
+
+lighting:
+  keyAzimuthDeg: 35.0
+  keyElevationDeg: 28.0
+  keyColor: [1.0, 0.98, 0.95]
+  keyIntensity: 1.0
+  ambientIntensity: 0.45
+  outlineWidthScale: 1.0
+
+blush:
+  enabled: true
+  color: "#ff6b80"
+  intensity: 0.55
+  uvRect: [0.28, 0.54, 0.44, 0.14]
+
+expressions:
+  tsun:
+    weights: { angry: 0.35, sad: 0.15 }
+    headDeltaDeg: [10.0, -4.0, -5.0]
+    cheekBlush: 0.5
+  shy:
+    weights: { relaxed: 0.45 }
+    headDeltaDeg: [4.0, -8.0, 5.0]
+    cheekBlush: 1.0
+
+parts:
+  - id: outfit_main
+    role: body
+    label: { ko: 기본 의상, en: Outfit }
+    nodes: [Body_Outfit]
+    optional: false
+  - id: santa_hat
+    role: accessory_head
+    label: { ko: 산타 모자, en: Santa Hat }
+    nodes: [Acc_SantaHat]
+    optional: true
+
+motions:
+  - id: wave
+    label: { ko: 손 흔들기, en: Wave }
+    src: wave.vrma
+    loop: false

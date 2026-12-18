@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ravatar Web Viewer (WASM)</title>
+    <title>Ravatar Web Viewer (2.5D + 3D VRM)</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -25,24 +25,24 @@
 
         <div id="empty-hint" class="empty-hint">
           <div class="empty-card">
-            <p class="empty-title">캐릭터 <code>.zip</code> 파일을 여기에 드롭하세요</p>
+            <p class="empty-title">캐릭터 <code>.zip</code> 또는 <code>.vrm</code> 파일을 여기에 드롭하세요</p>
             <p class="empty-sub">
-              <code>model.yaml</code> + <code>parts/*.webp</code>가 포함된 Ravatar 캐릭터 패키지를
-              브라우저에서 바로 렌더링합니다.
+              Ravatar 2.5D 패키지(<code>model.yaml</code>) 및 풀 3D VRM 아바타(<code>.vrm</code> /
+              <code>model3d.yaml</code>)를 브라우저에서 바로 렌더링합니다.
             </p>
-            <label class="btn btn-primary" for="zip-input">ZIP 파일 선택</label>
+            <label class="btn btn-primary" for="zip-input">파일 선택 (.zip / .vrm)</label>
           </div>
         </div>
 
         <div id="drop-overlay" class="drop-overlay hidden">
           <div class="drop-overlay-box">
-            <p>여기에 <code>.zip</code> 파일을 놓아 캐릭터 로드</p>
+            <p>여기에 <code>.zip</code> 또는 <code>.vrm</code> 파일을 놓아 캐릭터 로드</p>
           </div>
         </div>
 
         <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-        <div class="hud-bottom">
+        <div id="hud-bottom" class="hud-bottom">
           <span>클릭: 리액션 점프</span>
           <span>휠: 줌</span>
           <span>우클릭/Shift+드래그: 이동</span>
@@ -87,9 +87,9 @@
 
         <section class="card">
           <div class="card-head">
-            <h2>캐릭터 패키지 (.zip)</h2>
+            <h2>캐릭터 (.zip / .vrm)</h2>
             <label class="btn btn-sm btn-primary" for="zip-input">열기</label>
-            <input id="zip-input" type="file" accept=".zip,application/zip" hidden />
+            <input id="zip-input" type="file" accept=".zip,.vrm,application/zip,model/gltf-binary" hidden />
           </div>
           <div id="bundled-list" class="chip-row"></div>
           <p id="char-intro" class="muted"></p>
@@ -121,6 +121,11 @@
 
           <div class="sub-label">배경</div>
           <div id="bg-group" class="seg-row"></div>
+
+          <div id="framing-3d-wrap" class="hidden">
+            <div class="sub-label">3D 카메라 프레이밍</div>
+            <div id="framing-group" class="seg-row"></div>
+          </div>
 
           <div class="toggle-grid">
             <label class="toggle"><input id="chk-wire" type="checkbox" /> Wireframe</label>

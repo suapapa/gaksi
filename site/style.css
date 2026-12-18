@@ -338,6 +338,15 @@ details[open] .summary-head {
   color: #fff;
 }
 
+.btn.is-3d-only {
+  border-color: #3d4a6a;
+  color: #d5dcf0;
+}
+
+.btn.is-3d-only:hover {
+  border-color: #5b6d98;
+}
+
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -366,6 +375,26 @@ details[open] .summary-head {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.char-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.char-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--muted);
+}
+
+.char-badge.is-3d {
+  background: var(--accent-dim);
+  color: var(--accent);
 }
 
 .seg-row .btn {

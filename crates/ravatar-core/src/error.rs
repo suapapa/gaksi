@@ -44,6 +44,9 @@ pub enum CoreError {
     #[error("duplicate part id `{id}` in model.yaml")]
     DuplicatePartId { id: String },
 
+    #[error("VRM error: {message}")]
+    Vrm { message: String },
+
     #[error("{message}")]
     BadRequest { code: &'static str, message: String },
 
@@ -73,6 +76,9 @@ impl From<ModelError> for CoreError {
             ModelError::Zip { path, message } => Self::Zip { path, message },
             ModelError::UnsafePartPath { id, src } => Self::UnsafePartPath { id, src },
             ModelError::DuplicatePartId { id } => Self::DuplicatePartId { id },
+            ModelError::Vrm(err) => Self::Vrm {
+                message: err.to_string(),
+            },
         }
     }
 }
