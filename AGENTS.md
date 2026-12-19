@@ -22,9 +22,9 @@ gaksi/
 ├── DESIGN.md                          # Architecture, WGSL shaders, Tray/Overlay, Control UI & REST API spec
 ├── AGENTS.md                          # Repository guardrails and conventions
 ├── packaging/
-│   └── macos/                         # app-icon.svg, AppIcon.icns, Info.plist.in, Entitlements.plist
+│   └── macos/                         # app-icon.svg, app-icon.png, AppIcon.icns, Info.plist.in, Entitlements.plist
 ├── scripts/
-│   ├── generate-icon.sh               # Renders AppIcon.icns from app-icon.svg via magick + iconutil
+│   ├── generate-icon.sh               # Renders AppIcon.icns from app-icon.svg via PNG + iconutil
 │   └── update-homebrew-cask.sh        # Updates suapapa/homebrew-tools Casks/gaksi.rb
 ├── docs/                              # API.md, GRPC.md, PACKAGING.md
 ├── proto/

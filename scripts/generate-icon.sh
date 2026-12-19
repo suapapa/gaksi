@@ -3,10 +3,36 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SVG_PATH="$ROOT_DIR/packaging/macos/app-icon.svg"
+PNG_PATH="$ROOT_DIR/packaging/macos/app-icon.png"
 OUT_ICNS="$ROOT_DIR/packaging/macos/AppIcon.icns"
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-if [[ ! -f "$SVG_PATH" ]]; then
-  echo "Missing icon source: $SVG_PATH" >&2
+render_svg_master() {
+  local dest="$1"
+  if [[ -x "$CHROME" ]]; then
+    "$CHROME" --headless --disable-gpu --hide-scrollbars \
+      --default-background-color=00000000 \
+      --window-size=1024,1024 \
+      --screenshot="$dest" \
+      "file://$SVG_PATH" >/dev/null
+  elif command -v rsvg-convert >/dev/null 2>&1; then
+    rsvg-convert -w 1024 -h 1024 "$SVG_PATH" -o "$dest"
+  else
+    return 1
+  fi
+}
+
+if [[ -f "$SVG_PATH" ]]; then
+  if render_svg_master "$PNG_PATH"; then
+    echo "Rendered $PNG_PATH from $SVG_PATH"
+  elif [[ -f "$PNG_PATH" ]]; then
+    echo "No SVG renderer found; using existing $PNG_PATH" >&2
+  else
+    echo "Missing SVG renderer and $PNG_PATH" >&2
+    exit 1
+  fi
+elif [[ ! -f "$PNG_PATH" ]]; then
+  echo "Missing icon source: $SVG_PATH or $PNG_PATH" >&2
   exit 1
 fi
 
@@ -19,11 +45,11 @@ render_png() {
   local size="$1"
   local dest="$2"
   if command -v magick >/dev/null 2>&1; then
-    magick -background none "$SVG_PATH" -resize "${size}x${size}" "PNG32:$dest"
-  elif command -v rsvg-convert >/dev/null 2>&1; then
-    rsvg-convert -w "$size" -h "$size" "$SVG_PATH" -o "$dest"
+    magick "$PNG_PATH" -resize "${size}x${size}" "PNG32:$dest"
+  elif command -v sips >/dev/null 2>&1; then
+    sips -z "$size" "$size" "$PNG_PATH" --out "$dest" >/dev/null
   else
-    echo "Neither magick nor rsvg-convert is installed." >&2
+    echo "Neither magick nor sips is installed." >&2
     exit 1
   fi
 }

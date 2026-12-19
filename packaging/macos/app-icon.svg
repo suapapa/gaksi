@@ -1,107 +1,370 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!--
-    Gaksi macOS app icon.
-    Pure fill-only geometry (zero transforms, zero strokes, zero fonts, zero clipPath)
-    for identical rasterization across magick, rsvg-convert, browsers, and ICNS.
-  -->
-  <!-- Outer deep midnight squircle & subtle border rim -->
-  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="#0B1120"/>
-  <rect x="22" y="22" width="980" height="980" rx="208" ry="208" fill="#1E293B"/>
-  <rect x="34" y="34" width="956" height="956" rx="198" ry="198" fill="#0F172A"/>
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="squircleGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#27282c" />
+      <stop offset="50%" stop-color="#212226" />
+      <stop offset="100%" stop-color="#1b1c20" />
+    </linearGradient>
 
-  <!-- Soft studio backdrop circles -->
-  <circle cx="512" cy="524" r="394" fill="#132B41"/>
-  <circle cx="512" cy="524" r="304" fill="#163E54"/>
+    <radialGradient id="faceBaseGrad" cx="0.48" cy="0.43" r="0.56">
+      <stop offset="0%" stop-color="#f6edd4" />
+      <stop offset="58%" stop-color="#f0e1be" />
+      <stop offset="84%" stop-color="#dcc496" />
+      <stop offset="100%" stop-color="#bfa16e" />
+    </radialGradient>
 
-  <!-- Subtle stepped layer frame (Nano Banana 3 separated layers motif) -->
-  <rect x="164" y="164" width="696" height="696" rx="136" ry="136" fill="#1A3A52"/>
-  <rect x="174" y="174" width="676" height="676" rx="128" ry="128" fill="#143248"/>
-  <rect x="204" y="198" width="616" height="632" rx="112" ry="112" fill="#1B4D64"/>
-  <rect x="212" y="206" width="600" height="616" rx="106" ry="106" fill="#154055"/>
+    <radialGradient id="softGlowGrad" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#fcf6e6" stop-opacity="0.62" />
+      <stop offset="60%" stop-color="#faf1da" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#faf1da" stop-opacity="0" />
+    </radialGradient>
 
-  <!-- Crisp 4-point sparkle accent -->
-  <path d="M816 170 L832 214 L876 230 L832 246 L816 290 L800 246 L756 230 L800 214 Z" fill="#67E8F9"/>
+    <linearGradient id="faceChinShadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b89864" stop-opacity="0" />
+      <stop offset="65%" stop-color="#b89864" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#8b6c3e" stop-opacity="0.72" />
+    </linearGradient>
 
-  <!-- Soft floor shadow under gopher -->
-  <ellipse cx="512" cy="842" rx="222" ry="38" fill="#0B1E2B"/>
+    <linearGradient id="noseGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c9ad7e" stop-opacity="0" />
+      <stop offset="18%" stop-color="#d5bb8e" stop-opacity="0.75" />
+      <stop offset="42%" stop-color="#f5ead0" stop-opacity="0.95" />
+      <stop offset="56%" stop-color="#fbf4e2" stop-opacity="1" />
+      <stop offset="76%" stop-color="#e4cfa6" stop-opacity="0.9" />
+      <stop offset="92%" stop-color="#c6a978" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#c6a978" stop-opacity="0" />
+    </linearGradient>
 
-  <!-- Left & right ears (outer dark outline + cyan fill + inner shadow) -->
-  <circle cx="320" cy="306" r="76" fill="#0F172A"/>
-  <circle cx="320" cy="306" r="54" fill="#5CE1E6"/>
-  <circle cx="324" cy="312" r="28" fill="#0891B2"/>
+    <radialGradient id="foreheadDotGrad" cx="0.45" cy="0.38" r="0.62">
+      <stop offset="0%" stop-color="#e56e79" />
+      <stop offset="65%" stop-color="#d6505e" />
+      <stop offset="100%" stop-color="#c64250" />
+    </radialGradient>
 
-  <circle cx="704" cy="306" r="76" fill="#0F172A"/>
-  <circle cx="704" cy="306" r="54" fill="#5CE1E6"/>
-  <circle cx="700" cy="312" r="28" fill="#0891B2"/>
+    <radialGradient id="cheekDotGrad" cx="0.45" cy="0.4" r="0.6">
+      <stop offset="0%" stop-color="#c92424" />
+      <stop offset="75%" stop-color="#bd1f1f" />
+      <stop offset="100%" stop-color="#ad1919" />
+    </radialGradient>
 
-  <!-- Left arm & paw (fill-only outline + cyan arm + cream paw) -->
-  <path d="M294 592 C214 606 168 672 192 732 C212 780 278 786 320 742 Z" fill="#0F172A"/>
-  <path d="M284 614 C224 628 192 678 212 722 C228 756 274 758 304 726 Z" fill="#5CE1E6"/>
-  <circle cx="222" cy="726" r="38" fill="#0F172A"/>
-  <circle cx="222" cy="726" r="24" fill="#F3D5B5"/>
+    <linearGradient id="lipUpperGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c7262d" />
+      <stop offset="100%" stop-color="#9e161d" />
+    </linearGradient>
 
-  <!-- Right arm & paw -->
-  <path d="M730 592 C810 606 856 672 832 732 C812 780 746 786 704 742 Z" fill="#0F172A"/>
-  <path d="M740 614 C800 628 832 678 812 722 C796 756 750 758 720 726 Z" fill="#5CE1E6"/>
-  <circle cx="802" cy="726" r="38" fill="#0F172A"/>
-  <circle cx="802" cy="726" r="24" fill="#F3D5B5"/>
+    <linearGradient id="lipLowerGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b01a21" />
+      <stop offset="45%" stop-color="#cf2830" />
+      <stop offset="100%" stop-color="#9e161d" />
+    </linearGradient>
 
-  <!-- Main head & torso silhouette (dark outer outline) -->
-  <path d="M512 222
-           C692 222 778 318 778 468
-           C778 538 762 580 774 654
-           C788 738 758 838 696 876
-           C642 908 382 908 328 876
-           C266 838 236 738 250 654
-           C262 580 246 538 246 468
-           C246 318 332 222 512 222 Z"
-        fill="#0F172A"/>
+    <linearGradient id="hairDarkGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#2c3035" />
+      <stop offset="45%" stop-color="#1a1c1f" />
+      <stop offset="100%" stop-color="#111214" />
+    </linearGradient>
 
-  <!-- Main head & torso inner cyan fill -->
-  <path d="M512 246
-           C674 246 754 334 754 472
-           C754 540 738 580 750 652
-           C762 728 736 818 682 852
-           C634 882 390 882 342 852
-           C288 818 262 728 274 652
-           C286 580 270 540 270 472
-           C270 334 350 246 512 246 Z"
-        fill="#5CE1E6"/>
+    <linearGradient id="hairCoilGrad" x1="0.3" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#373e45" />
+      <stop offset="35%" stop-color="#222529" />
+      <stop offset="78%" stop-color="#161719" />
+      <stop offset="100%" stop-color="#0f1012" />
+    </linearGradient>
 
-  <!-- Subtle top rim highlight -->
-  <path d="M358 310 C414 268 610 268 666 310 C610 286 414 286 358 310 Z" fill="#A5F3FC"/>
+    <linearGradient id="hairHighlight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8497a6" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#53626e" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#353f47" stop-opacity="0" />
+    </linearGradient>
 
-  <!-- Warm cream belly -->
-  <ellipse cx="512" cy="776" rx="142" ry="96" fill="#FEF3C7"/>
+    <linearGradient id="cordGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3e3f44" />
+      <stop offset="50%" stop-color="#5b5c63" />
+      <stop offset="100%" stop-color="#35363a" />
+    </linearGradient>
 
-  <!-- Rosy cheek blush -->
-  <ellipse cx="326" cy="552" rx="44" ry="24" fill="#F48FB1"/>
-  <ellipse cx="698" cy="552" rx="44" ry="24" fill="#F48FB1"/>
+    <filter id="maskDropShadow" filterUnits="userSpaceOnUse" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16" result="blur" />
+      <feOffset dx="0" dy="18" in="blur" result="offset" />
+      <feComponentTransfer in="offset" result="shadowAlpha">
+        <feFuncA type="linear" slope="0.58" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="shadowAlpha" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
 
-  <!-- Eyes (dark outer rings + crisp white sclera) -->
-  <circle cx="394" cy="444" r="106" fill="#0F172A"/>
-  <circle cx="394" cy="444" r="88" fill="#FFFFFF"/>
+    <filter id="cordShadow" filterUnits="userSpaceOnUse" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
+      <feOffset dx="-2" dy="8" in="blur" result="offset" />
+      <feComponentTransfer in="offset" result="shadowAlpha">
+        <feFuncA type="linear" slope="0.5" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="shadowAlpha" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
 
-  <circle cx="630" cy="444" r="106" fill="#0F172A"/>
-  <circle cx="630" cy="444" r="88" fill="#FFFFFF"/>
+  
+  <g id="layer-squircle-bg">
+    <path d="M 232,0 L 792,0 C 932,0 1024,92 1024,232 L 1024,792 C 1024,932 932,1024 792,1024 L 232,1024 C 92,1024 0,932 0,792 L 0,232 C 0,92 92,0 232,0 Z" fill="url(#squircleGrad)" />
+  </g>
 
-  <!-- Pupils & catchlight highlights (slightly looking up-right) -->
-  <circle cx="422" cy="438" r="36" fill="#0F172A"/>
-  <circle cx="435" cy="425" r="12" fill="#FFFFFF"/>
-  <circle cx="408" cy="454" r="6" fill="#FFFFFF"/>
+  
+  <g id="layer-braided-cords-left" filter="url(#cordShadow)">
+    
+    <g id="left-cord-inner" stroke="#111214" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M 164,492 C 154,522 146,554 146,592 C 146,635 162,672 162,714 C 162,750 150,776 144,798" fill="none" stroke="#111214" stroke-width="17" stroke-linecap="round" />
+      <ellipse cx="163" cy="496" rx="7" ry="10" transform="rotate(20 163 496)" fill="url(#cordGrad)" />
+      <ellipse cx="155" cy="512" rx="7" ry="10" transform="rotate(-22 155 512)" fill="url(#cordGrad)" />
+      <ellipse cx="157" cy="528" rx="7" ry="10" transform="rotate(22 157 528)" fill="url(#cordGrad)" />
+      <ellipse cx="149" cy="544" rx="7" ry="10" transform="rotate(-18 149 544)" fill="url(#cordGrad)" />
+      <ellipse cx="152" cy="560" rx="7" ry="10" transform="rotate(20 152 560)" fill="url(#cordGrad)" />
+      <ellipse cx="146" cy="576" rx="7" ry="10" transform="rotate(-15 146 576)" fill="url(#cordGrad)" />
+      <ellipse cx="150" cy="592" rx="7" ry="10" transform="rotate(18 150 592)" fill="url(#cordGrad)" />
+      <ellipse cx="146" cy="608" rx="7" ry="10" transform="rotate(-16 146 608)" fill="url(#cordGrad)" />
+      <ellipse cx="153" cy="624" rx="7" ry="10" transform="rotate(20 153 624)" fill="url(#cordGrad)" />
+      <ellipse cx="150" cy="640" rx="7" ry="10" transform="rotate(-18 150 640)" fill="url(#cordGrad)" />
+      <ellipse cx="157" cy="656" rx="7" ry="10" transform="rotate(20 157 656)" fill="url(#cordGrad)" />
+      <ellipse cx="155" cy="672" rx="7" ry="10" transform="rotate(-18 155 672)" fill="url(#cordGrad)" />
+      <ellipse cx="162" cy="688" rx="7" ry="10" transform="rotate(18 162 688)" fill="url(#cordGrad)" />
+      <ellipse cx="158" cy="704" rx="7" ry="10" transform="rotate(-18 158 704)" fill="url(#cordGrad)" />
+      <ellipse cx="162" cy="720" rx="7" ry="10" transform="rotate(15 162 720)" fill="url(#cordGrad)" />
+      <ellipse cx="156" cy="736" rx="7" ry="10" transform="rotate(-20 156 736)" fill="url(#cordGrad)" />
+      <ellipse cx="156" cy="752" rx="7" ry="10" transform="rotate(18 156 752)" fill="url(#cordGrad)" />
+      <ellipse cx="149" cy="768" rx="7" ry="10" transform="rotate(-20 149 768)" fill="url(#cordGrad)" />
+      <ellipse cx="148" cy="784" rx="6.5" ry="9" transform="rotate(18 148 784)" fill="url(#cordGrad)" />
+      <path d="M 140,794 L 128,816 L 136,818 L 143,804 L 140,822 L 149,822 L 150,805 L 155,819 L 161,814 L 151,794 Z" fill="#4f5056" />
+    </g>
 
-  <circle cx="656" cy="438" r="36" fill="#0F172A"/>
-  <circle cx="669" cy="425" r="12" fill="#FFFFFF"/>
-  <circle cx="642" cy="454" r="6" fill="#FFFFFF"/>
+    
+    <g id="left-cord-outer" stroke="#111214" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M 166,472 C 132,482 114,510 112,550 C 110,598 134,644 134,690 C 134,724 126,752 114,774" fill="none" stroke="#111214" stroke-width="17" stroke-linecap="round" />
+      <ellipse cx="154" cy="476" rx="9" ry="6.5" transform="rotate(-18 154 476)" fill="url(#cordGrad)" />
+      <ellipse cx="140" cy="484" rx="9" ry="6.5" transform="rotate(-32 140 484)" fill="url(#cordGrad)" />
+      <ellipse cx="128" cy="496" rx="8.5" ry="6.5" transform="rotate(-48 128 496)" fill="url(#cordGrad)" />
+      <ellipse cx="120" cy="512" rx="7" ry="9.5" transform="rotate(24 120 512)" fill="url(#cordGrad)" />
+      <ellipse cx="114" cy="528" rx="7" ry="9.5" transform="rotate(-16 114 528)" fill="url(#cordGrad)" />
+      <ellipse cx="116" cy="544" rx="7" ry="9.5" transform="rotate(20 116 544)" fill="url(#cordGrad)" />
+      <ellipse cx="112" cy="560" rx="7" ry="9.5" transform="rotate(-15 112 560)" fill="url(#cordGrad)" />
+      <ellipse cx="117" cy="576" rx="7" ry="9.5" transform="rotate(20 117 576)" fill="url(#cordGrad)" />
+      <ellipse cx="116" cy="592" rx="7" ry="9.5" transform="rotate(-18 116 592)" fill="url(#cordGrad)" />
+      <ellipse cx="123" cy="608" rx="7" ry="9.5" transform="rotate(22 123 608)" fill="url(#cordGrad)" />
+      <ellipse cx="123" cy="624" rx="7" ry="9.5" transform="rotate(-18 123 624)" fill="url(#cordGrad)" />
+      <ellipse cx="130" cy="640" rx="7" ry="9.5" transform="rotate(22 130 640)" fill="url(#cordGrad)" />
+      <ellipse cx="129" cy="656" rx="7" ry="9.5" transform="rotate(-18 129 656)" fill="url(#cordGrad)" />
+      <ellipse cx="135" cy="672" rx="7" ry="9.5" transform="rotate(18 135 672)" fill="url(#cordGrad)" />
+      <ellipse cx="132" cy="688" rx="7" ry="9.5" transform="rotate(-18 132 688)" fill="url(#cordGrad)" />
+      <ellipse cx="135" cy="704" rx="7" ry="9.5" transform="rotate(16 135 704)" fill="url(#cordGrad)" />
+      <ellipse cx="130" cy="720" rx="7" ry="9.5" transform="rotate(-20 130 720)" fill="url(#cordGrad)" />
+      <ellipse cx="129" cy="736" rx="7" ry="9.5" transform="rotate(18 129 736)" fill="url(#cordGrad)" />
+      <ellipse cx="122" cy="752" rx="7" ry="9.5" transform="rotate(-24 122 752)" fill="url(#cordGrad)" />
+      <ellipse cx="118" cy="766" rx="6.5" ry="9" transform="rotate(18 118 766)" fill="url(#cordGrad)" />
+      <path d="M 112,772 L 96,790 L 103,794 L 112,782 L 108,800 L 116,802 L 119,785 L 122,799 L 129,795 L 122,774 Z" fill="#4f5056" />
+    </g>
 
-  <!-- Buck teeth (dark backing + crisp white teeth) -->
-  <rect x="454" y="568" width="116" height="106" rx="28" ry="28" fill="#0F172A"/>
-  <rect x="468" y="576" width="38" height="82" rx="14" ry="14" fill="#FFFFFF"/>
-  <rect x="518" y="576" width="38" height="82" rx="14" ry="14" fill="#FFFFFF"/>
+    
+    <g id="left-cord-knot" stroke="#111214" stroke-width="2.4">
+      <ellipse cx="177" cy="466" rx="12" ry="14" transform="rotate(-12 177 466)" fill="#4b4c52" />
+      <path d="M 168,462 C 174,458 182,462 185,469" fill="none" stroke="#111214" stroke-width="2.2" />
+      <path d="M 167,470 C 174,474 182,471 187,464" fill="none" stroke="#111214" stroke-width="2.2" />
+    </g>
+  </g>
 
-  <!-- Muzzle & dark nose -->
-  <ellipse cx="512" cy="542" rx="96" ry="58" fill="#0F172A"/>
-  <ellipse cx="512" cy="542" rx="78" ry="42" fill="#F3D5B5"/>
-  <ellipse cx="512" cy="522" rx="38" ry="22" fill="#0F172A"/>
-  <ellipse cx="524" cy="515" rx="12" ry="6" fill="#FFFFFF"/>
+  <g id="layer-braided-cords-right" filter="url(#cordShadow)">
+    
+    <g id="right-cord-inner" stroke="#111214" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M 818,474 C 846,486 862,512 864,548 C 866,594 862,642 862,688 C 862,718 866,736 869,750" fill="none" stroke="#111214" stroke-width="16" stroke-linecap="round" />
+      <ellipse cx="826" cy="478" rx="9" ry="6.5" transform="rotate(24 826 478)" fill="url(#cordGrad)" />
+      <ellipse cx="840" cy="488" rx="9" ry="6.5" transform="rotate(34 840 488)" fill="url(#cordGrad)" />
+      <ellipse cx="852" cy="500" rx="8.5" ry="6.5" transform="rotate(48 852 500)" fill="url(#cordGrad)" />
+      <ellipse cx="859" cy="516" rx="7" ry="9.5" transform="rotate(-18 859 516)" fill="url(#cordGrad)" />
+      <ellipse cx="863" cy="532" rx="7" ry="9.5" transform="rotate(18 863 532)" fill="url(#cordGrad)" />
+      <ellipse cx="860" cy="548" rx="7" ry="9.5" transform="rotate(-16 860 548)" fill="url(#cordGrad)" />
+      <ellipse cx="865" cy="564" rx="7" ry="9.5" transform="rotate(16 865 564)" fill="url(#cordGrad)" />
+      <ellipse cx="860" cy="580" rx="7" ry="9.5" transform="rotate(-16 860 580)" fill="url(#cordGrad)" />
+      <ellipse cx="865" cy="596" rx="7" ry="9.5" transform="rotate(16 865 596)" fill="url(#cordGrad)" />
+      <ellipse cx="860" cy="612" rx="7" ry="9.5" transform="rotate(-16 860 612)" fill="url(#cordGrad)" />
+      <ellipse cx="865" cy="628" rx="7" ry="9.5" transform="rotate(16 865 628)" fill="url(#cordGrad)" />
+      <ellipse cx="860" cy="644" rx="7" ry="9.5" transform="rotate(-16 860 644)" fill="url(#cordGrad)" />
+      <ellipse cx="864" cy="660" rx="7" ry="9.5" transform="rotate(16 864 660)" fill="url(#cordGrad)" />
+      <ellipse cx="859" cy="676" rx="7" ry="9.5" transform="rotate(-16 859 676)" fill="url(#cordGrad)" />
+      <ellipse cx="864" cy="692" rx="7" ry="9.5" transform="rotate(16 864 692)" fill="url(#cordGrad)" />
+      <ellipse cx="860" cy="708" rx="7" ry="9.5" transform="rotate(-16 860 708)" fill="url(#cordGrad)" />
+      <ellipse cx="865" cy="724" rx="7" ry="9.5" transform="rotate(16 865 724)" fill="url(#cordGrad)" />
+      <ellipse cx="865" cy="740" rx="6.5" ry="9" transform="rotate(-16 865 740)" fill="url(#cordGrad)" />
+      <path d="M 860,748 L 854,772 L 862,775 L 865,758 L 869,776 L 877,774 L 873,757 L 882,771 L 887,765 L 872,746 Z" fill="#4f5056" />
+    </g>
+
+    
+    <g id="right-cord-outer" stroke="#111214" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M 818,464 C 864,474 888,504 892,550 C 896,598 886,648 890,694 C 892,708 894,716 896,722" fill="none" stroke="#111214" stroke-width="16" stroke-linecap="round" />
+      <ellipse cx="832" cy="466" rx="9" ry="6.5" transform="rotate(14 832 466)" fill="url(#cordGrad)" />
+      <ellipse cx="848" cy="472" rx="9" ry="6.5" transform="rotate(24 848 472)" fill="url(#cordGrad)" />
+      <ellipse cx="864" cy="482" rx="9" ry="6.5" transform="rotate(36 864 482)" fill="url(#cordGrad)" />
+      <ellipse cx="876" cy="494" rx="8.5" ry="6.5" transform="rotate(52 876 494)" fill="url(#cordGrad)" />
+      <ellipse cx="886" cy="510" rx="7" ry="9.5" transform="rotate(-22 886 510)" fill="url(#cordGrad)" />
+      <ellipse cx="890" cy="526" rx="7" ry="9.5" transform="rotate(18 890 526)" fill="url(#cordGrad)" />
+      <ellipse cx="888" cy="542" rx="7" ry="9.5" transform="rotate(-16 888 542)" fill="url(#cordGrad)" />
+      <ellipse cx="893" cy="558" rx="7" ry="9.5" transform="rotate(16 893 558)" fill="url(#cordGrad)" />
+      <ellipse cx="889" cy="574" rx="7" ry="9.5" transform="rotate(-16 889 574)" fill="url(#cordGrad)" />
+      <ellipse cx="893" cy="590" rx="7" ry="9.5" transform="rotate(16 893 590)" fill="url(#cordGrad)" />
+      <ellipse cx="888" cy="606" rx="7" ry="9.5" transform="rotate(-16 888 606)" fill="url(#cordGrad)" />
+      <ellipse cx="892" cy="622" rx="7" ry="9.5" transform="rotate(16 892 622)" fill="url(#cordGrad)" />
+      <ellipse cx="887" cy="638" rx="7" ry="9.5" transform="rotate(-16 887 638)" fill="url(#cordGrad)" />
+      <ellipse cx="891" cy="654" rx="7" ry="9.5" transform="rotate(16 891 654)" fill="url(#cordGrad)" />
+      <ellipse cx="887" cy="670" rx="7" ry="9.5" transform="rotate(-16 887 670)" fill="url(#cordGrad)" />
+      <ellipse cx="892" cy="686" rx="7" ry="9.5" transform="rotate(16 892 686)" fill="url(#cordGrad)" />
+      <ellipse cx="891" cy="702" rx="6.5" ry="9" transform="rotate(-16 891 702)" fill="url(#cordGrad)" />
+      <path d="M 887,710 L 882,734 L 890,736 L 893,720 L 897,737 L 905,735 L 901,719 L 909,733 L 914,727 L 899,708 Z" fill="#4f5056" />
+    </g>
+
+    
+    <g id="right-cord-knot" stroke="#111214" stroke-width="2.4">
+      <ellipse cx="808" cy="466" rx="12" ry="14" transform="rotate(14 808 466)" fill="#4b4c52" />
+      <path d="M 799,462 C 805,458 813,462 815,469" fill="none" stroke="#111214" stroke-width="2.2" />
+      <path d="M 798,470 C 804,474 812,471 816,464" fill="none" stroke="#111214" stroke-width="2.2" />
+    </g>
+  </g>
+
+  
+  <g id="layer-mask-root" filter="url(#maskDropShadow)">
+
+    
+    <g id="layer-face">
+      <path d="M 488,232 C 588,232 684,284 700,388 C 712,468 708,554 680,636 C 658,700 644,752 622,788 C 594,832 536,852 478,850 C 414,848 344,826 318,776 C 296,734 282,668 264,598 C 248,534 246,456 262,380 C 282,286 382,232 488,232 Z" fill="url(#faceBaseGrad)" stroke="#15120e" stroke-width="4" />
+
+      
+      <path d="M 256,480 C 266,576 292,684 322,756 C 348,816 420,846 482,846 C 550,846 600,820 622,774 C 650,718 674,630 698,510 C 686,608 656,704 624,768 C 598,818 544,840 480,840 C 412,840 352,812 326,758 C 296,696 268,582 256,480 Z" fill="url(#faceChinShadow)" />
+
+      
+      <ellipse cx="486" cy="312" rx="150" ry="62" fill="url(#softGlowGrad)" />
+      <ellipse cx="362" cy="524" rx="68" ry="56" fill="url(#softGlowGrad)" />
+      <ellipse cx="606" cy="528" rx="68" ry="56" fill="url(#softGlowGrad)" />
+      <ellipse cx="482" cy="770" rx="86" ry="26" fill="url(#softGlowGrad)" />
+
+      
+      <path d="M 264,468 C 276,554 304,630 358,666 C 322,638 290,564 276,472 Z" fill="#bfa172" opacity="0.38" />
+      <path d="M 696,472 C 682,566 650,642 602,676 C 638,644 666,568 680,476 Z" fill="#bfa172" opacity="0.38" />
+
+      
+      <g id="face-nose">
+        
+        <path d="M 458,442 C 452,516 440,580 416,618 C 402,642 420,668 456,668 C 472,668 476,672 486,672 C 498,672 504,668 524,668 C 556,668 570,638 552,612 C 528,578 518,514 512,442 Z" fill="#c7ab7c" opacity="0.45" />
+        
+        <path d="M 464,436 C 460,512 448,578 426,614 C 414,634 426,656 456,656 C 470,656 476,660 486,660 C 496,660 504,656 520,656 C 546,656 558,634 544,612 C 520,576 510,508 506,436 Z" fill="url(#noseGrad)" />
+        
+        <path d="M 480,448 C 478,514 474,578 468,622 C 466,634 484,638 490,624 C 494,578 494,514 492,448 Z" fill="#fcf7eb" opacity="0.62" />
+        
+        <ellipse cx="486" cy="622" rx="28" ry="18" fill="url(#softGlowGrad)" />
+        
+        <path d="M 426,642 C 442,658 462,664 486,664 C 510,664 530,656 544,642 C 532,652 510,656 486,656 C 462,656 442,652 426,642 Z" fill="#8f6e40" opacity="0.65" />
+        <ellipse cx="454" cy="653" rx="11" ry="4.5" transform="rotate(8 454 653)" fill="#6e5028" opacity="0.85" />
+        <ellipse cx="516" cy="653" rx="11" ry="4.5" transform="rotate(-8 516 653)" fill="#6e5028" opacity="0.85" />
+      </g>
+
+      
+      <path d="M 480,668 C 482,682 482,692 486,698 C 490,692 490,682 492,668 Z" fill="#b49668" opacity="0.52" />
+      <path d="M 326,684 C 356,704 388,722 424,738 C 454,750 508,750 542,736 C 580,720 614,698 638,678 C 608,696 574,712 538,726 C 504,738 456,738 424,726 C 390,712 356,696 326,684 Z" fill="#b6986a" opacity="0.58" />
+    </g>
+
+    
+    <g id="layer-face-features">
+      
+      <circle cx="491" cy="315" r="41" fill="url(#foreheadDotGrad)" />
+
+      
+      <circle cx="343" cy="546" r="37" fill="url(#cheekDotGrad)" />
+      <circle cx="626" cy="552" r="37" fill="url(#cheekDotGrad)" />
+
+      
+      <path d="M 290,424 C 318,382 396,374 476,412 L 462,438 C 402,402 338,402 290,424 Z" fill="#0c0c0e" />
+      <path d="M 480,410 C 556,378 648,386 688,448 C 636,412 558,406 492,430 Z" fill="#0c0c0e" />
+
+      
+      
+      <path d="M 294,434 C 344,414 402,418 446,442 C 402,426 346,422 294,434 Z" fill="#b29466" opacity="0.7" />
+      <path d="M 332,428 C 368,426 408,432 436,442 L 434,447 C 402,442 366,438 332,434 Z" fill="#0a0a0c" />
+      <path d="M 304,444 C 350,456 400,458 442,462 C 398,464 348,460 304,444 Z" fill="#b89a6c" opacity="0.8" />
+
+      
+      <path d="M 532,442 C 578,418 634,416 678,446 C 632,424 578,426 532,442 Z" fill="#b29466" opacity="0.7" />
+      <path d="M 564,432 C 594,428 628,426 648,430 L 646,442 C 622,442 590,444 562,448 Z" fill="#0a0a0c" />
+      <path d="M 530,462 C 574,458 622,456 668,446 C 624,462 574,466 530,462 Z" fill="#b89a6c" opacity="0.8" />
+
+      
+      <g id="face-lips">
+        <path d="M 392,704 C 414,692 438,690 460,700 C 472,705 478,708 484,708 C 492,708 500,702 514,696 C 534,690 550,694 562,702 C 534,712 508,718 484,718 C 454,718 422,712 392,704 Z" fill="url(#lipUpperGrad)" />
+        <path d="M 394,706 C 424,716 456,720 484,720 C 510,720 534,714 560,704 C 544,726 516,734 482,734 C 446,734 414,726 394,706 Z" fill="url(#lipLowerGrad)" />
+        <path d="M 392,704 C 422,714 454,718 484,718 C 510,718 536,712 562,702" fill="none" stroke="#4d090c" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M 412,716 C 440,726 472,728 504,726 C 520,724 532,720 542,714 C 526,722 506,726 482,726 C 454,726 430,722 412,716 Z" fill="#f7c8cb" opacity="0.72" />
+      </g>
+    </g>
+
+    
+    <g id="layer-hair-sides-and-loop">
+      
+      <path d="M 294,256 C 392,222 568,220 662,256 L 656,282 C 562,238 398,238 302,282 Z" fill="#181a1d" stroke="#090a0b" stroke-width="3" />
+      <path d="M 358,240 C 446,222 544,224 620,246 C 544,230 446,228 358,240 Z" fill="#52606b" opacity="0.5" />
+
+      
+      <path d="M 192,294 C 234,274 282,252 332,242 C 284,296 254,376 254,484 C 254,562 270,636 286,698 C 286,742 278,808 264,858 C 254,892 230,900 222,870 C 216,846 218,826 208,804 C 202,790 218,770 214,752 C 210,736 196,728 196,706 C 196,650 186,586 184,514 C 182,442 184,364 192,294 Z" fill="url(#hairDarkGrad)" stroke="#090a0b" stroke-width="4.5" stroke-linejoin="round" />
+      <path d="M 206,310 C 212,380 218,448 220,520 C 222,584 228,644 234,704" fill="none" stroke="#0b0c0e" stroke-width="3.5" stroke-linecap="round" />
+      <path d="M 208,312 C 216,356 218,402 216,448 C 206,404 202,356 208,312 Z" fill="url(#hairHighlight)" />
+      <path d="M 254,774 C 260,802 258,832 250,858 C 252,828 250,800 254,774 Z" fill="#6b7b88" opacity="0.52" />
+
+      
+      <path fill-rule="evenodd" d="         M 624,236         C 686,238 746,246 798,256         L 808,318         C 796,358 796,404 802,444         C 806,480 802,526 812,586         C 828,678 864,756 864,828         C 864,894 824,932 764,930         C 708,928 674,884 676,818         C 678,756 694,692 700,636         C 708,564 710,478 696,396         C 682,318 656,268 624,236 Z         M 774,678         C 748,714 736,762 736,804         C 736,838 752,860 778,860         C 802,860 816,834 816,796         C 816,752 800,706 774,678 Z       " fill="url(#hairDarkGrad)" stroke="#090a0b" stroke-width="4.5" stroke-linejoin="round" />
+
+      
+      <path d="M 794,444 C 764,488 732,546 706,618" fill="none" stroke="#090a0b" stroke-width="4" stroke-linecap="round" />
+      <path d="M 790,456 C 766,502 738,558 716,620 C 742,576 772,516 790,456 Z" fill="#6b7b88" opacity="0.42" />
+
+      
+      <path d="M 736,282 C 756,318 764,364 762,410 C 748,366 742,320 736,282 Z" fill="url(#hairHighlight)" />
+      <path d="M 796,496 C 814,564 824,624 834,686 C 816,632 802,566 796,496 Z" fill="url(#hairHighlight)" />
+      <path d="M 746,850 C 768,868 794,864 812,840 C 794,858 768,860 746,850 Z" fill="#899aa8" opacity="0.68" />
+      <path d="M 838,832 C 842,852 834,872 818,882 C 826,866 832,850 838,832 Z" fill="#5e6d7a" opacity="0.55" />
+      <path d="M 702,866 C 718,886 744,896 772,896 C 746,890 722,880 702,866 Z" fill="#3a332a" opacity="0.55" />
+    </g>
+
+    
+    <g id="layer-hair-top-coils" stroke="#090a0b" stroke-width="4.5" stroke-linejoin="round">
+      
+      <path d="M 736,154 C 772,126 818,122 842,154 C 862,182 854,234 836,258 C 804,264 756,258 726,240 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 776,142 C 798,136 822,146 832,168 C 814,158 794,150 776,142 Z" fill="url(#hairHighlight)" stroke="none" />
+
+      
+      <path d="M 604,138 C 646,104 718,108 756,154 C 776,178 780,214 764,238 C 722,238 666,226 626,214 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 672,128 C 702,130 728,146 742,172 C 716,158 692,144 672,128 Z" fill="url(#hairHighlight)" stroke="none" />
+
+      
+      <path d="M 484,132 C 526,98 594,98 638,144 C 662,170 666,204 646,224 C 602,220 550,212 508,208 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 548,120 C 578,122 604,142 618,172 C 594,154 570,136 548,120 Z" fill="url(#hairHighlight)" stroke="none" />
+
+      
+      <path d="M 338,136 C 384,92 462,92 508,140 C 534,168 538,198 518,214 C 468,212 414,214 368,220 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 402,116 C 438,116 468,134 486,164 C 458,146 430,132 402,116 Z" fill="url(#hairHighlight)" stroke="none" />
+
+      
+      <path d="M 192,148 C 234,98 308,94 358,144 C 386,172 394,204 374,224 C 326,228 272,238 230,248 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 254,126 C 288,122 322,136 344,164 C 314,150 284,138 254,126 Z" fill="url(#hairHighlight)" stroke="none" />
+
+      
+      <path d="M 118,124 C 156,110 206,142 234,188 C 254,222 256,262 232,286 C 194,312 132,306 108,248 C 88,200 88,136 118,124 Z" fill="url(#hairCoilGrad)" />
+      <path d="M 134,132 C 162,136 190,158 206,192 C 180,174 156,154 134,132 Z" fill="url(#hairHighlight)" stroke="none" />
+      <path d="M 118,246 C 138,274 176,284 208,270 C 178,292 136,284 118,246 Z" fill="#3b342b" opacity="0.6" stroke="none" />
+
+      
+      <path d="M 184,142 C 218,166 244,212 260,268" fill="none" stroke="#090a0b" stroke-width="7" stroke-linecap="round" />
+      <path d="M 184,142 C 218,166 244,212 260,268" fill="none" stroke="#2f3338" stroke-width="2.5" stroke-linecap="round" />
+
+      <path d="M 758,148 C 778,180 778,220 740,256" fill="none" stroke="#090a0b" stroke-width="7" stroke-linecap="round" />
+      <path d="M 758,148 C 778,180 778,220 740,256" fill="none" stroke="#2f3338" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+
+  </g>
 </svg>
