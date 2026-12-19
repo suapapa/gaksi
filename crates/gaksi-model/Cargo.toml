@@ -1,0 +1,16 @@
+[package]
+name = "gaksi-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+image.workspace = true
+gaksi-rig = { path = "../gaksi-rig" }
+serde.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+zip.workspace = true

@@ -1,17 +1,17 @@
-# Ravatar gRPC API
+# Gaksi gRPC API
 
-Ravatar는 REST API와 같은 아바타 제어 기능을 gRPC로도 제공합니다. 기본 주소는 `127.0.0.1:7781`입니다.
+Gaksi는 REST API와 같은 아바타 제어 기능을 gRPC로도 제공합니다. 기본 주소는 `127.0.0.1:7781`입니다.
 
-서비스 정의는 [`proto/ravatar/v1/ravatar.proto`](../proto/ravatar/v1/ravatar.proto)에 있습니다. Go 클라이언트는 [`packages/go`](../packages/go)에 있습니다.
+서비스 정의는 [`proto/gaksi/v1/gaksi.proto`](../proto/gaksi/v1/gaksi.proto)에 있습니다. Go 클라이언트는 [`packages/go`](../packages/go)에 있습니다.
 
 ## 실행
 
 GUI 또는 `--headless`로 실행하면 REST API와 함께 gRPC 서버가 시작됩니다.
 
 ```sh
-./target/release/ravatar --headless --api-bind 127.0.0.1:7780 --grpc-bind 127.0.0.1:7781
-./target/release/ravatar --no-grpc
-./target/release/ravatar --no-api --grpc-bind 127.0.0.1:7781
+./target/release/gaksi --headless --api-bind 127.0.0.1:7780 --grpc-bind 127.0.0.1:7781
+./target/release/gaksi --no-grpc
+./target/release/gaksi --no-api --grpc-bind 127.0.0.1:7781
 ```
 
 `--no-api`만 지정하면 gRPC도 함께 꺼집니다. gRPC만 쓰려면 `--grpc-bind`를 같이 지정하세요.
@@ -31,7 +31,7 @@ GUI 또는 `--headless`로 실행하면 REST API와 함께 gRPC 서버가 시작
 
 ## 인증
 
-`RAVATAR_API_TOKEN` 또는 `api.api_token`이 비어 있지 않으면 `Health`를 제외한 모든 RPC에 메타데이터 `authorization: Bearer <token>`이 필요합니다.
+`GAKSI_API_TOKEN` 또는 `api.api_token`이 비어 있지 않으면 `Health`를 제외한 모든 RPC에 메타데이터 `authorization: Bearer <token>`이 필요합니다.
 
 검증 오류는 gRPC 상태 코드로 돌아옵니다.
 
@@ -42,7 +42,7 @@ GUI 또는 `--headless`로 실행하면 REST API와 함께 gRPC 서버가 시작
 | `NotFound` | `404` 알 수 없는 캐릭터 또는 파츠 |
 | `Internal` | `500` 내부 오류 |
 
-원래 오류 코드(`invalid_expression`, `unknown_part` 등)는 트레일러 메타데이터 `x-ravatar-error-code`에 들어 있습니다.
+원래 오류 코드(`invalid_expression`, `unknown_part` 등)는 트레일러 메타데이터 `x-gaksi-error-code`에 들어 있습니다.
 
 ## RPC
 

@@ -1,21 +1,21 @@
 # AGENTS.md
 
-Guidance for coding agents working in **Ravatar** — a pure Rust, macOS-first, Live2D-style transparent desktop avatar application with a native control panel, menu bar tray, and local REST API.
+Guidance for coding agents working in **Gaksi** — a pure Rust, macOS-first, Live2D-style transparent desktop avatar application with a native control panel, menu bar tray, and local REST API.
 
 > Read [`DESIGN.md`](DESIGN.md) for the full architecture and API contract, and check [`rust/MAP.md`](rust/MAP.md) and [`rust/HANDOFF.md`](rust/HANDOFF.md) for the current wave status.
 
 ## Core Product Invariants
 
-1. **Terminology Discipline**: Ravatar renders a **Live2D-style desktop avatar** using **Nano Banana 3 separated layers** (`model.yaml` + cropped WebP parts). Never refer to it as official Live2D or a Cubism `.moc3` model; no Live2D Cubism SDK is used.
-2. **Native 2.5D Rig Quality**: `crates/ravatar-rig` is the independent source of truth for Ravatar's 2.5D deformation, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and foreground `nose` parallax (`depth = 0.62`), and is free to evolve beyond the original `../virtuber` `runtime.js` / [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) baseline.
+1. **Terminology Discipline**: Gaksi renders a **Live2D-style desktop avatar** using **Nano Banana 3 separated layers** (`model.yaml` + cropped WebP parts). Never refer to it as official Live2D or a Cubism `.moc3` model; no Live2D Cubism SDK is used.
+2. **Native 2.5D Rig Quality**: `crates/gaksi-rig` is the independent source of truth for Gaksi's 2.5D deformation, spring physics, expression presets, motion curves, iris masking (`eye_white` alpha + luma), cheek blush, and foreground `nose` parallax (`depth = 0.62`), and is free to evolve beyond the original `../virtuber` `runtime.js` / [`ref/rig-js/rig_core.mjs`](ref/rig-js/rig_core.mjs) baseline.
 3. **Read-Only Reference**: `../virtuber` is a read-only sibling repository; never modify files inside it.
 4. **Zero WebView / Zero Tauri**: Render directly via `wgpu` + `winit` (avatar overlay) and GPUI (`gpui-kit`, Control & Settings subprocess `--ui-panel`) — no Electron, Tauri, or embedded browser runtime.
-5. **Localhost-Only REST Security**: Default `axum` API bind is `127.0.0.1:7780`. Optional bearer token via `RAVATAR_API_TOKEN`. Validate every request cleanly with `400 Bad Request` JSON errors.
+5. **Localhost-Only REST Security**: Default `axum` API bind is `127.0.0.1:7780`. Optional bearer token via `GAKSI_API_TOKEN`. Validate every request cleanly with `400 Bad Request` JSON errors.
 
 ## Workspace Layout
 
 ```text
-ravatar/
+gaksi/
 ├── .github/workflows/release.yml      # Tag `v*` -> signed/notarized DMG release + homebrew-tools cask bump
 ├── Cargo.toml                         # Workspace root (excludes rust/units/rig-core-rs)
 ├── Makefile                           # Dev, check, test, macOS .app/.dmg/.zip build, sign & install
@@ -25,20 +25,20 @@ ravatar/
 │   └── macos/                         # app-icon.svg, AppIcon.icns, Info.plist.in, Entitlements.plist
 ├── scripts/
 │   ├── generate-icon.sh               # Renders AppIcon.icns from app-icon.svg via magick + iconutil
-│   └── update-homebrew-cask.sh        # Updates suapapa/homebrew-tools Casks/ravatar.rb
+│   └── update-homebrew-cask.sh        # Updates suapapa/homebrew-tools Casks/gaksi.rb
 ├── docs/                              # API.md, GRPC.md, PACKAGING.md
 ├── proto/
-│   └── ravatar/v1/ravatar.proto       # gRPC service & message definitions
+│   └── gaksi/v1/gaksi.proto       # gRPC service & message definitions
 ├── packages/
-│   └── go/                            # Go gRPC client (`github.com/suapapa/ravatar/packages/go`)
+│   └── go/                            # Go gRPC client (`github.com/suapapa/gaksi/packages/go`)
 ├── .agents/
 │   └── skills.json                    # Auto-discovers local workspace skills under skills/
 ├── skills/
-│   └── ravatar-character/            # Shareable skill: Nano Banana 3 (Gemini) -> Ravatar package + QA
+│   └── gaksi-character/            # Shareable skill: Nano Banana 3 (Gemini) -> Gaksi package + QA
 │       ├── SKILL.md
 │       ├── .env.example
 │       ├── references/                # layer-prompts.md, qa.md, runtime.md, evals.md
-│       └── scripts/                   # ravatar_pipeline.mjs & qa_ravatar.mjs (sharp only)
+│       └── scripts/                   # gaksi_pipeline.mjs & qa_gaksi.mjs (sharp only)
 ├── assets/
 │   └── characters/
 │       └── go-gopher/                 # Default runtime character assets
@@ -47,16 +47,16 @@ ravatar/
 │           ├── master.png             # Reference master illustration
 │           └── parts/*.webp           # 13 cropped RGBA WebP part textures (~406.7 KB total)
 ├── ref/
-│   └── rig-js/                        # Archived Wave 1 deterministic JS reference core (superseded by crates/ravatar-rig)
+│   └── rig-js/                        # Archived Wave 1 deterministic JS reference core (superseded by crates/gaksi-rig)
 │       ├── package.json
 │       ├── README.md
 │       ├── rig_core.mjs               # Archived 17 pure exported functions (no DOM/WebGL/randomness)
 │       ├── rig_core.d.ts              # Typed contracts for archived rust-anything bridge
 │       └── test_smoke.mjs             # Smoke test against assets/characters/go-gopher/model.yaml
 ├── crates/
-│   ├── ravatar-rig/                  # `#![forbid(unsafe_code)]` math, 4-substep springs, mesh, presets, RigSimulation
-│   ├── ravatar-core/                 # `#![forbid(unsafe_code)]` assets, WebP decode, config.json, headless loop, REST/gRPC APIs
-│   └── ravatar-app/                  # Native `ravatar`: wgpu overlay, GPUI `--ui-panel` subprocess, tray-icon, global cursor
+│   ├── gaksi-rig/                  # `#![forbid(unsafe_code)]` math, 4-substep springs, mesh, presets, RigSimulation
+│   ├── gaksi-core/                 # `#![forbid(unsafe_code)]` assets, WebP decode, config.json, headless loop, REST/gRPC APIs
+│   └── gaksi-app/                  # Native `gaksi`: wgpu overlay, GPUI `--ui-panel` subprocess, tray-icon, global cursor
 └── rust/
     ├── MAP.md                         # Wave plan and status
     ├── DECISIONS.md                   # Architecture Decision Records (ADR-001 .. ADR-010)
@@ -67,17 +67,17 @@ ravatar/
         └── rig-core-rs/               # Archived Wave 1 rust-anything napi-rs crate (excluded from Cargo workspace)
 ```
 
-Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ravatar-app`.
+Dependency direction is strictly acyclic: `gaksi-rig` <- `gaksi-core` <- `gaksi-app`.
 
 ## Coding Standards & Guardrails
 
 - **Clippy & Formatting**: Keep `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean. Prefer `#[expect(clippy::..., reason = "...")]` over `#[allow(...)]`.
-- **Error Handling**: Return `Result` in all fallible library/engine functions (`thiserror` in `ravatar-rig`/`ravatar-core`, `anyhow` in `ravatar-app`). Never use `.unwrap()` or `.expect()` in fallible production paths.
-- **No Unaudited `unsafe`**: Keep `ravatar-rig` and `ravatar-core` `#![forbid(unsafe_code)]`. Any macOS Objective-C window/cursor calls in `ravatar-app` should use safe `objc2` / `objc2-app-kit` wrappers (or isolated, documented `// SAFETY:` blocks if raw FFI is unavoidable).
+- **Error Handling**: Return `Result` in all fallible library/engine functions (`thiserror` in `gaksi-rig`/`gaksi-core`, `anyhow` in `gaksi-app`). Never use `.unwrap()` or `.expect()` in fallible production paths.
+- **No Unaudited `unsafe`**: Keep `gaksi-rig` and `gaksi-core` `#![forbid(unsafe_code)]`. Any macOS Objective-C window/cursor calls in `gaksi-app` should use safe `objc2` / `objc2-app-kit` wrappers (or isolated, documented `// SAFETY:` blocks if raw FFI is unavoidable).
 - **Threading & Executor Boundaries**:
   - Main process: `winit` event loop, `wgpu` surface presentation, `tray-icon::TrayIcon`, and `muda::Menu` MUST stay on the main thread.
-  - Control & Settings panel: runs in an isolated `--ui-panel` subprocess of the same `ravatar` binary using `gpui-kit` with `ActivationPolicy::Accessory` (no duplicate Dock icon), keeping all GPUI windows/entities on the GPUI main thread and communicating with the host over a private Unix domain socket (loopback TCP fallback on non-Unix).
-  - `axum` REST API and gRPC server run on a dedicated Tokio runtime spawned by `ravatar-core`, sending `RigCommand` messages over `async_channel` / `crossbeam_channel`, waking the main loop via `winit::event_loop::EventLoopProxy<AppEvent>`, and serving reads from `Arc<RwLock<RigSnapshot>>`.
+  - Control & Settings panel: runs in an isolated `--ui-panel` subprocess of the same `gaksi` binary using `gpui-kit` with `ActivationPolicy::Accessory` (no duplicate Dock icon), keeping all GPUI windows/entities on the GPUI main thread and communicating with the host over a private Unix domain socket (loopback TCP fallback on non-Unix).
+  - `axum` REST API and gRPC server run on a dedicated Tokio runtime spawned by `gaksi-core`, sending `RigCommand` messages over `async_channel` / `crossbeam_channel`, waking the main loop via `winit::event_loop::EventLoopProxy<AppEvent>`, and serving reads from `Arc<RwLock<RigSnapshot>>`.
 - **macOS Transparent Overlay Rules**:
   - Request `with_transparent(true)` and `with_decorations(false)` on the avatar `winit::Window`.
   - Select `CompositeAlphaMode::PostMultiplied` (or `PreMultiplied` fallback) and clear with `wgpu::Color::TRANSPARENT`.
@@ -90,19 +90,19 @@ Dependency direction is strictly acyclic: `ravatar-rig` <- `ravatar-core` <- `ra
 
 ```sh
 # Build release binary
-cargo build --release -p ravatar-app
+cargo build --release -p gaksi-app
 
 # Launch transparent character-only desktop overlay + tray + REST/gRPC APIs
-./target/release/ravatar
+./target/release/gaksi
 
 # Open with the native GPUI control panel immediately
-./target/release/ravatar --control-panel
+./target/release/gaksi --control-panel
 
 # Run headless simulation + REST/gRPC APIs (for automation / CI)
-./target/release/ravatar --headless --api-bind 127.0.0.1:7780 --grpc-bind 127.0.0.1:7781
+./target/release/gaksi --headless --api-bind 127.0.0.1:7780 --grpc-bind 127.0.0.1:7781
 
 # Render an offscreen PNG snapshot
-./target/release/ravatar --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
+./target/release/gaksi --render-snapshot out.png --snapshot-expr smile --snapshot-bg dark
 ```
 
 See [`DESIGN.md` §8.2](DESIGN.md#82-cli-flags-clap) for the full CLI flag reference.
@@ -110,13 +110,13 @@ See [`DESIGN.md` §8.2](DESIGN.md#82-cli-flags-clap) for the full CLI flag refer
 ### `Makefile` Targets
 
 ```sh
-make dev           # Run debug build (cargo run -p ravatar-app)
+make dev           # Run debug build (cargo run -p gaksi-app)
 make check         # cargo fmt --all --check + cargo clippy (-D warnings)
 make test          # Run workspace tests
 make icon          # Regenerate packaging/macos/AppIcon.icns from app-icon.svg
-make app           # Build release binary, bundle dist/Ravatar.app, and codesign
-make install       # Install dist/Ravatar.app to /Applications
-make package       # Build, sign .app, and create dist/Ravatar-<version>-<arch>.dmg
+make app           # Build release binary, bundle dist/Gaksi.app, and codesign
+make install       # Install dist/Gaksi.app to /Applications
+make package       # Build, sign .app, and create dist/Gaksi-<version>-<arch>.dmg
 make signing-info  # Show keychain signing identities and certificate paths
 ```
 
@@ -162,7 +162,7 @@ cargo test --workspace
 cd packages/go && go test ./...
 ```
 
-For character asset pipeline & WebGPU/REST QA (`ravatar_pipeline.mjs` and `qa_ravatar.mjs`), see [`skills/ravatar-character/SKILL.md`](skills/ravatar-character/SKILL.md).
+For character asset pipeline & WebGPU/REST QA (`gaksi_pipeline.mjs` and `qa_gaksi.mjs`), see [`skills/gaksi-character/SKILL.md`](skills/gaksi-character/SKILL.md).
 
 ## Document Index
 

@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/ravatar-rig",
-    "crates/ravatar-model",
-    "crates/ravatar-render",
-    "crates/ravatar-core",
-    "crates/ravatar-app",
-    "crates/ravatar-web",
+    "crates/gaksi-rig",
+    "crates/gaksi-model",
+    "crates/gaksi-render",
+    "crates/gaksi-core",
+    "crates/gaksi-app",
+    "crates/gaksi-web",
 ]
 exclude = [
     "rust/units/rig-core-rs",

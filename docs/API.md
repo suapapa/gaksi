@@ -1,9 +1,9 @@
-# Ravatar REST API 사용 가이드
+# Gaksi REST API 사용 가이드
 
-Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON REST API를 제공합니다. 같은 기능은 gRPC(`127.0.0.1:7781` 기본)로도 제공되며, 자세한 내용은 [`GRPC.md`](GRPC.md)를 참고하세요.
+Gaksi는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON REST API를 제공합니다. 같은 기능은 gRPC(`127.0.0.1:7781` 기본)로도 제공되며, 자세한 내용은 [`GRPC.md`](GRPC.md)를 참고하세요.
 외부 스크립트, TTS 립싱크 파이프라인, LLM 에이전트, Stream Deck 등에서 아바타의 표정·모션·시선·입 벌림·오버레이 창 상태를 실시간으로 조회하고 제어할 수 있습니다.
 
-> **참고**: Ravatar는 Nano Banana 3 분리 레이어(`model.yaml` + 크롭 WebP) 기반의 자체 WebGPU Live2D 스타일 리그이며, Live2D Inc. 또는 Cubism `.moc3` SDK와 무관합니다.
+> **참고**: Gaksi는 Nano Banana 3 분리 레이어(`model.yaml` + 크롭 WebP) 기반의 자체 WebGPU Live2D 스타일 리그이며, Live2D Inc. 또는 Cubism `.moc3` SDK와 무관합니다.
 
 ---
 
@@ -13,24 +13,24 @@ Ravatar는 로컬호스트(`127.0.0.1:7780` 기본)에서 동작하는 HTTP/JSON
 
 ```sh
 # GUI 오버레이 + 트레이 + REST API 함께 실행 (기본 127.0.0.1:7780)
-./target/release/ravatar
+./target/release/gaksi
 
 # 다른 포트/주소에 바인딩
-./target/release/ravatar --api-bind 127.0.0.1:17780
+./target/release/gaksi --api-bind 127.0.0.1:17780
 
 # GUI·트레이 없이 시뮬레이션 + REST API만 실행 (자동화/TTS 워커/CI용)
-./target/release/ravatar --headless --api-bind 127.0.0.1:7780
+./target/release/gaksi --headless --api-bind 127.0.0.1:7780
 
 # 브라우저 앱(localhost 웹 대시보드 등)에서 호출할 수 있도록 CORS 허용
-./target/release/ravatar --api-cors
+./target/release/gaksi --api-cors
 
 # REST API 서버 비활성화 (GUI 단독 실행)
-./target/release/ravatar --no-api
+./target/release/gaksi --no-api
 ```
 
 ### `config.json` 설정
 
-macOS에서는 기본 설정 파일이 `~/Library/Application Support/dev.homin.ravatar/config.json`에 저장됩니다.
+macOS에서는 기본 설정 파일이 `~/Library/Application Support/dev.homin.gaksi/config.json`에 저장됩니다.
 
 ```json
 {
@@ -56,11 +56,11 @@ macOS에서는 기본 설정 파일이 `~/Library/Application Support/dev.homin.
 
 기본값은 인증 비활성 상태(루프백 전용)입니다. 다음 중 하나가 비어 있지 않은 문자열로 설정되면 **`GET /api/v1/health`를 제외한 모든 엔드포인트**에 `Authorization: Bearer <token>` 헤더가 필요합니다.
 
-1. 환경 변수 `RAVATAR_API_TOKEN` (최우선)
+1. 환경 변수 `GAKSI_API_TOKEN` (최우선)
 2. `config.json`의 `api.api_token`
 
 ```sh
-RAVATAR_API_TOKEN="my-secret-token" ./target/release/ravatar
+GAKSI_API_TOKEN="my-secret-token" ./target/release/gaksi
 
 curl -s http://127.0.0.1:7780/api/v1/state \
   -H "Authorization: Bearer my-secret-token" | jq
@@ -532,7 +532,7 @@ import time
 import urllib.request
 
 BASE = "http://127.0.0.1:7780"
-TOKEN = None  # RAVATAR_API_TOKEN 사용 시 문자열 설정
+TOKEN = None  # GAKSI_API_TOKEN 사용 시 문자열 설정
 
 
 def api(method: str, path: str, body: dict | None = None) -> dict:

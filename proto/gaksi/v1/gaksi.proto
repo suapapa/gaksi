@@ -1,0 +1,387 @@
+syntax = "proto3";
+
+package gaksi.v1;
+
+option go_package = "github.com/suapapa/gaksi/packages/go/gaksiv1";
+
+// Gaksi exposes the same control surface as the local REST API.
+// Default bind is 127.0.0.1:7781. When a bearer token is configured,
+// every RPC except Health requires metadata "authorization: Bearer <token>".
+service Gaksi {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc GetState(GetStateRequest) returns (State);
+  rpc GetModel(GetModelRequest) returns (Model);
+  rpc ListCharacters(ListCharactersRequest) returns (ListCharactersResponse);
+  rpc SwitchCharacter(SwitchCharacterRequest) returns (SwitchCharacterResponse);
+  rpc SetExpression(SetExpressionRequest) returns (SetExpressionResponse);
+  rpc PlayMotion(PlayMotionRequest) returns (PlayMotionResponse);
+  rpc PatchParams(PatchParamsRequest) returns (PatchParamsResponse);
+  rpc ClearPins(ClearPinsRequest) returns (ClearPinsResponse);
+  rpc PatchSettings(PatchSettingsRequest) returns (PatchSettingsResponse);
+  rpc PatchToggles(PatchTogglesRequest) returns (PatchTogglesResponse);
+  rpc SetPartVisible(SetPartVisibleRequest) returns (SetPartVisibleResponse);
+  rpc Talk(TalkRequest) returns (TalkResponse);
+  rpc PatchWindow(PatchWindowRequest) returns (WindowState);
+  rpc SetPointer(SetPointerRequest) returns (SetPointerResponse);
+  rpc Reset(ResetRequest) returns (State);
+
+  // Streams the live snapshot, sending the current state first and then
+  // each changed snapshot until the client cancels.
+  rpc WatchState(WatchStateRequest) returns (stream State);
+
+  // Applies live TTS lip-sync frames and returns the last applied state.
+  rpc StreamTalk(stream TalkFrame) returns (TalkResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string version = 2;
+  string character = 3;
+  bool headless = 4;
+}
+
+message GetStateRequest {}
+
+message GetModelRequest {}
+
+message ListCharactersRequest {}
+
+message Rect {
+  double x = 1;
+  double y = 2;
+  double w = 3;
+  double h = 4;
+}
+
+message Point {
+  double x = 1;
+  double y = 2;
+}
+
+message Radii {
+  double rx = 1;
+  double ry = 2;
+}
+
+message LocalizedText {
+  optional string ko = 1;
+  optional string zh = 2;
+  optional string en = 3;
+  optional string ja = 4;
+}
+
+message RigParams {
+  double ax = 1;
+  double ay = 2;
+  double az = 3;
+  double bx = 4;
+  double bz = 5;
+  double eye_l = 6;
+  double eye_r = 7;
+  double ebx = 8;
+  double eby = 9;
+  double brow_y = 10;
+  double brow_a = 11;
+  double m_open = 12;
+  double m_form = 13;
+  double cheek = 14;
+}
+
+message RigSettings {
+  double breath = 1;
+  double physics = 2;
+  double hair = 3;
+  double wind = 4;
+}
+
+message AutoFlags {
+  bool blink = 1;
+  bool breath = 2;
+  bool idle = 3;
+  bool physics = 4;
+}
+
+message WindowState {
+  bool transparent_overlay = 1;
+  bool click_through = 2;
+  bool always_on_top = 3;
+  bool visible = 4;
+  bool global_cursor = 5;
+  bool control_panel_open = 6;
+  string window_drag_mode = 7;
+  int32 x = 8;
+  int32 y = 9;
+  uint32 width = 10;
+  uint32 height = 11;
+  double zoom = 12;
+  double pan_x = 13;
+  double pan_y = 14;
+  bool ignore_keyboard = 15;
+  bool ignore_mouse_follow = 16;
+}
+
+message Pointer {
+  string kind = 1;
+  double x = 2;
+  double y = 3;
+  double nx = 4;
+  double ny = 5;
+}
+
+message PartVisibility {
+  string id = 1;
+  string role = 2;
+  double z = 3;
+  bool visible = 4;
+  Rect crop = 5;
+  LocalizedText label = 6;
+  bool optional = 7;
+}
+
+message State {
+  string character = 1;
+  string language = 2;
+  string mode = 3;
+  string expr = 4;
+  optional string react_expr = 5;
+  optional string active_motion = 6;
+  bool talking = 7;
+  double live_talk_open = 8;
+  RigParams params = 9;
+  map<string, double> pins = 10;
+  RigSettings settings = 11;
+  AutoFlags auto = 12;
+  bool wire = 13;
+  bool layers = 14;
+  double explode = 15;
+  string bg = 16;
+  WindowState window = 17;
+  Pointer pointer = 18;
+  repeated PartVisibility parts = 19;
+  float fps = 20;
+}
+
+message PartSummary {
+  string id = 1;
+  string role = 2;
+  double z = 3;
+  Rect crop = 4;
+  LocalizedText label = 5;
+  bool optional = 6;
+}
+
+message ModelMeta {
+  LocalizedText name = 1;
+  LocalizedText intro = 2;
+  optional string generated_by = 3;
+  optional string tier = 4;
+}
+
+message Landmarks {
+  Rect head = 1;
+  Point head_center = 2;
+  Radii face = 3;
+  Point head_pivot = 4;
+  optional double eye_line = 5;
+  Rect eye_l = 6;
+  Rect eye_r = 7;
+  Rect iris_l = 8;
+  Rect iris_r = 9;
+  Rect brow_l = 10;
+  Rect brow_r = 11;
+  Rect closed_l = 12;
+  Rect closed_r = 13;
+  Rect mouth = 14;
+  Rect mouth_open = 15;
+  Rect nose = 16;
+  Rect body = 17;
+  double neck_y = 18;
+  optional double hair_top = 19;
+  Rect front_hair = 20;
+  Rect back_hair = 21;
+}
+
+message Tuning {
+  double head_turn = 1;
+  double hair_swing = 2;
+  double breath = 3;
+}
+
+message Model {
+  string schema = 1;
+  double width = 2;
+  double height = 3;
+  ModelMeta meta = 4;
+  Landmarks landmarks = 5;
+  Tuning tuning = 6;
+  repeated PartSummary parts = 7;
+}
+
+message Character {
+  string slug = 1;
+  string dir = 2;
+  LocalizedText name = 3;
+  LocalizedText intro = 4;
+}
+
+message ListCharactersResponse {
+  string active = 1;
+  repeated Character characters = 2;
+}
+
+message SwitchCharacterRequest {
+  string character = 1;
+}
+
+message SwitchCharacterResponse {
+  string character = 1;
+  Model model = 2;
+}
+
+message SetExpressionRequest {
+  string name = 1;
+  optional uint64 duration_ms = 2;
+}
+
+message SetExpressionResponse {
+  string expr = 1;
+  optional string react_expr = 2;
+}
+
+message PlayMotionRequest {
+  string name = 1;
+}
+
+message PlayMotionResponse {
+  optional string motion = 1;
+  bool talking = 2;
+}
+
+message ParamUpdate {
+  string name = 1;
+  // Absent value unpins the parameter, matching REST null.
+  optional double value = 2;
+}
+
+message PatchParamsRequest {
+  repeated ParamUpdate params = 1;
+  optional bool pin = 2;
+  optional string mode = 3;
+}
+
+message PatchParamsResponse {
+  RigParams params = 1;
+  map<string, double> pins = 2;
+  string mode = 3;
+}
+
+message ClearPinsRequest {
+  // Empty clears every pin. Otherwise only the named parameters are unpinned.
+  repeated string keys = 1;
+}
+
+message ClearPinsResponse {
+  map<string, double> pins = 1;
+}
+
+message PatchSettingsRequest {
+  optional double breath = 1;
+  optional double physics = 2;
+  optional double hair = 3;
+  optional double wind = 4;
+}
+
+message PatchSettingsResponse {
+  RigSettings settings = 1;
+}
+
+message PatchTogglesRequest {
+  optional string mode = 1;
+  optional bool blink = 2;
+  optional bool breath = 3;
+  optional bool physics = 4;
+  optional bool idle = 5;
+  optional bool wire = 6;
+  optional bool layers = 7;
+  optional string bg = 8;
+  optional bool global_cursor = 9;
+}
+
+message PatchTogglesResponse {
+  string mode = 1;
+  AutoFlags auto = 2;
+  bool wire = 3;
+  bool layers = 4;
+  string bg = 5;
+  bool global_cursor = 6;
+}
+
+message SetPartVisibleRequest {
+  string id = 1;
+  bool visible = 2;
+}
+
+message SetPartVisibleResponse {
+  string id = 1;
+  bool visible = 2;
+}
+
+message TalkRequest {
+  optional bool talking = 1;
+  optional double open = 2;
+  optional double form = 3;
+  optional uint64 ttl_ms = 4;
+}
+
+message TalkResponse {
+  bool talking = 1;
+  double live_talk_open = 2;
+}
+
+message TalkFrame {
+  double open = 1;
+  optional double form = 2;
+  optional uint64 ttl_ms = 3;
+}
+
+message PatchWindowRequest {
+  optional bool transparent_overlay = 1;
+  optional bool click_through = 2;
+  optional bool always_on_top = 3;
+  optional bool visible = 4;
+  optional bool global_cursor = 5;
+  optional bool control_panel_open = 6;
+  optional int32 x = 7;
+  optional int32 y = 8;
+  optional uint32 width = 9;
+  optional uint32 height = 10;
+  optional double zoom = 11;
+  optional double pan_x = 12;
+  optional double pan_y = 13;
+  optional bool ignore_keyboard = 14;
+  optional bool ignore_mouse_follow = 15;
+}
+
+message SetPointerRequest {
+  optional double nx = 1;
+  optional double ny = 2;
+  optional double x = 3;
+  optional double y = 4;
+  bool clear = 5;
+}
+
+message SetPointerResponse {
+  Pointer pointer = 1;
+}
+
+message ResetRequest {
+  optional bool view = 1;
+  optional bool params = 2;
+}
+
+message WatchStateRequest {
+  // Polling interval in milliseconds. Zero uses 50 ms. Clamped to 16..1000.
+  uint32 interval_ms = 1;
+}

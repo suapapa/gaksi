@@ -1,4 +1,4 @@
-import init, { RavatarViewer } from "./pkg/ravatar_web.js";
+import init, { GaksiViewer } from "./pkg/gaksi_web.js";
 
 const EXPRESSIONS = [
   { id: "normal", label: "Normal" },
@@ -599,7 +599,7 @@ async function main() {
 
   try {
     await init();
-    viewer = await RavatarViewer.create(els.canvas);
+    viewer = await GaksiViewer.create(els.canvas);
     els.backendBadge.textContent = viewer.backend_name();
     els.backendBadge.classList.add("ok");
     syncCanvasSize();

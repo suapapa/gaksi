@@ -1,6 +1,6 @@
 {
   "schema": "rust-anything/bridge@1",
-  "root": "/Users/suapapa/ws_suapapa/ravatar/ref/rig-js",
+  "root": "/Users/suapapa/ws_suapapa/gaksi/ref/rig-js",
   "unit": "rig_core.mjs",
   "language": "ts",
   "kind": "napi",

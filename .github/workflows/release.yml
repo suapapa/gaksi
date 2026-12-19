@@ -71,11 +71,11 @@ jobs:
           if [ "${{ matrix.arch }}" = "arm64" ]; then
             make test
           else
-            cargo test -p ravatar-rig -p ravatar-core
-            cargo test -p ravatar-app --lib --bins
+            cargo test -p gaksi-rig -p gaksi-core
+            cargo test -p gaksi-app --lib --bins
           fi
-          cargo run -p ravatar-app -- --version
-          cargo run -p ravatar-app -- --list-characters
+          cargo run -p gaksi-app -- --version
+          cargo run -p gaksi-app -- --list-characters
 
       - name: Import Developer ID certificate
         uses: apple-actions/import-codesign-certs@v3
@@ -118,9 +118,9 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ravatar-${{ matrix.arch }}
+          name: gaksi-${{ matrix.arch }}
           path: |
-            dist/Ravatar-*-${{ matrix.arch }}.dmg
+            dist/Gaksi-*-${{ matrix.arch }}.dmg
           if-no-files-found: error
 
   publish:
@@ -167,7 +167,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          pattern: ravatar-*
+          pattern: gaksi-*
           merge-multiple: true
 
       - name: Stage release assets
@@ -178,11 +178,11 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           shopt -s nullglob
-          mv artifacts/Ravatar-"${VERSION}"-*.dmg dist/ 2>/dev/null || true
+          mv artifacts/Gaksi-"${VERSION}"-*.dmg dist/ 2>/dev/null || true
           ls -la dist
 
-          ARM_DMG="dist/Ravatar-${VERSION}-arm64.dmg"
-          INTEL_DMG="dist/Ravatar-${VERSION}-x86_64.dmg"
+          ARM_DMG="dist/Gaksi-${VERSION}-arm64.dmg"
+          INTEL_DMG="dist/Gaksi-${VERSION}-x86_64.dmg"
           if [ ! -f "$ARM_DMG" ]; then
             echo "Missing required asset: $ARM_DMG"
             exit 1
@@ -205,7 +205,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ASSETS=(dist/Ravatar-"${VERSION}"-*.dmg)
+          ASSETS=(dist/Gaksi-"${VERSION}"-*.dmg)
           if [ "${#ASSETS[@]}" -eq 0 ]; then
             echo "No release assets found under dist/ for ${VERSION}"
             ls -la dist || true
@@ -217,7 +217,7 @@ jobs:
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
             gh release create "$TAG" "${ASSETS[@]}" \
-              --title "Ravatar ${VERSION}" \
+              --title "Gaksi ${VERSION}" \
               --generate-notes
           fi
 

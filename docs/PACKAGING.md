@@ -2,19 +2,19 @@
 
 ## `Makefile` Targets (macOS)
 
-Modeled on `../medi-folio/Makefile` (`APP_NAME=Ravatar`, `BIN_NAME=ravatar`, `BUNDLE_ID=dev.homin.ravatar`, `BUNDLED_CHARACTERS=go-gopher`):
+Modeled on `../medi-folio/Makefile` (`APP_NAME=Gaksi`, `BIN_NAME=gaksi`, `BUNDLE_ID=dev.homin.gaksi`, `BUNDLED_CHARACTERS=go-gopher`):
 
 | Target | Action |
 | --- | --- |
-| `make dev` | Run debug binary (`cargo run -p ravatar-app`) |
+| `make dev` | Run debug binary (`cargo run -p gaksi-app`) |
 | `make check` | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | `make test` | `cargo test --workspace` |
-| `make build` | Release binary (`target/release/ravatar`, thin LTO, single CGU, stripped) |
+| `make build` | Release binary (`target/release/gaksi`, thin LTO, single CGU, stripped) |
 | `make icon` | Regenerate `packaging/macos/AppIcon.icns` via `scripts/generate-icon.sh` |
-| `make app` | Build release binary, assemble `dist/Ravatar.app` (including `Contents/Resources/assets/characters/go-gopher`), validate `Info.plist` (`plutil -lint`), codesign & verify |
-| `make dmg` / `make zip` | Package signed `dist/Ravatar-<version>-<arch>.dmg` or `.zip` |
+| `make app` | Build release binary, assemble `dist/Gaksi.app` (including `Contents/Resources/assets/characters/go-gopher`), validate `Info.plist` (`plutil -lint`), codesign & verify |
+| `make dmg` / `make zip` | Package signed `dist/Gaksi-<version>-<arch>.dmg` or `.zip` |
 | `make notarize` / `make release` | Submit DMG via `xcrun notarytool` (`NOTARY_PROFILE` or `~/Documents/apple-cert/AuthKey_54UQ65N542.p8`) and staple |
-| `make install` / `make run` | Install `.app` to `/Applications` via `ditto` / launch `dist/Ravatar.app` |
+| `make install` / `make run` | Install `.app` to `/Applications` via `ditto` / launch `dist/Gaksi.app` |
 | `make signing-info` / `make import-cert` | Inspect keychain identities and optionally import `~/Documents/apple-cert/DeveloperID.p12` |
 
 `RESOLVE_SIGN_IDENTITY` checks `SIGN_IDENTITY` override first, then auto-detects `Developer ID Application: ...`, `Apple Development: ...`, or falls back to ad-hoc `-`.
@@ -23,8 +23,8 @@ Modeled on `../medi-folio/Makefile` (`APP_NAME=Ravatar`, `BIN_NAME=ravatar`, `BU
 
 - `packaging/macos/app-icon.svg`: `1024×1024` pure fill-only vector squircle + separated layer backdrop + Go Gopher bust.
 - `scripts/generate-icon.sh`: Uses `magick` (or `rsvg-convert`) + `iconutil` to build `packaging/macos/AppIcon.icns`.
-- `crates/ravatar-app/build.rs`: Injects `RAVATAR_GIT_VERSION` at build time (exact git tag on clean `HEAD`, `<tag>+dirty.<sha>` when `HEAD` is ahead of the tag or the working tree has changes, or short hash / `CARGO_PKG_VERSION` fallback).
-- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Ravatar.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.zip` packages under `~/Library/Application Support/dev.homin.ravatar/characters/` or load any directory / `.zip` path in **Settings (`Cmd+,`)**.
+- `crates/gaksi-app/build.rs`: Injects `GAKSI_GIT_VERSION` at build time (exact git tag on clean `HEAD`, `<tag>+dirty.<sha>` when `HEAD` is ahead of the tag or the working tree has changes, or short hash / `CARGO_PKG_VERSION` fallback).
+- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Gaksi.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.zip` packages under `~/Library/Application Support/dev.homin.gaksi/characters/` or load any directory / `.zip` path in **Settings (`Cmd+,`)**.
 
 ## Version Bump
 
@@ -42,15 +42,15 @@ Tag push (`v*`) or manual `release` workflow (`.github/workflows/release.yml`):
 
 1. Build, codesign, package, and notarize on `macos-15` (`arm64`) and `macos-15-intel` (`x86_64`) via `make release VERSION="${VERSION}"`
 2. Create or update the GitHub Release (`gh release create` / `gh release upload --clobber`) with DMG assets
-3. Update [`suapapa/homebrew-tools`](https://github.com/suapapa/homebrew-tools) `Casks/ravatar.rb` via `scripts/update-homebrew-cask.sh`
+3. Update [`suapapa/homebrew-tools`](https://github.com/suapapa/homebrew-tools) `Casks/gaksi.rb` via `scripts/update-homebrew-cask.sh`
 
 Local tap update against a sibling checkout (`../homebrew-tools`):
 
 ```sh
-LOCAL_TAP_DIR=../homebrew-tools NO_PUSH=1 ./scripts/update-homebrew-cask.sh 0.1.2 dist/Ravatar-0.1.2-arm64.dmg
+LOCAL_TAP_DIR=../homebrew-tools NO_PUSH=1 ./scripts/update-homebrew-cask.sh 0.1.2 dist/Gaksi-0.1.2-arm64.dmg
 ```
 
-Required GitHub Actions repository secrets on `suapapa/ravatar`:
+Required GitHub Actions repository secrets on `suapapa/gaksi`:
 
 - `MACOS_SIGN_P12` (base64-encoded Developer ID `.p12`)
 - `MACOS_SIGN_P12_PASSWORD`
@@ -62,9 +62,9 @@ Required GitHub Actions repository secrets on `suapapa/ravatar`:
 Install via Homebrew:
 
 ```sh
-brew install --cask suapapa/tools/ravatar
+brew install --cask suapapa/tools/gaksi
 # or:
 brew tap suapapa/tools
-brew trust --cask suapapa/tools/ravatar
-brew install --cask ravatar
+brew trust --cask suapapa/tools/gaksi
+brew install --cask gaksi
 ```

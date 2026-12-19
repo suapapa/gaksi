@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 SITE_DIR="${SITE_DIR:-site}"
 WASM_TARGET="wasm32-unknown-unknown"
-WASM_BIN="target/${WASM_TARGET}/release/ravatar_web.wasm"
+WASM_BIN="target/${WASM_TARGET}/release/gaksi_web.wasm"
 SITE_CHARACTERS="${SITE_CHARACTERS:-}"
 
 DO_WASM=1
@@ -38,8 +38,8 @@ build_wasm() {
     exit 1
   fi
 
-  echo "Building ravatar-web (${WASM_TARGET}, release)..."
-  CARGO_PROFILE_RELEASE_STRIP=none cargo build --release --target "$WASM_TARGET" -p ravatar-web
+  echo "Building gaksi-web (${WASM_TARGET}, release)..."
+  CARGO_PROFILE_RELEASE_STRIP=none cargo build --release --target "$WASM_TARGET" -p gaksi-web
 
   rm -rf "${SITE_DIR}/pkg"
   mkdir -p "${SITE_DIR}/pkg"
@@ -59,9 +59,9 @@ build_wasm() {
       --enable-sign-ext \
       --enable-mutable-globals \
       --enable-reference-types \
-      -o "${SITE_DIR}/pkg/ravatar_web_bg.wasm.opt" \
-      "${SITE_DIR}/pkg/ravatar_web_bg.wasm"
-    mv "${SITE_DIR}/pkg/ravatar_web_bg.wasm.opt" "${SITE_DIR}/pkg/ravatar_web_bg.wasm"
+      -o "${SITE_DIR}/pkg/gaksi_web_bg.wasm.opt" \
+      "${SITE_DIR}/pkg/gaksi_web_bg.wasm"
+    mv "${SITE_DIR}/pkg/gaksi_web_bg.wasm.opt" "${SITE_DIR}/pkg/gaksi_web_bg.wasm"
   fi
 }
 

@@ -2236,6 +2236,114 @@ dependencies = [
 ]
 
 [[package]]
+name = "gaksi-app"
+version = "0.4.3"
+dependencies = [
+ "anyhow",
+ "arboard",
+ "bytemuck",
+ "clap",
+ "crossbeam-channel",
+ "gaksi-core",
+ "gaksi-render",
+ "gaksi-rig",
+ "gpui-kit",
+ "image",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pollster 1.0.3",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "tray-icon",
+ "wgpu",
+ "winit",
+]
+
+[[package]]
+name = "gaksi-core"
+version = "0.4.3"
+dependencies = [
+ "axum",
+ "crossbeam-channel",
+ "directories",
+ "gaksi-model",
+ "gaksi-rig",
+ "http-body-util",
+ "image",
+ "prost",
+ "protox",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "gaksi-model"
+version = "0.4.3"
+dependencies = [
+ "gaksi-rig",
+ "image",
+ "serde",
+ "serde_yaml_ng",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "gaksi-render"
+version = "0.4.3"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "gaksi-model",
+ "gaksi-rig",
+ "pollster 1.0.3",
+ "wgpu",
+]
+
+[[package]]
+name = "gaksi-rig"
+version = "0.4.3"
+dependencies = [
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "gaksi-web"
+version = "0.4.3"
+dependencies = [
+ "console_error_panic_hook",
+ "gaksi-model",
+ "gaksi-render",
+ "gaksi-rig",
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wgpu",
+]
+
+[[package]]
 name = "gdk"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6541,114 +6649,6 @@ dependencies = [
  "thiserror 2.0.21",
  "v_frame",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "ravatar-app"
-version = "0.4.3"
-dependencies = [
- "anyhow",
- "arboard",
- "bytemuck",
- "clap",
- "crossbeam-channel",
- "gpui-kit",
- "image",
- "muda",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pollster 1.0.3",
- "ravatar-core",
- "ravatar-render",
- "ravatar-rig",
- "raw-window-handle",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "tray-icon",
- "wgpu",
- "winit",
-]
-
-[[package]]
-name = "ravatar-core"
-version = "0.4.3"
-dependencies = [
- "axum",
- "crossbeam-channel",
- "directories",
- "http-body-util",
- "image",
- "prost",
- "protox",
- "ravatar-model",
- "ravatar-rig",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "thiserror 2.0.21",
- "tokio",
- "tokio-stream",
- "tonic",
- "tonic-prost",
- "tonic-prost-build",
- "tower",
- "tower-http 0.7.1",
- "tracing",
- "zip",
-]
-
-[[package]]
-name = "ravatar-model"
-version = "0.4.3"
-dependencies = [
- "image",
- "ravatar-rig",
- "serde",
- "serde_yaml_ng",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "ravatar-render"
-version = "0.4.3"
-dependencies = [
- "anyhow",
- "bytemuck",
- "pollster 1.0.3",
- "ravatar-model",
- "ravatar-rig",
- "wgpu",
-]
-
-[[package]]
-name = "ravatar-rig"
-version = "0.4.3"
-dependencies = [
- "serde",
- "serde_json",
- "serde_yaml_ng",
-]
-
-[[package]]
-name = "ravatar-web"
-version = "0.4.3"
-dependencies = [
- "console_error_panic_hook",
- "getrandom 0.4.4",
- "ravatar-model",
- "ravatar-render",
- "ravatar-rig",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "wgpu",
 ]
 
 [[package]]

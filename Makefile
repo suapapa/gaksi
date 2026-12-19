@@ -1,6 +1,6 @@
-APP_NAME           ?= Ravatar
-BIN_NAME           ?= ravatar
-BUNDLE_ID          ?= dev.homin.ravatar
+APP_NAME           ?= Gaksi
+BIN_NAME           ?= gaksi
+BUNDLE_ID          ?= dev.homin.gaksi
 BUNDLED_CHARACTERS ?= go-gopher
 VERSION            ?= $(shell awk -F'"' '/^version = / { print $$2; exit }' Cargo.toml)
 ARCH               ?= $(shell uname -m)
@@ -57,7 +57,7 @@ help:
 	@echo "Targets:"
 	@echo "  make              Build, bundle, sign, and create DMG (default: package)"
 	@echo "  make build        Build release binary ($(RELEASE_BIN))"
-	@echo "  make dev          Run app in debug mode (cargo run -p ravatar-app)"
+	@echo "  make dev          Run app in debug mode (cargo run -p gaksi-app)"
 	@echo "  make test         Run workspace tests"
 	@echo "  make check        Run rustfmt check and clippy (-D warnings)"
 	@echo "  make icon         Regenerate $(APP_ICON) from packaging/macos/app-icon.svg"
@@ -89,10 +89,10 @@ help:
 	@echo "  NOTARY_PROFILE    notarytool keychain profile name (optional)"
 
 build:
-	cargo build --release -p ravatar-app
+	cargo build --release -p gaksi-app
 
 dev:
-	cargo run -p ravatar-app
+	cargo run -p gaksi-app
 
 test:
 	cargo test --workspace

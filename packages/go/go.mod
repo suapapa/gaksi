@@ -1,4 +1,4 @@
-module github.com/suapapa/ravatar/packages/go
+module github.com/suapapa/gaksi/packages/go
 
 go 1.27.0
 

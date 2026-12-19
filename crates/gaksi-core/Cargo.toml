@@ -1,0 +1,38 @@
+[package]
+name = "gaksi-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+crossbeam-channel.workspace = true
+directories.workspace = true
+image.workspace = true
+prost = "0.14.6"
+gaksi-model = { path = "../gaksi-model" }
+gaksi-rig = { path = "../gaksi-rig" }
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tonic = "0.14.11"
+tonic-prost = "0.14.11"
+tower-http.workspace = true
+tracing.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+serde_yaml_ng = "0.10"
+http-body-util.workspace = true
+tonic = "0.14.11"
+tower.workspace = true
+
+[build-dependencies]
+protox = "0.10.0"
+tonic-prost-build = "0.14.11"

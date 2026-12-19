@@ -1,25 +1,27 @@
-<img src="packaging/macos/app-icon.svg" alt="Ravatar" width="96" height="96" />
+<img src="packaging/macos/app-icon.svg" alt="Gaksi" width="96" height="96" />
 
-# Ravatar
+# Gaksi
+
+이름은 한국의 전통 탈·인형인 **각시**에서 왔습니다.
 
 macOS-first **Live2D-style transparent desktop avatar** built on **Nano Banana 3 separated layers**, featuring a borderless transparent desktop overlay, menu bar tray, native control panel, and local REST/gRPC remote control.
 
-> **Note**: Ravatar uses a custom 2D triangle-grid WebGPU rig over separated layer images. It is **not** affiliated with Live2D Inc. and does not use the Live2D Cubism SDK or `.moc3` files.
+> **Note**: Gaksi uses a custom 2D triangle-grid WebGPU rig over separated layer images. It is **not** affiliated with Live2D Inc. and does not use the Live2D Cubism SDK or `.moc3` files.
 
 ## Install (Homebrew)
 
 Homebrew 6+ requires [tap trust](https://docs.brew.sh/Tap-Trust) before evaluating Ruby casks in a third-party tap. One-line install (trusts only this cask) is recommended:
 
 ```sh
-brew install --cask suapapa/tools/ravatar
+brew install --cask suapapa/tools/gaksi
 ```
 
-This installs `/Applications/Ravatar.app` (with the default `go-gopher` character bundled) and links the `ravatar` CLI binary into your Homebrew `bin` directory.
+This installs `/Applications/Gaksi.app` (with the default `go-gopher` character bundled) and links the `gaksi` CLI binary into your Homebrew `bin` directory.
 
 Update to the latest release:
 
 ```sh
-brew upgrade --cask suapapa/tools/ravatar
+brew upgrade --cask suapapa/tools/gaksi
 ```
 
 ## Avatar Interactions & Shortcuts
@@ -39,26 +41,26 @@ Most startup options (character selection, overlay transparency, click-through, 
 
 ## Creating Custom Character (Agent Skill)
 
-Ravatar provides the [`ravatar-character`](skills/ravatar-character/SKILL.md) agent skill to turn a character idea or illustration into a ready-to-run Ravatar character package (`model.yaml` + `parts/*.webp`) using Nano Banana 3 (Google Gemini API).
+Gaksi provides the [`gaksi-character`](skills/gaksi-character/SKILL.md) agent skill to turn a character idea or illustration into a ready-to-run Gaksi character package (`model.yaml` + `parts/*.webp`) using Nano Banana 3 (Google Gemini API).
 
 Install the skill for your AI coding agent:
 
 ```sh
-npx skills add suapapa/ravatar --skill ravatar-character
+npx skills add suapapa/gaksi --skill gaksi-character
 ```
 
-1. Set `GEMINI_API_KEY` and follow the setup steps in [`skills/ravatar-character/SKILL.md`](skills/ravatar-character/SKILL.md).
+1. Set `GEMINI_API_KEY` and follow the setup steps in [`skills/gaksi-character/SKILL.md`](skills/gaksi-character/SKILL.md).
 2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory, either as a folder or as a `.zip` archive of the character folder).
 3. Load it from **Settings (`Cmd+,`) → Character**, the menu bar tray, or:
    ```sh
-   ravatar --character /path/to/<slug>   # or /path/to/<slug>.zip
+   gaksi --character /path/to/<slug>   # or /path/to/<slug>.zip
    ```
 
 ## Remote Control
 
 External scripts, TTS lip-sync pipelines, Stream Deck, and AI agents can inspect state and drive expressions, motions, gaze, mouth openness, and overlay window flags locally.
 
-Set `RAVATAR_API_TOKEN` (or configure `api.api_token` in **Settings → API Servers**) to require `Authorization: Bearer <token>` on all endpoints/RPCs except health checks.
+Set `GAKSI_API_TOKEN` (or configure `api.api_token` in **Settings → API Servers**) to require `Authorization: Bearer <token>` on all endpoints/RPCs except health checks.
 
 ### REST API
 
@@ -86,11 +88,11 @@ See [`docs/API.md`](docs/API.md) for the full endpoint reference, validation rul
 
 Default address: `127.0.0.1:7781`
 
-The same avatar controls—plus streaming `WatchState` and `StreamTalk` RPCs—are exposed over gRPC via [`proto/ravatar/v1/ravatar.proto`](proto/ravatar/v1/ravatar.proto). See [`docs/GRPC.md`](docs/GRPC.md) for RPC details and [`packages/go`](packages/go) for the official Go client.
+The same avatar controls—plus streaming `WatchState` and `StreamTalk` RPCs—are exposed over gRPC via [`proto/gaksi/v1/gaksi.proto`](proto/gaksi/v1/gaksi.proto). See [`docs/GRPC.md`](docs/GRPC.md) for RPC details and [`packages/go`](packages/go) for the official Go client.
 
 ### Control with the Guppet
 
-[Guppet](https://github.com/suapapa/guppet) is a companion Go CLI and library that choreographs Ravatar's expressions, gestures, and lip-sync along a script or audio timeline over gRPC (`127.0.0.1:7781`):
+[Guppet](https://github.com/suapapa/guppet) is a companion Go CLI and library that choreographs Gaksi's expressions, gestures, and lip-sync along a script or audio timeline over gRPC (`127.0.0.1:7781`):
 
 - **Timeline choreography & TTS**: Play scripts, cue sheets, or `.srt` + `.wav` recordings while automatically driving timed expressions, motions, and lip-sync.
 - **High-level Go package (`pkg/ravatar`)**: Control expressions, reactions, motions, gaze, zoom, and lip-sync streams from Go without dealing with raw protobuf messages.

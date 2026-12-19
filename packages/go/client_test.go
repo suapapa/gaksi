@@ -1,4 +1,4 @@
-package ravatar
+package gaksi
 
 import (
 	"context"

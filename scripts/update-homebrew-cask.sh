@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update Casks/ravatar.rb in suapapa/homebrew-tools for a published GitHub Release.
+# Update Casks/gaksi.rb in suapapa/homebrew-tools for a published GitHub Release.
 #
 # Usage:
 #   ./scripts/update-homebrew-cask.sh <version> <arm64-dmg> [x86_64-dmg]
@@ -43,27 +43,27 @@ write_cask() {
 # typed: false
 # frozen_string_literal: true
 
-cask "ravatar" do
+cask "gaksi" do
   arch arm: "arm64", intel: "x86_64"
 
   version "${VERSION}"
   sha256 arm:   "${ARM_SHA}",
          intel: "${INTEL_SHA}"
 
-  url "https://github.com/suapapa/ravatar/releases/download/v#{version}/Ravatar-#{version}-#{arch}.dmg"
-  name "Ravatar"
+  url "https://github.com/suapapa/gaksi/releases/download/v#{version}/Gaksi-#{version}-#{arch}.dmg"
+  name "Gaksi"
   desc "Live2D-style transparent desktop avatar overlay for macOS"
-  homepage "https://github.com/suapapa/ravatar"
+  homepage "https://github.com/suapapa/gaksi"
 
   depends_on macos: :ventura
 
-  app "Ravatar.app"
-  binary "#{appdir}/Ravatar.app/Contents/MacOS/ravatar"
+  app "Gaksi.app"
+  binary "#{appdir}/Gaksi.app/Contents/MacOS/gaksi"
 
   zap trash: [
-    "~/Library/Application Support/dev.homin.ravatar",
-    "~/Library/Caches/dev.homin.ravatar",
-    "~/Library/Preferences/dev.homin.ravatar.plist",
+    "~/Library/Application Support/dev.homin.gaksi",
+    "~/Library/Caches/dev.homin.gaksi",
+    "~/Library/Preferences/dev.homin.gaksi.plist",
   ]
 end
 EOF
@@ -72,25 +72,25 @@ EOF
 # typed: false
 # frozen_string_literal: true
 
-cask "ravatar" do
+cask "gaksi" do
   version "${VERSION}"
   sha256 "${ARM_SHA}"
 
-  url "https://github.com/suapapa/ravatar/releases/download/v#{version}/Ravatar-#{version}-arm64.dmg"
-  name "Ravatar"
+  url "https://github.com/suapapa/gaksi/releases/download/v#{version}/Gaksi-#{version}-arm64.dmg"
+  name "Gaksi"
   desc "Live2D-style transparent desktop avatar overlay for macOS"
-  homepage "https://github.com/suapapa/ravatar"
+  homepage "https://github.com/suapapa/gaksi"
 
   depends_on macos: :ventura
   depends_on arch: :arm64
 
-  app "Ravatar.app"
-  binary "#{appdir}/Ravatar.app/Contents/MacOS/ravatar"
+  app "Gaksi.app"
+  binary "#{appdir}/Gaksi.app/Contents/MacOS/gaksi"
 
   zap trash: [
-    "~/Library/Application Support/dev.homin.ravatar",
-    "~/Library/Caches/dev.homin.ravatar",
-    "~/Library/Preferences/dev.homin.ravatar.plist",
+    "~/Library/Application Support/dev.homin.gaksi",
+    "~/Library/Caches/dev.homin.gaksi",
+    "~/Library/Preferences/dev.homin.gaksi.plist",
   ]
 end
 EOF
@@ -104,21 +104,24 @@ if [ -n "${LOCAL_TAP_DIR:-}" ]; then
   fi
 
   mkdir -p "${LOCAL_TAP_DIR}/Casks"
-  CASK_PATH="${LOCAL_TAP_DIR}/Casks/ravatar.rb"
+  CASK_PATH="${LOCAL_TAP_DIR}/Casks/gaksi.rb"
   write_cask "$CASK_PATH"
   ruby -c "$CASK_PATH" >/dev/null
 
-  git -C "$LOCAL_TAP_DIR" add Casks/ravatar.rb
+  if [ -f "${LOCAL_TAP_DIR}/Casks/ravatar.rb" ]; then
+    git -C "$LOCAL_TAP_DIR" rm -f Casks/ravatar.rb
+  fi
+  git -C "$LOCAL_TAP_DIR" add Casks/gaksi.rb
   if git -C "$LOCAL_TAP_DIR" diff --cached --quiet; then
-    echo "homebrew-tools cask already up to date for ravatar ${VERSION}"
+    echo "homebrew-tools cask already up to date for gaksi ${VERSION}"
     exit 0
   fi
 
-  git -C "$LOCAL_TAP_DIR" commit -m "Brew cask update for ravatar version v${VERSION}"
+  git -C "$LOCAL_TAP_DIR" commit -m "Brew cask update for gaksi version v${VERSION}"
   if [ "${NO_PUSH:-0}" != "1" ]; then
     git -C "$LOCAL_TAP_DIR" push origin HEAD:main
   fi
-  echo "Updated ${LOCAL_TAP_DIR}/Casks/ravatar.rb to v${VERSION}"
+  echo "Updated ${LOCAL_TAP_DIR}/Casks/gaksi.rb to v${VERSION}"
   exit 0
 fi
 
@@ -149,22 +152,25 @@ git clone --depth 1 \
 git -C "$TAP_DIR" remote set-url origin "https://github.com/${TAP_REPO}.git"
 mkdir -p "$TAP_DIR/Casks"
 
-CASK_PATH="$TAP_DIR/Casks/ravatar.rb"
+CASK_PATH="$TAP_DIR/Casks/gaksi.rb"
 write_cask "$CASK_PATH"
 ruby -c "$CASK_PATH" >/dev/null
 
 git -C "$TAP_DIR" config user.name "github-actions[bot]"
 git -C "$TAP_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git -C "$TAP_DIR" add Casks/ravatar.rb
+if [ -f "$TAP_DIR/Casks/ravatar.rb" ]; then
+  git -C "$TAP_DIR" rm -f Casks/ravatar.rb
+fi
+git -C "$TAP_DIR" add Casks/gaksi.rb
 
 if git -C "$TAP_DIR" diff --cached --quiet; then
-  echo "homebrew-tools cask already up to date for ravatar ${VERSION}"
+  echo "homebrew-tools cask already up to date for gaksi ${VERSION}"
   exit 0
 fi
 
-git -C "$TAP_DIR" commit -m "Brew cask update for ravatar version v${VERSION}"
+git -C "$TAP_DIR" commit -m "Brew cask update for gaksi version v${VERSION}"
 # Pass credentials only on the push URL (not via interactive prompt / empty helper).
 git -C "$TAP_DIR" push \
   "https://x-access-token:${GH_TOKEN}@github.com/${TAP_REPO}.git" \
   HEAD:main
-echo "Updated ${TAP_REPO} Casks/ravatar.rb to v${VERSION}"
+echo "Updated ${TAP_REPO} Casks/gaksi.rb to v${VERSION}"
