@@ -122,6 +122,37 @@ make signing-info  # Show keychain signing identities and certificate paths
 
 See [`docs/PACKAGING.md`](docs/PACKAGING.md) for signing, notarization, and Homebrew tap release workflows.
 
+### Version Bump
+
+When the user asks to bump the app version (`버전업`, version bump, release cut), always follow this procedure in order. That request is explicit permission to commit the version change, create the matching git tag, and push `HEAD` plus the tag. Do not skip steps, reorder them, or stop after the local bump.
+
+1. **Bump the version in `Cargo.toml`.**
+   - Edit only the root workspace version: `[workspace.package] version` in [`Cargo.toml`](Cargo.toml).
+   - Member crates inherit it with `version.workspace = true`; do not edit crate `Cargo.toml` versions by hand.
+   - If the user names a target version, use that. Otherwise increment the patch number (`0.4.2` → `0.4.3`).
+   - Refresh `Cargo.lock` so the workspace package versions match, without updating third-party dependencies:
+     ```sh
+     cargo metadata --offline --format-version 1 >/dev/null
+     ```
+     Do not run `cargo update`.
+   - Confirm the working tree is otherwise clean. If other finished work is still uncommitted, commit that work first, then make a dedicated version-bump commit.
+
+2. **Commit, then create a tag for that version.**
+   - Commit `Cargo.toml` and `Cargo.lock` with a message in the existing style: `Bump workspace version to X.Y.Z`.
+   - After the commit succeeds, create an annotated tag on that commit. The tag name is `v` plus the Cargo version (`vX.Y.Z`), matching existing tags and [`.github/workflows/release.yml`](.github/workflows/release.yml):
+     ```sh
+     git tag -a "vX.Y.Z" -m "Release vX.Y.Z"
+     ```
+   - Do not tag before the version-bump commit, and do not move, reuse, or retag an existing version.
+
+3. **Push `HEAD` and the tag.**
+   ```sh
+   git push origin HEAD
+   git push origin "vX.Y.Z"
+   ```
+   - Push the current branch commit and the new tag only. Do not force-push, and do not use `git push --tags`.
+   - The `v*` tag push starts the GitHub Release workflow (signed/notarized DMG + Homebrew cask bump). See [`docs/PACKAGING.md`](docs/PACKAGING.md).
+
 ### Verification Gate
 
 ```sh
@@ -140,7 +171,7 @@ For character asset pipeline & WebGPU/REST QA (`ravatar_pipeline.mjs` and `qa_ra
 | [`DESIGN.md`](DESIGN.md) | Full technical specification: crate layout, WGSL shaders, tray/overlay, control panel, REST API, CLI & config |
 | [`docs/API.md`](docs/API.md) | REST API contract, error codes, validation rules, and endpoint examples |
 | [`docs/GRPC.md`](docs/GRPC.md) | gRPC API contract, status mapping, and Go client ([`packages/go`](packages/go)) |
-| [`docs/PACKAGING.md`](docs/PACKAGING.md) | macOS `.app`/`.dmg` packaging, codesigning, notarization, icon generation, and Homebrew cask release |
+| [`docs/PACKAGING.md`](docs/PACKAGING.md) | macOS `.app`/`.dmg` packaging, codesigning, notarization, icon generation, version bump, and Homebrew cask release |
 | [`rust/MAP.md`](rust/MAP.md) | Implementation wave breakdown and progress tracking |
 | [`rust/DECISIONS.md`](rust/DECISIONS.md) | Architectural choices (`ADR-001` – `ADR-010`) |
 | [`rust/GLOSSARY.md`](rust/GLOSSARY.md) | Exact mapping between JS viewer concepts and Rust symbols |

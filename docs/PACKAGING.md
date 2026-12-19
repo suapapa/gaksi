@@ -26,6 +26,16 @@ Modeled on `../medi-folio/Makefile` (`APP_NAME=Ravatar`, `BIN_NAME=ravatar`, `BU
 - `crates/ravatar-app/build.rs`: Injects `RAVATAR_GIT_VERSION` at build time (exact git tag on clean `HEAD`, `<tag>+dirty.<sha>` when `HEAD` is ahead of the tag or the working tree has changes, or short hash / `CARGO_PKG_VERSION` fallback).
 - `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Ravatar.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.zip` packages under `~/Library/Application Support/dev.homin.ravatar/characters/` or load any directory / `.zip` path in **Settings (`Cmd+,`)**.
 
+## Version Bump
+
+When cutting a new app version, follow the agent procedure in [`AGENTS.md`](../AGENTS.md#version-bump):
+
+1. Bump `[workspace.package] version` in the root `Cargo.toml`, refresh workspace package versions in `Cargo.lock`, and keep member crates on `version.workspace = true`.
+2. Commit that change, then create an annotated tag `vX.Y.Z` on the bump commit.
+3. Push `HEAD` and the new tag (`git push origin HEAD` and `git push origin vX.Y.Z`).
+
+`Makefile` reads `VERSION` from the first `version = "..."` line in the root `Cargo.toml`. Tag names use the `v` prefix so the release workflow (`v*`) picks them up.
+
 ## GitHub Release & Homebrew Tap
 
 Tag push (`v*`) or manual `release` workflow (`.github/workflows/release.yml`):
