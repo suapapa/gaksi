@@ -90,16 +90,16 @@ Default address: `127.0.0.1:7781`
 
 The same avatar controls—plus streaming `WatchState` and `StreamTalk` RPCs—are exposed over gRPC via [`proto/gaksi/v1/gaksi.proto`](proto/gaksi/v1/gaksi.proto). See [`docs/GRPC.md`](docs/GRPC.md) for RPC details and [`packages/go`](packages/go) for the official Go client.
 
-### Control with the Guppet
+### Control with Gokdu
 
-[Guppet](https://github.com/suapapa/guppet) is a companion Go CLI and library that choreographs Gaksi's expressions, gestures, and lip-sync along a script or audio timeline over gRPC (`127.0.0.1:7781`):
+[Gokdu](https://github.com/suapapa/gokdu) is a companion Go CLI and library that choreographs Gaksi's expressions, gestures, and lip-sync along a script or audio timeline over gRPC (`127.0.0.1:7781`). The name comes from **kkokdugaksi** (꼭두각시): Gaksi is the figure on stage, and Gokdu is the hand that pulls the strings.
 
 - **Timeline choreography & TTS**: Play scripts, cue sheets, or `.srt` + `.wav` recordings while automatically driving timed expressions, motions, and lip-sync.
-- **High-level Go package (`pkg/ravatar`)**: Control expressions, reactions, motions, gaze, zoom, and lip-sync streams from Go without dealing with raw protobuf messages.
+- **High-level Go package (`pkg/gaksi`)**: Control expressions, reactions, motions, gaze, zoom, and lip-sync streams from Go without dealing with raw protobuf messages.
 
 ```sh
-guppet health
-guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
+gokdu health
+gokdu speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
 ```
 
-See the [Guppet repository](https://github.com/suapapa/guppet) for installation, `.env` setup, cue sheet syntax, and Go library examples.
+See the [Gokdu repository](https://github.com/suapapa/gokdu) for installation, `.env` setup, cue sheet syntax, and Go library examples.
