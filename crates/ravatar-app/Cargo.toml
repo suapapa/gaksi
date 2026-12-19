@@ -39,6 +39,7 @@ objc2.workspace = true
 objc2-app-kit = { workspace = true, default-features = false, features = [
     "std",
     "NSColor",
+    "NSCursor",
     "NSEvent",
     "NSResponder",
     "NSScreen",

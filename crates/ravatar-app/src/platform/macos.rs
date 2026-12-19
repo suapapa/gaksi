@@ -1,5 +1,5 @@
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSColor, NSEvent, NSScreen, NSView, NSWindow};
+use objc2_app_kit::{NSColor, NSCursor, NSEvent, NSScreen, NSView, NSWindow};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
@@ -33,6 +33,31 @@ pub fn apply_overlay_style(window: &Window, transparent_overlay: bool, click_thr
     }
     ns_win.invalidateShadow();
     ns_win.setIgnoresMouseEvents(click_through);
+}
+
+/// Locks the closed-hand cursor for the duration of a window or pan drag.
+///
+/// AppKit cursor rects and `performWindowDragWithEvent` otherwise restore the
+/// pointing-hand or arrow cursor as soon as the mouse moves.
+pub fn begin_drag_cursor(window: &Window) {
+    if let Some(ns_win) = ns_window_for(window) {
+        ns_win.disableCursorRects();
+    }
+    NSCursor::closedHandCursor().push();
+}
+
+/// Re-applies the closed-hand cursor while a drag is still active.
+pub fn keep_drag_cursor() {
+    NSCursor::closedHandCursor().set();
+}
+
+/// Restores AppKit cursor-rect handling after a drag ends.
+pub fn end_drag_cursor(window: &Window) {
+    NSCursor::pop_class();
+    if let Some(ns_win) = ns_window_for(window) {
+        ns_win.enableCursorRects();
+        ns_win.resetCursorRects();
+    }
 }
 
 pub fn global_cursor_in_window(window: &Window) -> Option<[f64; 2]> {

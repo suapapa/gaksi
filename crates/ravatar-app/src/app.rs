@@ -19,9 +19,10 @@ use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::window::{Window, WindowAttributes, WindowId};
+use winit::window::{CursorIcon, Window, WindowAttributes, WindowId};
 
 use crate::AppEvent;
+use crate::hit::{character_contains_point, overlay_cursor};
 use crate::i18n::Lang;
 use crate::platform;
 use crate::renderer::AvatarRenderer;
@@ -72,8 +73,11 @@ struct InteractionState {
     cursor_logical: Option<[f64; 2]>,
     left_press_pos: Option<[f64; 2]>,
     left_drag_started: bool,
+    window_dragging: bool,
     last_left_click: Option<Instant>,
     pan_anchor: Option<(f64, f64, f64, f64)>,
+    last_cursor: Option<CursorIcon>,
+    drag_cursor_locked: bool,
 }
 
 struct RavatarApp {
@@ -785,6 +789,7 @@ impl RavatarApp {
                 ));
             }
         }
+        self.sync_avatar_cursor();
 
         if self.win_state.control_panel_open {
             self.open_control_panel(None);
@@ -961,6 +966,7 @@ impl RavatarApp {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if self.win_state.click_through {
+                    self.sync_avatar_cursor();
                     return;
                 }
                 let scale = self
@@ -977,6 +983,8 @@ impl RavatarApp {
                     self.win_state.pan_x = self.sim.pan_x;
                     self.win_state.pan_y = self.sim.pan_y;
                     self.config_dirty_since = Some(Instant::now());
+                    self.lock_drag_cursor();
+                    self.sync_avatar_cursor();
                     return;
                 }
 
@@ -988,30 +996,39 @@ impl RavatarApp {
                         || self.interaction.modifiers.alt_key()
                     {
                         self.interaction.left_drag_started = true;
+                        self.interaction.window_dragging = true;
                         self.interaction.left_press_pos = None;
-                        if let Some(av) = &self.avatar {
-                            let _ = av.window.drag_window();
-                        }
+                        self.begin_window_drag();
                         return;
                     }
                     self.interaction.left_drag_started = true;
                     self.interaction.pan_anchor = Some((lx, ly, self.sim.pan_x, self.sim.pan_y));
+                    self.lock_drag_cursor();
+                    self.sync_avatar_cursor();
                     return;
                 }
 
                 if !self.win_state.ignore_mouse_follow && !self.win_state.api_pointer_override {
                     self.sim.pointer = Some(PointerInput::Screen([lx, ly]));
                 }
+                self.sync_avatar_cursor();
             }
             WindowEvent::CursorLeft { .. } => {
+                if self.avatar_dragging() {
+                    // Window drags can emit CursorLeft while the button is still held.
+                    self.sync_avatar_cursor();
+                    return;
+                }
                 self.interaction.cursor_logical = None;
                 self.interaction.left_press_pos = None;
                 if !self.win_state.global_cursor && !self.win_state.api_pointer_override {
                     self.sim.pointer = None;
                 }
+                self.sync_avatar_cursor();
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 if self.win_state.click_through {
+                    self.sync_avatar_cursor();
                     return;
                 }
                 match (button, state) {
@@ -1019,12 +1036,14 @@ impl RavatarApp {
                         if let Some([lx, ly]) = self.interaction.cursor_logical {
                             self.interaction.pan_anchor =
                                 Some((lx, ly, self.sim.pan_x, self.sim.pan_y));
+                            self.lock_drag_cursor();
                         }
                     }
                     (MouseButton::Right, ElementState::Released) => {
                         if self.interaction.pan_anchor.take().is_some() {
                             self.config_dirty_since = Some(Instant::now());
                         }
+                        self.unlock_drag_cursor();
                     }
                     (MouseButton::Left, ElementState::Pressed) => {
                         let now = Instant::now();
@@ -1035,6 +1054,7 @@ impl RavatarApp {
                         if is_double {
                             self.interaction.left_press_pos = None;
                             self.interaction.left_drag_started = true;
+                            self.interaction.window_dragging = false;
                             let _ = self.apply_and_sync(
                                 event_loop,
                                 RigCommand::Reset {
@@ -1042,17 +1062,18 @@ impl RavatarApp {
                                     params: false,
                                 },
                             );
+                            self.sync_avatar_cursor();
                             return;
                         }
                         if self.interaction.modifiers.alt_key() {
-                            if let Some(av) = &self.avatar {
-                                let _ = av.window.drag_window();
-                            }
+                            self.interaction.window_dragging = true;
                             self.interaction.left_drag_started = true;
+                            self.begin_window_drag();
                             return;
                         }
                         self.interaction.left_press_pos = self.interaction.cursor_logical;
                         self.interaction.left_drag_started = false;
+                        self.interaction.window_dragging = false;
                     }
                     (MouseButton::Left, ElementState::Released) => {
                         if !self.interaction.left_drag_started
@@ -1062,12 +1083,15 @@ impl RavatarApp {
                         }
                         self.interaction.left_press_pos = None;
                         self.interaction.left_drag_started = false;
+                        self.interaction.window_dragging = false;
                         if self.interaction.pan_anchor.take().is_some() {
                             self.config_dirty_since = Some(Instant::now());
                         }
+                        self.unlock_drag_cursor();
                     }
                     _ => {}
                 }
+                self.sync_avatar_cursor();
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 if self.win_state.click_through {
@@ -1088,8 +1112,102 @@ impl RavatarApp {
             }
             WindowEvent::RedrawRequested => {
                 self.render_avatar();
+                self.sync_avatar_cursor();
             }
             _ => {}
+        }
+    }
+
+    fn avatar_viewport_logical(&self) -> [f64; 2] {
+        self.avatar.as_ref().map_or(
+            [
+                f64::from(self.win_state.width),
+                f64::from(self.win_state.height),
+            ],
+            |av| {
+                let scale = av.window.scale_factor();
+                [
+                    (f64::from(av.config.width) / scale).max(1.0),
+                    (f64::from(av.config.height) / scale).max(1.0),
+                ]
+            },
+        )
+    }
+
+    fn avatar_dragging(&self) -> bool {
+        self.interaction.window_dragging || self.interaction.pan_anchor.is_some()
+    }
+
+    fn lock_drag_cursor(&mut self) {
+        if self.win_state.click_through || self.interaction.drag_cursor_locked {
+            return;
+        }
+        if let Some(av) = &self.avatar {
+            platform::begin_drag_cursor(&av.window);
+            self.interaction.drag_cursor_locked = true;
+            self.interaction.last_cursor = Some(CursorIcon::Grabbing);
+        }
+    }
+
+    fn unlock_drag_cursor(&mut self) {
+        if !self.interaction.drag_cursor_locked {
+            return;
+        }
+        if let Some(av) = &self.avatar {
+            platform::end_drag_cursor(&av.window);
+        }
+        self.interaction.drag_cursor_locked = false;
+        self.interaction.last_cursor = None;
+    }
+
+    fn begin_window_drag(&mut self) {
+        self.lock_drag_cursor();
+        self.sync_avatar_cursor();
+        if let Some(av) = &self.avatar {
+            let _ = av.window.drag_window();
+        }
+        // `drag_window` is modal on macOS and returns after mouse-up.
+        self.interaction.window_dragging = false;
+        self.interaction.left_drag_started = false;
+        self.unlock_drag_cursor();
+        self.sync_avatar_cursor();
+    }
+
+    fn sync_avatar_cursor(&mut self) {
+        let dragging = self.avatar_dragging();
+        if dragging && !self.win_state.click_through {
+            self.lock_drag_cursor();
+            if let Some(av) = &self.avatar {
+                platform::keep_drag_cursor(&av.window);
+            }
+            self.interaction.last_cursor = Some(CursorIcon::Grabbing);
+            return;
+        }
+        if self.interaction.drag_cursor_locked {
+            self.unlock_drag_cursor();
+        }
+        let viewport = self.avatar_viewport_logical();
+        let over_character = if self.win_state.click_through {
+            false
+        } else if let Some(logical) = self.interaction.cursor_logical {
+            self.sim.deform_all_visible();
+            character_contains_point(
+                &self.sim,
+                &self.opts.model.parts,
+                logical,
+                viewport,
+                [0.0; 3],
+            )
+        } else {
+            false
+        };
+        let icon = overlay_cursor(self.win_state.click_through, dragging, over_character);
+        if self.interaction.last_cursor == Some(icon) {
+            return;
+        }
+        if let Some(av) = &self.avatar {
+            av.window.set_cursor(icon);
+            self.interaction.last_cursor = Some(icon);
         }
     }
 

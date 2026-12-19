@@ -21,7 +21,10 @@ pub use mesh::{DeformedVertex, MeshVertexRest, PartMesh, build_part_mesh};
 pub use params::{
     AutoFlags, BackgroundMode, ParamKey, RigMode, RigParams, RigSettings, SettingKey,
 };
-pub use physics::{Spring, step_spring};
+pub use physics::{
+    HOP_CLICK_IMPULSE, HOP_MOTION_IMPULSE, HOP_SPRING_C, HOP_SPRING_K, Spring, hop_rest_reserve,
+    step_spring,
+};
 pub use presets::{ExpressionId, MotionDelta, MotionId, RoleDefaults, eval_motion, role_defaults};
 pub use sim::{ActiveMotion, LiveTalk, PointerInput, RigSimulation};
 pub use types::{

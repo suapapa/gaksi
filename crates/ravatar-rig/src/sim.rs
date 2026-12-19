@@ -167,7 +167,7 @@ impl RigSimulation {
             blink_f: 1.0,
             hair_s: Spring::new(42.0, 5.5),
             hair_y: Spring::new(60.0, 7.0),
-            hop: Spring::new(120.0, 9.0),
+            hop: Spring::new(crate::physics::HOP_SPRING_K, crate::physics::HOP_SPRING_C),
             prev_ax: 0.0,
             prev_ay: 0.0,
             prev_bx: 0.0,
@@ -209,6 +209,7 @@ impl RigSimulation {
             viewport[1].max(1.0),
             self.metrics.content_bounds,
             self.metrics.bottom_bleed,
+            crate::physics::hop_rest_reserve(self.metrics.height),
             insets[0],
             insets[1],
             insets[2],
@@ -582,14 +583,14 @@ impl RigSimulation {
                 t0: self.t,
             });
             if motion == MotionId::Hop {
-                self.hop.v -= self.metrics.height * 0.55;
+                self.hop.v -= self.metrics.height * crate::physics::HOP_MOTION_IMPULSE;
             }
         }
     }
 
     /// Triggers click-hop physics impulse plus a 1.3s reaction expression (`runtime.js` lines 706-708).
     pub fn trigger_click_hop(&mut self) {
-        self.hop.v -= self.metrics.height * 0.5;
+        self.hop.v -= self.metrics.height * crate::physics::HOP_CLICK_IMPULSE;
         const PICKS: [ExpressionId; 4] = [
             ExpressionId::Wink,
             ExpressionId::Smile,

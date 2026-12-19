@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use ravatar_rig::{
-    DeformFlags, DeformPhys, ExpressionId, ModelSpec, MotionId, ParamKey, PartRole, PointerInput,
-    Rect, RigMode, RigParams, RigSimulation, Spring, blink_xform, body_xform, compute_iris_gaze,
-    deform_vertex, head_xform, inv_blink_xform, role_defaults,
+    DeformFlags, DeformPhys, ExpressionId, HOP_MOTION_IMPULSE, HOP_SPRING_C, HOP_SPRING_K,
+    ModelSpec, MotionId, ParamKey, PartRole, PointerInput, Rect, RigMode, RigParams, RigSimulation,
+    Spring, blink_xform, body_xform, compute_iris_gaze, deform_vertex, head_xform,
+    hop_rest_reserve, inv_blink_xform, role_defaults,
 };
 
 fn load_character_model(slug: &str) -> ModelSpec {
@@ -258,9 +259,10 @@ fn gopher_framing_anchors_bottom_and_fits_santa_hat() {
             top_y > 10.0,
             "expected top headroom for hat at {vw}x{vh}, got top_y={top_y}"
         );
+        let hop_reserve = hop_rest_reserve(sim.metrics.height);
         assert!(
-            bottom_y >= vh,
-            "expected rest bottom anchored at/past vh at {vw}x{vh}, got bottom_y={bottom_y}"
+            bottom_y >= vh + hop_reserve * view.base,
+            "expected rest bottom sunk by hop reserve at {vw}x{vh}, got bottom_y={bottom_y}"
         );
         assert!(
             inhale_bottom_y >= vh,
@@ -280,6 +282,79 @@ fn gopher_framing_anchors_bottom_and_fits_santa_hat() {
     let [px, py] = panned_view.to_screen(bounds.x, bounds.y);
     assert!((px - (bx + 12.5)).abs() < 1e-6);
     assert!((py - (by - 24.0)).abs() < 1e-6);
+}
+
+fn deformed_bottom_screen_y(sim: &RigSimulation, viewport: [f64; 2]) -> f64 {
+    let view = sim.compute_view_for(viewport, [0.0; 3]);
+    let mut max_y = f64::NEG_INFINITY;
+    for part in &sim.parts {
+        if !part.visible {
+            continue;
+        }
+        for vertex in &part.deformed {
+            max_y = max_y.max(f64::from(vertex.pos[1]));
+        }
+    }
+    view.oy + max_y * view.base
+}
+
+fn hop_peak_lift_fraction(impulse: f64, dt: f64) -> f64 {
+    let mut spring = Spring::new(HOP_SPRING_K, HOP_SPRING_C);
+    spring.v = -impulse;
+    let mut peak = 0.0_f64;
+    let h = dt / 4.0;
+    for _ in 0..240 {
+        for _ in 0..4 {
+            spring.step(0.0, h, 0.0);
+        }
+        peak = peak.max(-spring.x);
+    }
+    peak
+}
+
+#[test]
+fn hop_rest_reserve_covers_motion_peak_lift() {
+    let mut peak = 0.0_f64;
+    let mut dt = 0.001;
+    while dt <= 0.05 {
+        peak = peak.max(hop_peak_lift_fraction(HOP_MOTION_IMPULSE, dt));
+        dt += 0.001;
+    }
+    let reserve = hop_rest_reserve(2336.0) / 2336.0;
+    assert!(
+        reserve > peak,
+        "hop reserve fraction {reserve} must exceed measured peak lift {peak}"
+    );
+}
+
+#[test]
+fn hop_peak_keeps_deformed_bottom_on_viewport_floor() {
+    let model = load_gopher_model();
+    let mut sim = RigSimulation::from_model(&model);
+    sim.auto.blink = false;
+    let viewport = [520.0, 680.0];
+    sim.settle(1.0, viewport, [0.0; 3]);
+    let rest_bottom = deformed_bottom_screen_y(&sim, viewport);
+    assert!(
+        rest_bottom >= viewport[1],
+        "expected rest silhouette to cover the viewport floor, got {rest_bottom}"
+    );
+
+    sim.play_motion(MotionId::Hop);
+    let mut peak_bottom = rest_bottom;
+    for _ in 0..24 {
+        sim.update(1.0 / 60.0, viewport, [0.0; 3]);
+        sim.deform_all_visible();
+        peak_bottom = peak_bottom.min(deformed_bottom_screen_y(&sim, viewport));
+    }
+    assert!(
+        peak_bottom >= viewport[1] - 1.0,
+        "expected hop peak to keep the bottom covered, got {peak_bottom}"
+    );
+    assert!(
+        peak_bottom < rest_bottom - 4.0,
+        "expected hop to lift the silhouette, rest={rest_bottom} peak={peak_bottom}"
+    );
 }
 
 #[test]

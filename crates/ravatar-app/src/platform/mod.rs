@@ -24,6 +24,39 @@ pub fn apply_overlay_style(
     let _ = transparent_overlay;
 }
 
+/// Locks the grabbing cursor for an in-progress window or pan drag.
+pub fn begin_drag_cursor(window: &Window) {
+    #[cfg(target_os = "macos")]
+    macos::begin_drag_cursor(window);
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_cursor(winit::window::CursorIcon::Grabbing);
+    }
+}
+
+/// Re-applies the grabbing cursor while a drag remains active.
+pub fn keep_drag_cursor(window: &Window) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window;
+        macos::keep_drag_cursor();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_cursor(winit::window::CursorIcon::Grabbing);
+    }
+}
+
+/// Releases the drag cursor lock and restores normal hover cursor handling.
+pub fn end_drag_cursor(window: &Window) {
+    #[cfg(target_os = "macos")]
+    macos::end_drag_cursor(window);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+    }
+}
+
 /// Returns global cursor coordinates converted into window-local logical pixels.
 #[must_use]
 pub fn global_cursor_in_window(window: &Window) -> Option<[f64; 2]> {

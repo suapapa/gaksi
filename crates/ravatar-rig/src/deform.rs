@@ -404,6 +404,8 @@ pub fn compute_view(
 /// while fitting the entire `content` bounding box (including hats/accessories).
 /// `bottom_bleed` tucks the bottom edge slightly past `vh` in canvas pixels so upward
 /// breathing deformation never lifts shorter characters off the bottom border.
+/// `hop_reserve` sinks the rest pose by the hop peak height so the upward hop stays
+/// inside that reserved slack and the viewport bottom remains covered.
 #[expect(
     clippy::too_many_arguments,
     reason = "matches compute_view framing parameter structure"
@@ -414,6 +416,7 @@ pub fn compute_framed_view(
     vh: f64,
     content: Rect,
     bottom_bleed: f64,
+    hop_reserve: f64,
     inset_l: f64,
     inset_r: f64,
     inset_t: f64,
@@ -430,12 +433,17 @@ pub fn compute_framed_view(
     let cx = content.x + cw * 0.5;
     let bottom = content.y + ch;
     let bleed = bottom_bleed.clamp(0.0, ch * 0.25);
+    let hop = if hop_reserve.is_finite() {
+        hop_reserve.max(0.0)
+    } else {
+        0.0
+    };
     let fit_w = aw * 0.90;
     let fit_h = ah * 0.95;
     let fit = (fit_w / cw).min(fit_h / ch);
     let base = fit * zoom * ex;
     let ox = inset_l + aw * 0.5 - cx * base + pan_x;
-    let oy_anchored = vh - (bottom - bleed) * base + pan_y;
+    let oy_anchored = vh - (bottom - bleed - hop) * base + pan_y;
     let oy_center = inset_t + ah * 0.5 - (content.y + ch * 0.5) * base + pan_y;
     let oy = oy_anchored + (oy_center - oy_anchored) * explode;
     ViewTransform { base, ox, oy }

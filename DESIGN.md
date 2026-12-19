@@ -218,11 +218,12 @@ When enabled, **everything outside the character silhouette is completely transp
 
 ### 5.3 Direct Avatar Window Interactions (when `click_through == false`)
 Matches `runtime.js` `wire()` lines 702–729:
-- **Left Click**: Trigger `hop` impulse (`hop.v -= H * 0.5`) + random 1.3s reaction expression (`wink`, `smile`, `surprised`, `shy`).
+- **Left Click**: Trigger `hop` impulse (`hop.v -= H * 0.5`) + random 1.3s reaction expression (`wink`, `smile`, `surprised`, `shy`). The rest pose is sunk by the hop peak (`hop_rest_reserve`, about `0.030 * H + 4` canvas px) so the upward hop stays inside that slack and the transparent viewport bottom does not open a gap under the silhouette.
 - **Left Drag** (when `window_drag_mode == "window"`, default for desktop pet) or **Option + Drag**: Move the OS window across the desktop (`window.drag_window()`).
 - **Right Drag** (or Left Drag when `window_drag_mode == "pan"`): Pan character inside the canvas (`pan_x`, `pan_y`).
 - **Mouse Wheel**: Zoom (`clamp(zoom * exp(-delta_y * 0.0012), 0.6, 3.0)`).
 - **Double Click**: Reset canvas view (`zoom = 1, pan_x = 0, pan_y = 0`).
+- **Cursor**: Hovering the character silhouette uses the pointing-hand cursor; an active left/right drag uses the grabbing cursor. Both apply only while click-through is disabled. Transparent window margins keep the default arrow.
 - **Keyboard Shortcuts** (when avatar or control window focused):
   - `w`: Toggle wireframe mesh (`wire`)
   - `e`: Toggle exploded layer breakdown (`layers`)

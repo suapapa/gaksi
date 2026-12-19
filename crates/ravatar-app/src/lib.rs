@@ -1,6 +1,7 @@
 //! Ravatar desktop overlay binary crate modules.
 
 pub mod app;
+pub mod hit;
 pub mod i18n;
 pub mod platform;
 pub mod renderer;
