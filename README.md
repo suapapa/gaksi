@@ -2,7 +2,7 @@
 
 # Gaksi
 
-이름은 한국의 전통 탈·인형인 **각시**에서 왔습니다.
+The name comes from **gaksi** (각시), the traditional Korean mask and doll.
 
 macOS-first **Live2D-style transparent desktop avatar** built on **Nano Banana 3 separated layers**, featuring a borderless transparent desktop overlay, menu bar tray, native control panel, and local REST/gRPC remote control.
 
