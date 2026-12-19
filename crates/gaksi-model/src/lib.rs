@@ -1,4 +1,4 @@
-//! Shared character package parsing, in-memory/file `.zip` extraction, and WebP/PNG premultiplied decoding.
+//! Shared character package parsing, in-memory/file `.gaksi` zip extraction, and WebP/PNG premultiplied decoding.
 
 #![forbid(unsafe_code)]
 
@@ -40,7 +40,7 @@ pub struct LoadedPackage {
     pub tray_icon_rgba: (u32, u32, Vec<u8>),
 }
 
-/// Errors produced while validating or decoding a character directory or `.zip` archive.
+/// Errors produced while validating or decoding a character directory or `.gaksi` archive.
 #[derive(Debug, Error)]
 pub enum ModelError {
     #[error("I/O error at {path}: {source}")]
@@ -74,7 +74,7 @@ pub enum ModelError {
     DuplicatePartId { id: String },
 }
 
-/// Generic reader over a validated `.zip` character package (`BufReader<File>` or `Cursor<&[u8]>`).
+/// Generic reader over a validated `.gaksi` character package (`BufReader<File>` or `Cursor<&[u8]>`).
 pub struct ZipCharacterArchive<R: Read + Seek> {
     path: PathBuf,
     archive: zip::ZipArchive<R>,
@@ -82,7 +82,7 @@ pub struct ZipCharacterArchive<R: Read + Seek> {
 }
 
 impl ZipCharacterArchive<BufReader<std::fs::File>> {
-    /// Opens and indexes a `.zip` character package from disk.
+    /// Opens and indexes a `.gaksi` character package from disk.
     pub fn open_path(path: &Path) -> Result<Self, ModelError> {
         let file = std::fs::File::open(path).map_err(|source| ModelError::Io {
             path: path.to_path_buf(),
@@ -93,7 +93,7 @@ impl ZipCharacterArchive<BufReader<std::fs::File>> {
 }
 
 impl<R: Read + Seek> ZipCharacterArchive<R> {
-    /// Opens and indexes a `.zip` character package from any seekable byte stream.
+    /// Opens and indexes a `.gaksi` character package from any seekable byte stream.
     pub fn open_reader(reader: R, label: impl Into<PathBuf>) -> Result<Self, ModelError> {
         let path = label.into();
         let archive = zip::ZipArchive::new(reader).map_err(|err| ModelError::Zip {
@@ -292,16 +292,16 @@ impl<R: Read + Seek> PackageSource for ZipCharacterArchive<R> {
     }
 }
 
-/// Loads `model.yaml` and all cropped WebP layers from an in-memory `.zip` byte slice (suitable for WASM).
+/// Loads `model.yaml` and all cropped WebP layers from an in-memory `.gaksi` zip byte slice (suitable for WASM).
 pub fn load_package_from_zip_bytes(
     slug: impl Into<String>,
     bytes: &[u8],
 ) -> Result<LoadedPackage, ModelError> {
     let slug = slug.into();
     let label = if slug.is_empty() {
-        PathBuf::from("archive.zip")
+        PathBuf::from("archive.gaksi")
     } else {
-        PathBuf::from(format!("{slug}.zip"))
+        PathBuf::from(format!("{slug}.gaksi"))
     };
     let mut source = ZipCharacterArchive::open_reader(Cursor::new(bytes), label)?;
     let display_slug = if slug.is_empty() {
@@ -312,7 +312,7 @@ pub fn load_package_from_zip_bytes(
     load_package_from_source(display_slug, &mut source)
 }
 
-/// Loads `model.yaml` and all cropped WebP layers from a character directory or `.zip` archive on disk.
+/// Loads `model.yaml` and all cropped WebP layers from a character directory or `.gaksi` archive on disk.
 pub fn load_package_from_path(path: &Path) -> Result<LoadedPackage, ModelError> {
     let slug = character_slug_from_path(path)
         .unwrap_or("character")
@@ -320,7 +320,7 @@ pub fn load_package_from_path(path: &Path) -> Result<LoadedPackage, ModelError> 
     if path.is_dir() {
         let mut source = DirSource(path.to_path_buf());
         load_package_from_source(slug, &mut source)
-    } else if is_zip_character_path(path) {
+    } else if is_character_archive_path(path) {
         let mut source = ZipCharacterArchive::open_path(path)?;
         load_package_from_source(slug, &mut source)
     } else {
@@ -383,22 +383,45 @@ fn load_package_from_source(
     })
 }
 
-/// Returns `true` if `path` uses a `.zip` extension (case-insensitive).
+/// Official character archive extension. Contents are a zip archive.
+pub const CHARACTER_ARCHIVE_EXT: &str = "gaksi";
+
+/// Returns `true` if `path` uses the `.gaksi` extension, or the legacy `.zip` extension.
+///
+/// Matching is case-insensitive. `.gaksi` files are zip archives with a Gaksi-specific extension.
 #[must_use]
-pub fn is_zip_character_path(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+pub fn is_character_archive_path(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case(CHARACTER_ARCHIVE_EXT) || ext.eq_ignore_ascii_case("zip")
+    })
 }
 
-/// Derives the character slug from a character directory or `.zip` archive path.
+/// Derives the character slug from a character directory or `.gaksi` archive path.
 #[must_use]
 pub fn character_slug_from_path(path: &Path) -> Option<&str> {
-    let name = if is_zip_character_path(path) {
+    let name = if is_character_archive_path(path) {
         path.file_stem()
     } else {
         path.file_name()
     };
     name.and_then(|s| s.to_str()).filter(|s| !s.is_empty())
+}
+
+/// Strips a trailing `.gaksi` or legacy `.zip` suffix from a file name, ignoring ASCII case.
+#[must_use]
+pub fn strip_character_archive_suffix(file_name: &str) -> &str {
+    for suffix in [".gaksi", ".zip"] {
+        if let Some(stripped) = strip_suffix_ignore_ascii_case(file_name, suffix) {
+            return stripped;
+        }
+    }
+    file_name
+}
+
+fn strip_suffix_ignore_ascii_case<'a>(name: &'a str, suffix: &str) -> Option<&'a str> {
+    let start = name.len().checked_sub(suffix.len())?;
+    let tail = name.get(start..)?;
+    tail.eq_ignore_ascii_case(suffix).then_some(&name[..start])
 }
 
 /// Validates that `src` is a clean relative path without parent traversal or backslashes.

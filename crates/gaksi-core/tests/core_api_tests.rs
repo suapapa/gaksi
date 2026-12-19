@@ -12,7 +12,7 @@ use gaksi_core::{
     ApiContext, AppConfig, CharacterModel, CoreError, NoopNotifier, RigCommand, RigConfig,
     WindowDragMode, WindowPatch, WindowState, apply_command, build_router,
     character_search_roots_for_exe, character_slug_from_path, discover_characters,
-    init_sim_from_config, is_zip_character_path, resolve_character_dir,
+    init_sim_from_config, is_character_archive_path, resolve_character_dir,
 };
 use gaksi_rig::{ExpressionId, MotionId, ParamKey, RigMode, SettingKey};
 use http_body_util::BodyExt;
@@ -743,7 +743,7 @@ fn write_owned_zip_entries(dst: &Path, entries: &[(String, Vec<u8>)]) {
 #[test]
 fn zip_wrapped_and_macos_junk_discovers_resolves_and_loads_with_parity() {
     let tmp = TestTempDir::new("zip_wrapped");
-    let zip_path = tmp.path().join("wrapped-gopher.zip");
+    let zip_path = tmp.path().join("wrapped-gopher.gaksi");
 
     let mut entries = collect_character_archive_entries(&gopher_dir(), "go-gopher", '/');
     entries.push((
@@ -755,10 +755,10 @@ fn zip_wrapped_and_macos_junk_discovers_resolves_and_loads_with_parity() {
     entries.push(("go-gopher/parts/.DS_Store".to_owned(), b"dsstore".to_vec()));
     entries.push(("go-gopher/Thumbs.db".to_owned(), b"thumbs".to_vec()));
     // AppleDouble sidecar at root directory must also be ignored by discovery.
-    std::fs::write(tmp.path().join("._wrapped-gopher.zip"), b"junk").expect("write appledouble");
+    std::fs::write(tmp.path().join("._wrapped-gopher.gaksi"), b"junk").expect("write appledouble");
     write_owned_zip_entries(&zip_path, &entries);
 
-    assert!(is_zip_character_path(&zip_path));
+    assert!(is_character_archive_path(&zip_path));
     assert_eq!(character_slug_from_path(&zip_path), Some("wrapped-gopher"));
 
     let roots = vec![tmp.path().to_path_buf()];
@@ -773,7 +773,7 @@ fn zip_wrapped_and_macos_junk_discovers_resolves_and_loads_with_parity() {
         zip_path
     );
     assert_eq!(
-        resolve_character_dir("wrapped-gopher.zip", &roots).expect("resolve by filename"),
+        resolve_character_dir("wrapped-gopher.gaksi", &roots).expect("resolve by filename"),
         zip_path
     );
     assert_eq!(
@@ -796,11 +796,31 @@ fn zip_wrapped_and_macos_junk_discovers_resolves_and_loads_with_parity() {
 }
 
 #[test]
+fn legacy_zip_character_archive_still_loads() {
+    let tmp = TestTempDir::new("legacy_zip");
+    let zip_path = tmp.path().join("legacy-gopher.zip");
+    let entries = collect_character_archive_entries(&gopher_dir(), "go-gopher", '/');
+    write_owned_zip_entries(&zip_path, &entries);
+
+    assert!(is_character_archive_path(&zip_path));
+    assert_eq!(character_slug_from_path(&zip_path), Some("legacy-gopher"));
+
+    let roots = vec![tmp.path().to_path_buf()];
+    assert_eq!(
+        resolve_character_dir("legacy-gopher", &roots).expect("resolve legacy zip by slug"),
+        zip_path
+    );
+    let model = CharacterModel::load(&zip_path).expect("load legacy zip");
+    assert_eq!(model.slug, "legacy-gopher");
+    assert!(!model.parts.is_empty());
+}
+
+#[test]
 fn zip_flat_dot_prefix_and_windows_backslashes_load_cleanly() {
     let tmp = TestTempDir::new("zip_layouts");
-    let flat_zip = tmp.path().join("flat-gopher.zip");
-    let dot_zip = tmp.path().join("dot-gopher.zip");
-    let win_zip = tmp.path().join("win-gopher.zip");
+    let flat_zip = tmp.path().join("flat-gopher.gaksi");
+    let dot_zip = tmp.path().join("dot-gopher.gaksi");
+    let win_zip = tmp.path().join("win-gopher.gaksi");
 
     let flat_entries = collect_character_archive_entries(&gopher_dir(), "", '/');
     write_owned_zip_entries(&flat_zip, &flat_entries);
@@ -837,7 +857,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     let body_webp = std::fs::read(gopher_dir().join("parts/body.webp")).expect("read body.webp");
 
     // 1. Missing model.yaml
-    let missing_yaml = tmp.path().join("missing-yaml.zip");
+    let missing_yaml = tmp.path().join("missing-yaml.gaksi");
     write_zip_entries(&missing_yaml, &[("parts/body.webp", &body_webp)]);
     assert!(matches!(
         CharacterModel::load(&missing_yaml),
@@ -845,7 +865,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     ));
 
     // 2. Multiple model.yaml files
-    let multi_yaml = tmp.path().join("multi-yaml.zip");
+    let multi_yaml = tmp.path().join("multi-yaml.gaksi");
     write_zip_entries(
         &multi_yaml,
         &[("a/model.yaml", &model_yaml), ("b/model.yaml", &model_yaml)],
@@ -856,7 +876,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     ));
 
     // 3. Deeply nested model.yaml (depth > 2)
-    let deep_yaml = tmp.path().join("deep-yaml.zip");
+    let deep_yaml = tmp.path().join("deep-yaml.gaksi");
     write_zip_entries(&deep_yaml, &[("a/b/model.yaml", &model_yaml)]);
     assert!(matches!(
         CharacterModel::load(&deep_yaml),
@@ -864,7 +884,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     ));
 
     // 4. Corrupt non-zip bytes
-    let corrupt = tmp.path().join("corrupt.zip");
+    let corrupt = tmp.path().join("corrupt.gaksi");
     std::fs::write(&corrupt, b"not a zip archive").expect("write corrupt zip");
     assert!(matches!(
         CharacterModel::load(&corrupt),
@@ -882,7 +902,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     let unsafe_yaml = serde_yaml_ng::to_string(&raw_model)
         .expect("serialize unsafe model")
         .into_bytes();
-    let unsafe_zip = tmp.path().join("unsafe-part.zip");
+    let unsafe_zip = tmp.path().join("unsafe-part.gaksi");
     write_zip_entries(
         &unsafe_zip,
         &[
@@ -896,7 +916,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
     ));
 
     // 6. Missing part image referenced by model.yaml
-    let missing_part = tmp.path().join("missing-part.zip");
+    let missing_part = tmp.path().join("missing-part.gaksi");
     write_zip_entries(
         &missing_part,
         &[
@@ -914,7 +934,7 @@ fn invalid_and_unsafe_zips_are_skipped_or_rejected() {
 fn same_slug_directory_and_zip_coexist_with_deterministic_order() {
     let tmp = TestTempDir::new("zip_coexist");
     let dir_char = tmp.path().join("same-slug");
-    let zip_char = tmp.path().join("same-slug.zip");
+    let zip_char = tmp.path().join("same-slug.gaksi");
     copy_dir_all(&gopher_dir(), &dir_char);
     let entries = collect_character_archive_entries(&gopher_dir(), "same-slug", '/');
     write_owned_zip_entries(&zip_char, &entries);
@@ -932,7 +952,7 @@ fn same_slug_directory_and_zip_coexist_with_deterministic_order() {
         dir_char
     );
     assert_eq!(
-        resolve_character_dir("same-slug.zip", &roots).expect("filename resolves zip"),
+        resolve_character_dir("same-slug.gaksi", &roots).expect("filename resolves zip"),
         zip_char
     );
     assert_eq!(
@@ -944,11 +964,11 @@ fn same_slug_directory_and_zip_coexist_with_deterministic_order() {
 #[tokio::test]
 async fn rest_api_lists_switches_to_and_validates_zip_characters() {
     let tmp = TestTempDir::new("zip_rest_api");
-    let zip_char = tmp.path().join("zip-gopher.zip");
+    let zip_char = tmp.path().join("zip-gopher.gaksi");
     let entries = collect_character_archive_entries(&gopher_dir(), "zip-gopher", '/');
     write_owned_zip_entries(&zip_char, &entries);
 
-    let corrupt_zip = tmp.path().join("corrupt-api.zip");
+    let corrupt_zip = tmp.path().join("corrupt-api.gaksi");
     std::fs::write(&corrupt_zip, b"corrupt").expect("write corrupt zip");
 
     let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");

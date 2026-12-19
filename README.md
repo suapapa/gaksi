@@ -50,10 +50,10 @@ npx skills add suapapa/gaksi --skill gaksi-character
 ```
 
 1. Set `GEMINI_API_KEY` and follow the setup steps in [`skills/gaksi-character/SKILL.md`](skills/gaksi-character/SKILL.md).
-2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory, either as a folder or as a `.zip` archive of the character folder).
+2. Ask your agent to generate a character package into `assets/characters/<slug>/` (or your custom characters directory, either as a folder or as a `.gaksi` archive of the character folder).
 3. Load it from **Settings (`Cmd+,`) → Character**, the menu bar tray, or:
    ```sh
-   gaksi --character /path/to/<slug>   # or /path/to/<slug>.zip
+   gaksi --character /path/to/<slug>   # or /path/to/<slug>.gaksi
    ```
 
 ## Remote Control

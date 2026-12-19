@@ -24,7 +24,7 @@ metadata:
 
 Input: one character image or one-line idea. Output: a lightweight Gaksi character package
 (`model.yaml` + cropped RGBA `parts/*.webp` + `master.png` + `rig.yaml`) ready to run on the
-native Rust WebGPU transparent desktop overlay (or zipped for sharing / the web demo):
+native Rust WebGPU transparent desktop overlay (or packaged as a `.gaksi` zip for sharing / the web demo):
 
 ```bash
 gaksi --character ~/Library/Application\ Support/dev.homin.gaksi/characters/<slug>
@@ -56,7 +56,7 @@ cd <skill-root>/scripts && npm install          # sharp and yaml (zero Playwrigh
   - Create one working folder per character anywhere convenient (e.g., `~/gaksi-work/<slug>/`) and run the pipeline commands inside it; do **not** put `layers/`, `reports/`, `sheets/`, or `qa/` inside the final character package.
   - `build` writes only the lightweight runtime package. Recommended output locations:
     - **Installed Gaksi app (macOS auto-discovery)**: `~/Library/Application Support/dev.homin.gaksi/characters/<slug>` (appears automatically in **Tray → Character** and **Settings (`Cmd+,`) → Character**; Linux uses `~/.local/share/dev.homin.gaksi/characters/<slug>`).
-    - **Portable / custom location**: `./dist/<slug>` (launch with `gaksi --character ./dist/<slug>`, or zip it for `--character ./<slug>.zip` or the WASM web viewer).
+    - **Portable / custom location**: `./dist/<slug>` (launch with `gaksi --character ./dist/<slug>`, or zip it as `--character ./<slug>.gaksi` or the WASM web viewer).
     - **Source repo checkout**: `<gaksi-repo>/assets/characters/<slug>`.
 
 ## Cost and time (2K, 3:4)
@@ -143,7 +143,7 @@ node $P validate --dir "$OUT"
 node $Q --character "$OUT" --out qa
 ```
 
-(If working inside a Gaksi source checkout, `OUT="assets/characters/<slug>"` works as well. For portable `.zip` sharing or drag-and-drop preview in the web viewer, you can zip the built folder: `(cd "$(dirname "$OUT")" && zip -r "<slug>.zip" "<slug>")`.)
+(If working inside a Gaksi source checkout, `OUT="assets/characters/<slug>"` works as well. For portable `.gaksi` sharing or drag-and-drop preview in the web viewer, zip the built folder and use the `.gaksi` extension: `(cd "$(dirname "$OUT")" && zip -r "<slug>.gaksi" "<slug>")`. The `.gaksi` file is a zip archive.)
 
 Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - `qa/R1-neutral-transparent.png` & `qa/R1-neutral-dark.png` (clean alpha outside silhouette)

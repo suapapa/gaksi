@@ -329,7 +329,11 @@ function bindControlEvents() {
   els.zipInput.addEventListener("change", async () => {
     const file = els.zipInput.files?.[0];
     if (file) {
-      await loadZipFile(file);
+      if (!isCharacterPackageFile(file)) {
+        showToast(".gaksi 캐릭터 패키지 파일을 선택해 주세요.", true);
+      } else {
+        await loadZipFile(file);
+      }
     }
     els.zipInput.value = "";
   });
@@ -440,10 +444,10 @@ function bindDragAndDrop() {
     dragDepth = 0;
     els.dropOverlay.classList.add("hidden");
     const file = Array.from(e.dataTransfer?.files || []).find((f) =>
-      f.name.toLowerCase().endsWith(".zip")
+      isCharacterPackageFile(f)
     );
     if (!file) {
-      showToast(".zip 캐릭터 패키지 파일을 드롭해 주세요.", true);
+      showToast(".gaksi 캐릭터 패키지 파일을 드롭해 주세요.", true);
       return;
     }
     await loadZipFile(file);
@@ -522,6 +526,11 @@ function syncStateFromViewer() {
   }
 }
 
+function isCharacterPackageFile(file) {
+  const name = (file?.name || "").toLowerCase();
+  return name.endsWith(".gaksi") || name.endsWith(".zip");
+}
+
 async function loadZipBytes(name, arrayBuffer) {
   if (!viewer) return;
   try {
@@ -532,7 +541,7 @@ async function loadZipBytes(name, arrayBuffer) {
     setActiveButton(els.bundledList, "slug", summary.slug);
     showToast(`로드 완료: ${summary.name || summary.slug}`);
   } catch (err) {
-    showToast(`ZIP 로드 실패: ${err}`, true);
+    showToast(`캐릭터 로드 실패: ${err}`, true);
   }
 }
 

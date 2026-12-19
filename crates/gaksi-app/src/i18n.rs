@@ -367,10 +367,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Ja, "set_character_path") => "キャラクターパスまたはスラッグ (--character)",
         (Lang::Zh, "set_character_path") => "角色路径或标识 (--character)",
 
-        (Lang::Ko, "set_character_path_hint") => "예: go-gopher, /path/to/character 또는 .zip",
-        (Lang::En, "set_character_path_hint") => "e.g. go-gopher, /path/to/character, or .zip",
-        (Lang::Ja, "set_character_path_hint") => "例: go-gopher、/path/to/character または .zip",
-        (Lang::Zh, "set_character_path_hint") => "例: go-gopher、/path/to/character 或 .zip",
+        (Lang::Ko, "set_character_path_hint") => "예: go-gopher, /path/to/character 또는 .gaksi",
+        (Lang::En, "set_character_path_hint") => "e.g. go-gopher, /path/to/character, or .gaksi",
+        (Lang::Ja, "set_character_path_hint") => "例: go-gopher、/path/to/character または .gaksi",
+        (Lang::Zh, "set_character_path_hint") => "例: go-gopher、/path/to/character 或 .gaksi",
 
         (Lang::Ko, "btn_load_character") => "불러오기",
         (Lang::En, "btn_load_character") => "Load",
@@ -388,15 +388,17 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Zh, "btn_open_folder") => "打开文件夹",
 
         (Lang::Ko, "set_user_chars_dir_hint") => {
-            "캐릭터 폴더 또는 .zip 파일을 이 폴더에 넣은 뒤 새로고침하세요."
+            "캐릭터 폴더 또는 .gaksi 파일을 이 폴더에 넣은 뒤 새로고침하세요."
         }
         (Lang::En, "set_user_chars_dir_hint") => {
-            "Place character folders or .zip archives here, then refresh."
+            "Place character folders or .gaksi archives here, then refresh."
         }
         (Lang::Ja, "set_user_chars_dir_hint") => {
-            "キャラクターフォルダまたは .zip ファイルをここに置いて更新してください。"
+            "キャラクターフォルダまたは .gaksi ファイルをここに置いて更新してください。"
         }
-        (Lang::Zh, "set_user_chars_dir_hint") => "将角色文件夹或 .zip 压缩包放入此目录后点击刷新。",
+        (Lang::Zh, "set_user_chars_dir_hint") => {
+            "将角色文件夹或 .gaksi 压缩包放入此目录后点击刷新。"
+        }
 
         (Lang::Ko, "set_rest_enabled") => "REST API 활성화 (미선택 시 --no-api)",
         (Lang::En, "set_rest_enabled") => "Enable REST API (off = --no-api)",

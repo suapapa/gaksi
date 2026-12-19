@@ -66,7 +66,7 @@ build_wasm() {
 }
 
 build_characters() {
-  echo "Packaging web character .zip files into ${SITE_DIR}/characters..."
+  echo "Packaging web character .gaksi files into ${SITE_DIR}/characters..."
   python3 - "$SITE_DIR" "$SITE_CHARACTERS" <<'PY'
 import json
 import re
@@ -81,8 +81,9 @@ filter_slugs = filter_raw.split() if filter_raw else None
 chars_root = Path("assets/characters")
 out_dir = site_dir / "characters"
 out_dir.mkdir(parents=True, exist_ok=True)
-for old in out_dir.glob("*.zip"):
-    old.unlink()
+for pattern in ("*.zip", "*.gaksi"):
+    for old in out_dir.glob(pattern):
+        old.unlink()
 
 if not chars_root.is_dir():
     (out_dir / "index.json").write_text("[]\n", encoding="utf-8")
@@ -124,7 +125,7 @@ def extract_display_name(yaml_text: str, fallback: str) -> str:
 index = []
 for char_dir in candidates:
     slug = char_dir.name
-    zip_name = f"{slug}.zip"
+    zip_name = f"{slug}.gaksi"
     zip_path = out_dir / zip_name
     model_yaml = (char_dir / "model.yaml").read_text(encoding="utf-8")
 

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gaksi_core::{
     ApiConfig, CharacterEntry, RigCommand, WindowDragMode, WindowPatch, WindowState,
-    is_zip_character_path,
+    is_character_archive_path,
 };
 use gaksi_rig::BackgroundMode;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -758,8 +758,14 @@ fn build_character_options(
         .enumerate()
         .map(|(ix, (entry, base_label))| {
             let has_duplicate = label_counts.get(base_label.as_str()).copied().unwrap_or(0) > 1;
-            let label = if has_duplicate && is_zip_character_path(&entry.dir) {
-                format!("{base_label} (.zip)")
+            let label = if has_duplicate && is_character_archive_path(&entry.dir) {
+                let ext = entry
+                    .dir
+                    .extension()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("gaksi")
+                    .to_ascii_lowercase();
+                format!("{base_label} (.{ext})")
             } else {
                 base_label.clone()
             };
@@ -1244,8 +1250,8 @@ mod tests {
             zh: None,
         });
         let dir_path = PathBuf::from("/tmp/chars/go-gopher");
-        let zip_dup_path = PathBuf::from("/tmp/chars/go-gopher.zip");
-        let zip_unique_path = PathBuf::from("/tmp/chars/my-cat.zip");
+        let zip_dup_path = PathBuf::from("/tmp/chars/go-gopher.gaksi");
+        let zip_unique_path = PathBuf::from("/tmp/chars/my-cat.gaksi");
 
         let characters = vec![
             CharacterEntry {
@@ -1272,7 +1278,7 @@ mod tests {
             build_character_options(&characters, "go-gopher", &zip_dup_path, Lang::En);
         assert_eq!(opts_zip_active.len(), 3);
         assert_eq!(opts_zip_active[0].label.as_ref(), "Go Gopher");
-        assert_eq!(opts_zip_active[1].label.as_ref(), "Go Gopher (.zip)");
+        assert_eq!(opts_zip_active[1].label.as_ref(), "Go Gopher (.gaksi)");
         assert_eq!(opts_zip_active[2].label.as_ref(), "Cat");
         assert_eq!(selected_zip, Some(IndexPath::default().row(1)));
 
@@ -1282,7 +1288,7 @@ mod tests {
 
         let (opts_ko, selected_unique) =
             build_character_options(&characters, "my-cat", &zip_unique_path, Lang::Ko);
-        assert_eq!(opts_ko[1].label.as_ref(), "고퍼 (.zip)");
+        assert_eq!(opts_ko[1].label.as_ref(), "고퍼 (.gaksi)");
         assert_eq!(opts_ko[2].label.as_ref(), "고양이");
         assert_eq!(selected_unique, Some(IndexPath::default().row(2)));
     }

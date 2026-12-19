@@ -25,18 +25,18 @@
 
         <div id="empty-hint" class="empty-hint">
           <div class="empty-card">
-            <p class="empty-title">캐릭터 <code>.zip</code> 파일을 여기에 드롭하세요</p>
+            <p class="empty-title">캐릭터 <code>.gaksi</code> 파일을 여기에 드롭하세요</p>
             <p class="empty-sub">
               <code>model.yaml</code> + <code>parts/*.webp</code>가 포함된 Gaksi 캐릭터 패키지를
               브라우저에서 바로 렌더링합니다.
             </p>
-            <label class="btn btn-primary" for="zip-input">ZIP 파일 선택</label>
+            <label class="btn btn-primary" for="zip-input">.gaksi 파일 선택</label>
           </div>
         </div>
 
         <div id="drop-overlay" class="drop-overlay hidden">
           <div class="drop-overlay-box">
-            <p>여기에 <code>.zip</code> 파일을 놓아 캐릭터 로드</p>
+            <p>여기에 <code>.gaksi</code> 파일을 놓아 캐릭터 로드</p>
           </div>
         </div>
 
@@ -87,9 +87,9 @@
 
         <section class="card">
           <div class="card-head">
-            <h2>캐릭터 패키지 (.zip)</h2>
+            <h2>캐릭터 패키지 (.gaksi)</h2>
             <label class="btn btn-sm btn-primary" for="zip-input">열기</label>
-            <input id="zip-input" type="file" accept=".zip,application/zip" hidden />
+            <input id="zip-input" type="file" accept=".gaksi,.zip,application/zip" hidden />
           </div>
           <div id="bundled-list" class="chip-row"></div>
           <p id="char-intro" class="muted"></p>

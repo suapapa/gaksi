@@ -2,7 +2,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 pub use gaksi_model::{
-    DecodedTexture, LoadedPart, character_slug_from_path, is_zip_character_path,
+    CHARACTER_ARCHIVE_EXT, DecodedTexture, LoadedPart, character_slug_from_path,
+    is_character_archive_path,
 };
 use gaksi_model::{ZipCharacterArchive, is_safe_relative_path, load_package_from_path};
 use gaksi_rig::{LocalizedText, ModelSpec};
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 
-/// Discovered character summary under `assets/characters/*/model.yaml` or `*.zip`.
+/// Discovered character summary under `assets/characters/*/model.yaml` or `*.gaksi`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CharacterEntry {
     pub slug: String,
@@ -31,7 +32,7 @@ pub struct CharacterModel {
 }
 
 impl CharacterModel {
-    /// Loads `model.yaml` and all cropped WebP parts from a character directory or `.zip` archive.
+    /// Loads `model.yaml` and all cropped WebP parts from a character directory or `.gaksi` archive.
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, CoreError> {
         let dir = dir.as_ref().to_path_buf();
         let pkg = load_package_from_path(&dir)?;
@@ -51,15 +52,15 @@ pub(crate) fn compare_character_entries(
 ) -> std::cmp::Ordering {
     a.slug
         .cmp(&b.slug)
-        .then_with(|| is_zip_character_path(&a.dir).cmp(&is_zip_character_path(&b.dir)))
+        .then_with(|| is_character_archive_path(&a.dir).cmp(&is_character_archive_path(&b.dir)))
         .then_with(|| a.dir.cmp(&b.dir))
 }
 
-fn is_zip_file(path: &Path) -> bool {
-    is_zip_character_path(path) && path.is_file()
+fn is_archive_file(path: &Path) -> bool {
+    is_character_archive_path(path) && path.is_file()
 }
 
-/// Scans `search_roots` for character subdirectories or `.zip` archives containing a valid `model.yaml`.
+/// Scans `search_roots` for character subdirectories or `.gaksi` archives containing a valid `model.yaml`.
 #[must_use]
 pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
     let mut entries = Vec::new();
@@ -79,8 +80,8 @@ pub fn discover_characters(search_roots: &[PathBuf]) -> Vec<CharacterEntry> {
             }
             let path = entry.path();
             let is_dir = path.is_dir();
-            let is_zip = !is_dir && is_zip_file(&path);
-            if !is_dir && !is_zip {
+            let is_archive = !is_dir && is_archive_file(&path);
+            if !is_dir && !is_archive {
                 continue;
             }
             let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
@@ -210,7 +211,7 @@ pub fn discover_characters_with_active(
     entries
 }
 
-/// Resolves a character slug, directory path, or `.zip` archive path to a loadable character path.
+/// Resolves a character slug, directory path, or `.gaksi` archive path to a loadable character path.
 pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<PathBuf, CoreError> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
@@ -221,7 +222,7 @@ pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<P
     }
 
     let direct = PathBuf::from(trimmed);
-    if direct.join("model.yaml").is_file() || is_zip_file(&direct) {
+    if direct.join("model.yaml").is_file() || is_archive_file(&direct) {
         return Ok(direct);
     }
 
@@ -249,16 +250,18 @@ pub fn resolve_character_dir(target: &str, search_roots: &[PathBuf]) -> Result<P
         }
         for root in search_roots {
             let candidate = root.join(trimmed);
-            if is_zip_file(&candidate) {
+            if is_archive_file(&candidate) {
                 return Ok(candidate);
             }
         }
-        if !is_zip_character_path(Path::new(trimmed)) {
-            let zip_name = format!("{trimmed}.zip");
-            for root in search_roots {
-                let candidate = root.join(&zip_name);
-                if is_zip_file(&candidate) {
-                    return Ok(candidate);
+        if !is_character_archive_path(Path::new(trimmed)) {
+            for ext in [CHARACTER_ARCHIVE_EXT, "zip"] {
+                let archive_name = format!("{trimmed}.{ext}");
+                for root in search_roots {
+                    let candidate = root.join(&archive_name);
+                    if is_archive_file(&candidate) {
+                        return Ok(candidate);
+                    }
                 }
             }
         }

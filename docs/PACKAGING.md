@@ -25,7 +25,7 @@ Modeled on `../medi-folio/Makefile` (`APP_NAME=Gaksi`, `BIN_NAME=gaksi`, `BUNDLE
 - `packaging/macos/app-icon.png`: `1024×1024` raster rendered from `app-icon.svg`.
 - `scripts/generate-icon.sh`: Renders the SVG to PNG with Chrome or `rsvg-convert`, then uses `magick` (or `sips`) + `iconutil` to build `packaging/macos/AppIcon.icns`.
 - `crates/gaksi-app/build.rs`: Injects `GAKSI_GIT_VERSION` at build time (exact git tag on clean `HEAD`, `<tag>+dirty.<sha>` when `HEAD` is ahead of the tag or the working tree has changes, or short hash / `CARGO_PKG_VERSION` fallback).
-- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Gaksi.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.zip` packages under `~/Library/Application Support/dev.homin.gaksi/characters/` or load any directory / `.zip` path in **Settings (`Cmd+,`)**.
+- `BUNDLED_CHARACTERS`: Defaults to `go-gopher` (`assets/characters/go-gopher`), copied into `Gaksi.app/Contents/Resources/assets/characters/go-gopher`. Users can place additional custom character folders or `.gaksi` packages under `~/Library/Application Support/dev.homin.gaksi/characters/` or load any directory / `.gaksi` path in **Settings (`Cmd+,`)**. A `.gaksi` file is a zip archive of the character folder.
 
 ## Version Bump
 

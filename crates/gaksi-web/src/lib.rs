@@ -1,10 +1,10 @@
-//! Browser WebAssembly (`wasm-bindgen` + WebGPU/WebGL2) viewer bridge for Gaksi `.zip` character packages.
+//! Browser WebAssembly (`wasm-bindgen` + WebGPU/WebGL2) viewer bridge for Gaksi `.gaksi` character packages.
 
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
 
-use gaksi_model::{LoadedPackage, load_package_from_zip_bytes};
+use gaksi_model::{LoadedPackage, load_package_from_zip_bytes, strip_character_archive_suffix};
 use gaksi_render::AvatarRenderer;
 use gaksi_rig::{
     AutoFlags, BackgroundMode, ExpressionId, Landmarks, ModelMeta, ModelSpec, MotionId, ParamKey,
@@ -12,7 +12,7 @@ use gaksi_rig::{
 };
 use serde::Serialize;
 
-/// Character metadata returned to the web UI when a `.zip` package finishes loading.
+/// Character metadata returned to the web UI when a `.gaksi` package finishes loading.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebCharacterSummary {
@@ -67,7 +67,7 @@ impl Default for ViewerCore {
 }
 
 impl ViewerCore {
-    /// Creates an empty viewer simulation before any character `.zip` is loaded.
+    /// Creates an empty viewer simulation before any character `.gaksi` is loaded.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -77,7 +77,7 @@ impl ViewerCore {
         }
     }
 
-    /// Parses and activates a character `.zip` package, preserving user display/physics preferences.
+    /// Parses and activates a character `.gaksi` package, preserving user display/physics preferences.
     pub fn load_zip_package(
         &mut self,
         file_name: &str,
@@ -210,10 +210,7 @@ fn slug_from_filename(file_name: &str) -> String {
         .next()
         .unwrap_or(file_name)
         .trim();
-    let stripped = base
-        .strip_suffix(".zip")
-        .or_else(|| base.strip_suffix(".ZIP"))
-        .unwrap_or(base);
+    let stripped = strip_character_archive_suffix(base);
     if stripped.is_empty() {
         "character".to_owned()
     } else {
@@ -445,7 +442,7 @@ mod wasm_viewer {
             self.backend_label.clone()
         }
 
-        /// Loads a `.zip` character package from bytes and returns metadata JSON.
+        /// Loads a `.gaksi` character package from bytes and returns metadata JSON.
         pub fn load_zip(&mut self, file_name: &str, bytes: &[u8]) -> Result<String, JsValue> {
             let (pkg, summary) = self
                 .core
@@ -643,8 +640,10 @@ mod tests {
 
     #[test]
     fn slug_parses_filenames() {
+        assert_eq!(slug_from_filename("go-gopher.gaksi"), "go-gopher");
+        assert_eq!(slug_from_filename("C:\\chars\\MyAvatar.GAKSI"), "MyAvatar");
         assert_eq!(slug_from_filename("go-gopher.zip"), "go-gopher");
-        assert_eq!(slug_from_filename("C:\\chars\\MyAvatar.ZIP"), "MyAvatar");
+        assert_eq!(slug_from_filename(".gaksi"), "character");
         assert_eq!(slug_from_filename(".zip"), "character");
     }
 

@@ -5,7 +5,7 @@ Gaksi (`gaksi`) renders a character package directly via native Rust `wgpu` + `w
 
 ## Character package contract (`model.yaml`)
 
-`build` packages `rig.yaml`, `layers/locked/*.png`, and `master.png` into a self-contained directory (or `.zip` archive)
+`build` packages `rig.yaml`, `layers/locked/*.png`, and `master.png` into a self-contained directory (or `.gaksi` zip archive)
 discovered by `gaksi-core::discover_characters()` (such as `~/Library/Application Support/dev.homin.gaksi/characters/<slug>/` or `assets/characters/<slug>/`):
 
 ```yaml
@@ -105,7 +105,7 @@ Settings (`0.0 ..= 2.0`, UI wind slider `0.0 ..= 1.5`): `breath` (`1.0`), `physi
 - **Shortcuts**: `w` wireframe, `e` exploded layer breakdown, `Space` hop, `Cmd+,` Control Panel,
   `Cmd+Shift+T` Click-Through toggle
 - **Relevant CLI flags**:
-  - `--character <DIR_OR_ZIP>`: load character package directory or `.zip` archive containing `model.yaml`
+  - `--character <DIR_OR_GAKSI>`: load character package directory or `.gaksi` archive containing `model.yaml`
   - `--control-panel`: open native GPUI control panel (`ko` / `en` / `ja` / `zh`) on startup
   - `--transparent` / `--opaque`: transparent borderless overlay vs opaque window
   - `--headless --api-bind 127.0.0.1:7780`: simulation + localhost REST API without GUI/tray (see `docs/API.md`)

@@ -117,8 +117,8 @@ curl -s http://127.0.0.1:7780/api/v1/state \
 | [`GET /api/v1/health`](#get-apiv1health) | 서버 생존 여부 및 캐릭터/버전 확인 | 아니오 |
 | [`GET /api/v1/state`](#get-apiv1state) | 현재 파라미터·핀·표정·모션·창·FPS 전체 스냅샷 조회 | 예 (토큰 설정 시) |
 | [`GET /api/v1/model`](#get-apiv1model) | 정적 캐릭터 메타데이터, 랜드마크, 파츠 목록 조회 | 예 |
-| `GET /api/v1/characters` | 발견된 캐릭터(폴더 및 `.zip` 패키지) 목록과 현재 활성 slug 조회 | 예 |
-| `POST /api/v1/character` | `{ "character": "<slug, 폴더 경로 또는 .zip 경로>" }`로 활성 캐릭터 전환 | 예 |
+| `GET /api/v1/characters` | 발견된 캐릭터(폴더 및 `.gaksi` 패키지) 목록과 현재 활성 slug 조회 | 예 |
+| `POST /api/v1/character` | `{ "character": "<slug, 폴더 경로 또는 .gaksi 경로>" }`로 활성 캐릭터 전환 | 예 |
 | [`POST /api/v1/expression`](#post-apiv1expression) | 기본 표정 변경 또는 일시적 리액션 표정 실행 | 예 |
 | [`POST /api/v1/motion`](#post-apiv1motion) | 원샷 모션(`nod`/`tilt`/`breeze`/`hop`) 또는 `talk` 토글 | 예 |
 | [`PATCH /api/v1/params`](#patch-apiv1params) | 14개 파라미터 값 설정·핀 고정·핀 해제·모드 전환 | 예 |
