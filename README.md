@@ -24,21 +24,6 @@ Update to the latest release:
 brew upgrade --cask suapapa/tools/gaksi
 ```
 
-## Avatar Interactions & Shortcuts
-
-- **Left Click**: Hop impulse + temporary reaction expression
-- **Left Drag** (or `Option + Drag`): Move overlay window across desktop
-- **Right Drag**: Pan character inside viewport
-- **Mouse Wheel**: Zoom (`0.6×` – `3.0×`)
-- **Double Click**: Reset camera view
-- `w`: Toggle wireframe mesh overlay
-- `e`: Toggle exploded layer breakdown
-- `Space`: Play `hop` motion
-- `Cmd+,`: Open / focus Control & Settings Panel
-- `Cmd+Shift+T`: Toggle Click-Through mode (also available from the menu bar tray)
-
-Most startup options (character selection, overlay transparency, click-through, API bind addresses, and bearer token) can be configured interactively in **Settings (`Cmd+,`)** or the menu bar tray.
-
 ## Creating Custom Character (Agent Skill)
 
 Gaksi provides the [`gaksi-character`](skills/gaksi-character/SKILL.md) agent skill to turn a character idea or illustration into a ready-to-run Gaksi character package (`model.yaml` + `parts/*.webp`) using Nano Banana 3 (Google Gemini API).
@@ -55,6 +40,21 @@ npx skills add suapapa/gaksi --skill gaksi-character
    ```sh
    gaksi --character /path/to/<slug>   # or /path/to/<slug>.gaksi
    ```
+
+## Avatar Interactions & Shortcuts
+
+- **Left Click**: Hop impulse + temporary reaction expression
+- **Left Drag** (or `Option + Drag`): Move overlay window across desktop
+- **Right Drag**: Pan character inside viewport
+- **Mouse Wheel**: Zoom (`0.6×` – `3.0×`)
+- **Double Click**: Reset camera view
+- `w`: Toggle wireframe mesh overlay
+- `e`: Toggle exploded layer breakdown
+- `Space`: Play `hop` motion
+- `Cmd+,`: Open / focus Control & Settings Panel
+- `Cmd+Shift+T`: Toggle Click-Through mode (also available from the menu bar tray)
+
+Most startup options (character selection, overlay transparency, click-through, API bind addresses, and bearer token) can be configured interactively in **Settings (`Cmd+,`)** or the menu bar tray.
 
 ## Remote Control
 
