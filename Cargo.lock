@@ -2237,7 +2237,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-app"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2267,7 +2267,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "crossbeam-channel",
@@ -2295,7 +2295,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-model"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "gaksi-rig",
  "image",
@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-render"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2319,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-rig"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2328,7 +2328,7 @@ dependencies = [
 
 [[package]]
 name = "gaksi-web"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "console_error_panic_hook",
  "gaksi-model",
