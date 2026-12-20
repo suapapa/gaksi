@@ -16,7 +16,7 @@ license: Apache-2.0
 metadata:
   based_on: EvoLinkAI/Awesome-Nano-Banana-3-prompt-library (nano-banana-live2d)
   target: gaksi
-  version: "1.0.0"
+  version: "1.1.0"
   models: gemini-nano-banana-3 via Google Gemini API
 ---
 
@@ -38,6 +38,28 @@ gaksi --character ~/Library/Application\ Support/dev.homin.gaksi/characters/<slu
   silhouette clipping, registration checks, landmark calibration, WebP cropping, contract validation,
   and native WebGPU / REST API QA.
 - Measured Nano Banana 3 baseline & Gaksi verification checks: [references/evals.md](references/evals.md).
+
+## Choosing your scope
+
+Agree on the deliverable before generating anything:
+
+- **Output**: a package directory for the installed app
+  (`~/Library/Application Support/dev.homin.gaksi/characters/<slug>`), a portable `.gaksi` zip for
+  sharing, or a source-repo character (`assets/characters/<slug>`). The skill sets no license for the
+  artwork: character designs belong to their creator, and sharing or publication terms stay with the user.
+- **Existing layers first**: if the user already supplies aligned transparent layers, or a previous run
+  was interrupted, do not regenerate blindly. `layers` skips every `<id>.png` already present in
+  `layers/raw/` unless `--force` is passed; audit what exists and regenerate only the missing or failing
+  parts. A successful `master.png` inspection never verifies the generated parts.
+- **Read the matching reference before executing each step** — exact prompts, thresholds and
+  battle-tested fixes live there, not in this file:
+
+| Task | Read first |
+| --- | --- |
+| Master & normalize prompts, `profile.json` fields, part prompts, generation methods | [references/layer-prompts.md](references/layer-prompts.md) |
+| Audit gates (A1–A10), failure → fix table, package validation (V1–V4), native QA (R1–R5), reviews | [references/qa.md](references/qa.md) |
+| Package contract (`model.yaml`), landmarks, runtime behaviour | [references/runtime.md](references/runtime.md) |
+| Measured baselines, cost data, and the verification gates every skill update must pass | [references/evals.md](references/evals.md) |
 
 ## Setup
 
@@ -154,6 +176,7 @@ Inspect `qa/qa.json` (must show `"verdict": "PASS"` and `"errors": []`), plus:
 - Headless REST API smoke test (`health`, `model`, `state`, `expression`) recorded in `qa/qa.json`
 
 - **R3-gaze**: inspect `qa/R3-gaze.jpg` (`gaze *, -1` and `gaze *, 1`) to verify that `eye_white` contains no bright eyeshadow or under-eye skin that causes the iris to bleed outside the sclera (`A10`).
+- **Isolate, then combine**: judge each parameter group on its own sheet before combining it — turn matrix rows, tilt stress, gaze, then expressions and speech together. Inspect close-ups of the jaw and neck joins as well as the full silhouette. After any layer replacement or `repair`, rerun `clean` → `audit` → `build` → `validate` → QA from scratch; a fix in one layer can regress another.
 - **Automated guards in `clean`**: `clean` automatically repairs short/seamed neck plugs (`body`, `A9`), strips nostril/philtrum bleed and stray islands from `mouth_open` (`A7`), and strips bright warm eyeshadow/skin leaks from `eye_white` (`A10`).
 - **Repairing existing packages**: for an already built character package (`model.yaml` + `parts/*.webp`), run `node $P repair --dir <character-dir>` to deterministically clean `mouth_open` nostrils/stray islands, extend/smooth `body` neck plugs, and clean `eye_white` eyeshadow leaks, then re-run `validate` and `qa_gaksi.mjs`.
 
@@ -198,6 +221,24 @@ Include a concise hand-off note: character package path, tier, call count & cost
   separate working folder.
 - Never call the result "official Live2D" or "a Cubism model"; say "Live2D-style desktop avatar" and
   "split into layers by Nano Banana 3".
+- Never store API keys in the repo, skill files, or generated artifacts; pass them only through the
+  environment or a gitignored `.env` (`node --env-file=.env`).
+- Scrub `.DS_Store` and stray working files before zipping a `.gaksi` for sharing.
+- Never report audit, validate, or QA as passed without reading the reports yourself
+  (`reports/audit.json`, `validate` output, `qa/qa.json`). If a gate is blocked by the generation budget,
+  report it as incomplete — never as passed or skipped.
+
+## Non-negotiable quality gates
+
+| Check | Requirement |
+| --- | --- |
+| Master integrity | Front-facing, eyes open and not covered by bangs, closed mouth, flat background; regenerate rather than split a flawed master |
+| Registration & holes | `A2` holes < 1.2%, `A3` mean diff ≤ 12 per layer; re-composite mean diff 1–2.5 / 255 |
+| Anatomy | Neck plug hidden behind the jaw at every tilt (`A9` + `R2b` review); no double jawline; `nose` parallax reads as foreground |
+| Eye & mouth masking | Iris stays inside the `eye_white` alpha/luma mask with no eyeshadow bleed (`A10` + `R3` review); `mouth_open` anchor aligned with no stray nostril islands (`A7` + `R4c` review) |
+| Package contract | `validate` PASS (`V1`–`V4`); package contains only `model.yaml`, `rig.yaml`, `master.png`, `parts/*.webp` |
+| Native QA | `qa_gaksi.mjs` writes `qa.json` with `verdict: PASS` and `errors: []`, read by you; R2/R2b/R3/R4c sheets visually inspected |
+| Security & hygiene | No API keys in repo or artifacts; `.env` gitignored; `.DS_Store` scrubbed before any `.gaksi` zip |
 
 ## Known limits
 - Nano Banana 3 does not follow framing ratios strictly (asking for face width 1/3 often yields 22–30%).
