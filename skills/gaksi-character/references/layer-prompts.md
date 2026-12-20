@@ -142,17 +142,17 @@ Every transparent-layer prompt starts with an alignment guard (`GUARD`) prepende
 | Layer | Tier | Method | Generated on | Purpose |
 | --- | --- | --- | --- | --- |
 | `cutout` | both | transparent extraction | full canvas | Whole-character silhouette, used only to clip other layers; never exported |
-| `back_hair` | both | transparent extraction + completion | full canvas | Hair behind head, amodally filled behind face and neck |
+| `back_hair` | both | transparent extraction + completion | full canvas | Hair behind head, amodally filled behind face and neck; if it ends at the shoulders, continue it behind the torso so swing does not show a cut edge |
 | `body` | both | transparent extraction + completion | full canvas | Body; neck extended ~7–8% (~1/3 head height) as a smooth lineless shaded neck plug with zero chin cutout/outline (guarded in `clean`, checked by `A9`) |
 | `head_base` | both | transparent extraction + completion | head crop | Bare head without eyes/brows/mouth/bangs (preserves blush & subtle eyelid shading) |
 | `eye_white` | both | transparent extraction | head crop | Neutral sclera, dark lashes & eyelid crease only (zero bright eyeshadow/skin; guarded in `clean`, checked by `A10`; used by `part.wgsl` as the iris mask) |
-| `iris` | both | transparent extraction + completion | head crop | Irises completed as full ovals |
+| `iris` | both | transparent extraction + completion | head crop | Irises completed as full circles or ellipses by painting the parts hidden behind the eyelids |
 | `eyes_closed` | standard | full-image edit → difference cut | head crop | Closed-eye patch |
 | `brows` | standard | transparent extraction + completion | head crop | Eyebrows, completed behind bangs (drawn twice in Gaksi: z=45 and 50% over front hair) |
 | `nose` | optional | transparent extraction | head crop | Separate nose layer with foreground parallax (`depth: 0.62`) |
 | `mouth_closed` | both | transparent extraction | head crop | Closed mouth; also anchors `mouth_open` edit-cut |
 | `mouth_open` | standard | full-image edit → difference cut | head crop | Open-mouth patch clamped below `nose` with stray islands stripped (`clean` guard, checked by `A7`) |
-| `front_hair` | both | transparent extraction | full canvas | Bangs, crown and side locks in front of face |
+| `front_hair` | both | transparent extraction | full canvas | Bangs, crown and side locks in front of face; if ears and the jaw are fully visible, keep them uncovered and leave back-hair strands on `back_hair` so swing does not cover the ears or chin |
 
 **Transparent extraction**: `background: transparent` asks Nano Banana 3 for native RGBA. If an image comes
 back without true transparency (or if the Gemini endpoint model omits `imageConfig.background`), `clean`
@@ -163,7 +163,14 @@ edits so framing stays locked, and `clean` cuts the changed pixels inside feathe
 eroded `head_base` interior.
 
 **Silhouette clip**: `lock` uses the `cutout` alpha (1 px dilated) to clip stray pixels outside the character
-silhouette.
+silhouette. A `back_hair` extension behind the torso survives this clip because it sits inside the body
+silhouette; hair invented outside the character is removed.
+
+**Iris and hair completion** (already in the base prompts written by `plan`; keep these rules if you override
+`layerPrompts`):
+- `iris`: paint the eyelid-occluded rim so each iris is a full circle or ellipse, never a crescent or a flat lid cut.
+- `back_hair`: when the hair ends at the shoulder line, continue it behind the torso. Do not lengthen a short cut that ends above the shoulders.
+- `front_hair`: treat back hair in the master as `back_hair`. When the ears and jaw are fully visible, do not add strands or a hair outline that would cover them while the front hair swings.
 
 ## Why face layers are generated on a zoomed crop
 

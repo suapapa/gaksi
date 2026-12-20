@@ -243,7 +243,9 @@ Include a concise hand-off note: character package path, tier, call count & cost
 ## Known limits
 - Nano Banana 3 does not follow framing ratios strictly (asking for face width 1/3 often yields 22–30%).
 - When the master has half-closed eyes, iris tops can look flat (audit A4 WARN), mostly visible when
-  looking fully down.
+  looking fully down. The `iris` prompt asks for a full circle or ellipse by painting the rim hidden behind the lids.
+- Shoulder-length `back_hair` that stops at the shoulder line shows a clipped edge while swinging; the prompt continues that hair behind the torso.
+- When the ears and jaw are fully visible, `front_hair` must leave them clear and must not copy `back_hair`, or a swing can slide a hair line over the ears or chin.
 - An accessory layer draws at one `z` depth, so hair strands crossing in front of headphones/hats would
   require splitting the accessory into front and back layers.
 - The 2.5D head turns about ±20 degrees; no side-profile views or full body rotation.

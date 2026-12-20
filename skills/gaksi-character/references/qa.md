@@ -41,7 +41,9 @@ holes `0.2%`–`0.9%`.
 | Back hair or body invents extra hair/clothing outside master | Amodal completion beyond silhouette | `lock` clips to `cutout`; check `sheets/recomposite-vs-master.jpg` for additions inside the silhouette |
 | Gemini API returns HTTP 400 about `imageConfig.background` | Selected Gemini preview model rejects `background` field | `gaksi_pipeline.mjs` automatically drops `background` and retries once; `clean` keys the backdrop cleanly (`A1 WARN keyedFallback`) |
 | `A1 WARN keyedFallback` | Model returned opaque backdrop on a transparent layer | Inspect `sheets/layers-breakdown.jpg`; accept if edges are clean, otherwise redo `<id>` |
-| `A4 WARN` iris `h/w < 0.9` | Half-closed eyes in master cut iris top | Inspect `qa/R3-gaze.jpg`; accept if barely visible, else redo `iris` |
+| `A4 WARN` iris `h/w < 0.9` | Half-closed eyes in master cut iris top, or the hidden rim behind the lids was not painted | Inspect `qa/R3-gaze.jpg`; accept if barely visible, else redo `iris` as a full circle or ellipse |
+| Back hair shows a hard cut at the shoulders while swinging | `back_hair` stopped at the shoulder line | Redo `back_hair` so shoulder-length hair continues behind the torso, inside the body silhouette |
+| Front hair covers a fully visible ear or jaw while swinging | `front_hair` copied back-hair strands or a hair outline over the ears or chin | Redo `front_hair`; keep exposed ears and jaw clear and leave back hair on `back_hair` |
 | Bang outlines or mouth line printed on `head_base` | `--color-lock` enabled or model left sketch lines | Keep `--color-lock` off; redo `head_base` if needed |
 | `nose` appears both on `head_base` and `nose` layer | Missing `removeFrom` / `removeHint` on `nose` extra | Add `"removeFrom": ["head_base"]` and `"removeHint": "the nose line and nose shadow"`, rerun `plan`, regenerate `head_base`, rerun from `clean` |
 | Jawline moves when mouth opens | Mouth edit shifted jaw | Already masked to eroded `head_base` interior in `clean`; redo `mouth_open` if still visible |

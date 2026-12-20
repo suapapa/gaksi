@@ -72,7 +72,12 @@ const LAYERS = {
       'Extract ONLY the hair that lies BEHIND the head, face and neck: the back layer of the hair seen around and ' +
       'below the face and behind the shoulders. Remove the face, ears, the bangs and the side locks that hang in ' +
       'front of the face, the neck, the body and clothes, and the background. Amodally complete the back hair: ' +
-      'paint it solidly and continuously behind where the face and neck were, so no hole appears when the head turns.',
+      'paint it solidly and continuously behind where the face and neck were, so no hole appears when the head turns. ' +
+      'If the visible back hair ends at the shoulder line, continue those same strands downward behind the torso to ' +
+      'the natural lowest point the hair would reach, matching colour, strand direction and shading, and keep that ' +
+      'extension inside the body silhouette. Do not stop the hair in a straight cut at the shoulders: a hard shoulder ' +
+      'cut shows as a clipped edge when the hair swings. Do not lengthen a short cut that clearly ends above the ' +
+      'shoulders. Where hair is already visible, keep its outer silhouette identical to the reference.',
   },
   body: {
     rest: true,
@@ -111,8 +116,12 @@ const LAYERS = {
     rest: true,
     prompt:
       'Extract ONLY the two irises with their pupils and highlights at exactly their reference positions and sizes. ' +
-      'Complete each iris as a full closed oval, painting the parts hidden under the upper and lower eyelids, so no ' +
-      'flat cut edge remains. Remove the sclera, eyelashes, eyelids, skin, eyebrows, hair and background.',
+      'Each iris is a complete rigid disk: expand every region hidden behind the upper and lower eyelids and paint ' +
+      'those occluded parts so each iris is a full closed circle or ellipse. Prefer a circle when the visible iris ' +
+      'reads as round; use an ellipse only when the reference iris is clearly taller or wider. Never leave a crescent, ' +
+      'a flat lid cut, or a clipped top or bottom. Keep the visible colour, pupil and highlight exactly as in the ' +
+      'reference; the newly painted hidden rim must continue the same colour and curvature. Remove the sclera, ' +
+      'eyelashes, eyelids, skin, eyebrows, hair and background.',
   },
   eyes_closed: {
     rest: false,
@@ -153,7 +162,13 @@ const LAYERS = {
     prompt:
       'Extract ONLY the front hair: the bangs, the crown/top of the hair and the side locks that hang in front of the ' +
       'face and cheeks. Remove the face, eyes, ears, the back hair behind the head, the neck, the clothes and the ' +
-      'background. Keep thin wispy strand tips with soft natural alpha edges.',
+      'background. Keep thin wispy strand tips with soft natural alpha edges. Use the back hair in the reference as ' +
+      'the boundary: hair that sits behind the head, behind the ears, or behind the shoulders belongs to back_hair ' +
+      'and must not be copied onto this layer. If the ears and the chin/jawline are fully visible in the reference, ' +
+      'keep both ears and the entire jaw and chin completely uncovered. Do not draw side strands, a hair curtain, or ' +
+      'a hair outline over the ears, the cheeks beside the ears, or the chin. Leave those regions clear so that when ' +
+      'the front hair swings, no hair line slides onto the ears or the jaw. Include only hair that actually overlaps ' +
+      'the face in the reference.',
   },
 };
 

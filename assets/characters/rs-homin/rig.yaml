@@ -4,104 +4,104 @@ height: 2336
 meta:
   name:
     ko: RS-Homin
-    zh: RS-Homin
     en: RS-Homin
     ja: RS-Homin
+    zh: RS-Homin
   intro:
     ko: 레이어드 단발과 블루 후디, 크림 티, 차콜 테니스 스커트 차림의 테크 크리에이터 아바타.
-    en: Tech creator VTuber avatar with a layered short bob, royal blue hoodie, cream tee, and charcoal tennis skirt.
-    ja: レイヤーボブと青いパーカー、クリームT、チャコールのテニススカートのテッククリエイターVTuber。
-    zh: 层次短发搭配蓝色连帽衫、奶油色T恤与炭灰网球裙的技术创作者虚拟形象。
+    en: Tech creator desktop avatar with a layered short bob, royal blue hoodie, cream tee, and charcoal tennis skirt.
+    ja: レイヤーボブと青いパーカー、クリームT、チャコールのテニススカートのテッククリエイター。
+    zh: 层次短发搭配蓝色连帽衫、奶油色T恤与炭灰网球裙的技术创作者桌面形象。
   generatedBy: Nano Banana 3 via Gemini API
   tier: standard
 landmarks:
   head:
-    x: 622
-    y: 311
-    w: 516
-    h: 613
+    x: 631
+    y: 352
+    w: 492
+    h: 451
   headCenter:
-    x: 880
-    y: 629.76
+    x: 877
+    y: 586.52
   face:
-    rx: 216.72
-    ry: 306.5
+    rx: 206.64
+    ry: 225.5
   headPivot:
-    x: 880
-    y: 899.48
-  eyeLine: 632
+    x: 877
+    y: 784.96
+  eyeLine: 549.5
   eyeL:
-    x: 678
-    y: 592
-    w: 140
-    h: 80
+    x: 690
+    y: 514
+    w: 133
+    h: 71
   eyeR:
-    x: 933
-    y: 592
-    w: 139
-    h: 80
+    x: 931
+    y: 513
+    w: 127
+    h: 73
   irisL:
-    x: 735
-    y: 609
-    w: 63
-    h: 60
+    x: 745
+    y: 528
+    w: 59
+    h: 59
   irisR:
-    x: 953
-    y: 609
-    w: 64
-    h: 60
+    x: 950
+    y: 527
+    w: 60
+    h: 59
   browL:
-    x: 677
-    y: 546
-    w: 146
-    h: 30
+    x: 699
+    y: 475
+    w: 130
+    h: 24
   browR:
-    x: 924
-    y: 545
-    w: 147
-    h: 28
+    x: 927
+    y: 475
+    w: 129
+    h: 23
   closedL:
-    x: 658
-    y: 557
-    w: 166
-    h: 129
+    x: 682
+    y: 490
+    w: 153
+    h: 109
   closedR:
-    x: 928
-    y: 556
-    w: 164
-    h: 126
+    x: 921
+    y: 489
+    w: 139
+    h: 115
   mouth:
-    x: 811
-    y: 798
-    w: 131
-    h: 37
+    x: 816
+    y: 694
+    w: 125
+    h: 34
   mouthOpen:
-    x: 807
-    y: 784
-    w: 140
-    h: 97
+    x: 812
+    y: 684
+    w: 133
+    h: 83
   nose:
-    x: 850
-    y: 699
-    w: 55
-    h: 68
+    x: 854
+    y: 611
+    w: 38
+    h: 50
   body:
-    x: 416
-    y: 716
-    w: 920
-    h: 1620
-  neckY: 924
-  hairTop: 224
+    x: 410
+    y: 650
+    w: 936
+    h: 1686
+  neckY: 803
+  hairTop: 198
   frontHair:
-    x: 529
-    y: 224
-    w: 699
-    h: 628
+    x: 550
+    y: 198
+    w: 658
+    h: 572
   backHair:
-    x: 530
-    y: 234
-    w: 697
-    h: 719
+    x: 550
+    y: 198
+    w: 658
+    h: 639
 parts:
   - id: back_hair
     role: back_hair
@@ -117,61 +117,32 @@ parts:
     rest: true
     label:
       ko: 왼팔
-      zh: 左臂
       en: Left arm
       ja: 左腕
+      zh: 左臂
   - id: arm_R
     role: arm
     z: 24
     rest: true
     label:
       ko: 오른팔
-      zh: 右臂
       en: Right arm
       ja: 右腕
+      zh: 右臂
   - id: id_badge
     role: accessory_body
-    optional: true
     z: 26
     rest: true
-    swing: 0.35
     label:
       ko: 사원증
       en: ID badge
       ja: 社員証
       zh: 工牌
-    crop:
-      x: 727
-      y: 958
-      w: 298
-      h: 1008
-    src: parts/id_badge.webp
-  - id: scarf
-    optional: true
-    role: accessory_body
-    z: 27
-    rest: true
-    swing: 0.7
-    label:
-      ko: 크리스마스 스카프
-      en: Christmas scarf
-      ja: クリスマススカーフ
-      zh: 圣诞围巾
-    crop:
-      x: 573
-      y: 843
-      w: 616
-      h: 930
-    src: parts/scarf.webp
+    swing: 0.35
   - id: head_base
     role: head_base
     z: 30
     rest: true
-    crop:
-      x: 615
-      y: 305
-      w: 529
-      h: 625
   - id: eye_white
     role: eye_white
     z: 40
@@ -194,9 +165,9 @@ parts:
     rest: true
     label:
       ko: 코
-      zh: 鼻子
       en: Nose
       ja: 鼻
+      zh: 鼻子
     depth: 0.62
   - id: mouth_closed
     role: mouth_closed
@@ -210,26 +181,8 @@ parts:
     role: front_hair
     z: 60
     rest: true
-  - id: santa_hat
-    optional: true
-    role: accessory_head
-    z: 72
-    rest: true
-    swing: 0.55
-    label:
-      ko: 산타 모자
-      en: Santa hat
-      ja: サンタ帽
-      zh: 圣诞帽
-    crop:
-      x: 545
-      y: 107
-      w: 847
-      h: 612
-    src: parts/santa_hat.webp
 tuning:
   headTurn: 1
   hairSwing: 1
   breath: 1
-  mouthExclusive: true
 problems: []
