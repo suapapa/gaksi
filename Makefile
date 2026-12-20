@@ -1,7 +1,7 @@
 APP_NAME           ?= Gaksi
 BIN_NAME           ?= gaksi
 BUNDLE_ID          ?= dev.homin.gaksi
-BUNDLED_CHARACTERS ?= go-gopher
+BUNDLED_CHARACTERS ?= go-gopher,rs-homin
 VERSION            ?= $(shell awk -F'"' '/^version = / { print $$2; exit }' Cargo.toml)
 ARCH               ?= $(shell uname -m)
 
