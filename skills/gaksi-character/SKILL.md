@@ -16,7 +16,7 @@ license: Apache-2.0
 metadata:
   based_on: EvoLinkAI/Awesome-Nano-Banana-3-prompt-library (nano-banana-live2d)
   target: gaksi
-  version: "1.1.0"
+  version: "1.2.0"
   models: gemini-nano-banana-3 via Google Gemini API
 ---
 
