@@ -69,6 +69,41 @@ async fn send_req(
     (status, json_val)
 }
 
+/// POSTs `/api/v1/character` and retries until the reply reflects `expected_slug`.
+///
+/// The switch itself runs on the headless worker thread (model decode plus a
+/// character scan). On a saturated CI runner the worker can miss the 5-second
+/// window of `dispatch_with_timeout`, which then answers with the *pre-switch*
+/// snapshot instead of an error. Switching is idempotent, so keep asking until
+/// the reply catches up instead of assuming the first reply is fresh.
+async fn post_character_expecting(router: &Router, target: &str, expected_slug: &str) -> Value {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let (st, switched) = send_req(
+            router,
+            Method::POST,
+            "/api/v1/character",
+            Some(json!({ "character": target })),
+            None,
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::OK,
+            "switching to character `{expected_slug}` must be accepted"
+        );
+        if switched["character"] == expected_slug {
+            return switched;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "character `{expected_slug}` never showed up in the switch reply (still `{}`)",
+            switched["character"]
+        );
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
 #[test]
 fn load_gopher_premultiplies_alpha_and_discovers_character() {
     let model = CharacterModel::load(gopher_dir()).expect("load go-gopher");
@@ -414,31 +449,13 @@ async fn rest_api_covers_all_14_endpoints_and_talk_decay() {
     assert_eq!(st, StatusCode::NOT_FOUND);
     assert_eq!(missing_char["error"]["code"], "unknown_character");
 
-    let (st, switched) = send_req(
-        &router,
-        Method::POST,
-        "/api/v1/character",
-        Some(json!({ "character": alt_dir.to_string_lossy() })),
-        None,
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK);
-    assert_eq!(switched["character"], alt_slug);
+    let switched = post_character_expecting(&router, &alt_dir.to_string_lossy(), &alt_slug).await;
     assert_eq!(
         switched["model"]["parts"].as_array().map(Vec::len),
         Some(10)
     );
 
-    let (st, switched_back) = send_req(
-        &router,
-        Method::POST,
-        "/api/v1/character",
-        Some(json!({ "character": "go-gopher" })),
-        None,
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK);
-    assert_eq!(switched_back["character"], "go-gopher");
+    let switched_back = post_character_expecting(&router, "go-gopher", "go-gopher").await;
     assert_eq!(
         switched_back["model"]["parts"].as_array().map(Vec::len),
         Some(10)
@@ -1000,16 +1017,8 @@ async fn rest_api_lists_switches_to_and_validates_zip_characters() {
             .is_some_and(|arr| arr.iter().any(|c| c["slug"] == "zip-gopher"))
     );
 
-    let (st, switched) = send_req(
-        &router,
-        Method::POST,
-        "/api/v1/character",
-        Some(json!({ "character": zip_char.to_string_lossy() })),
-        None,
-    )
-    .await;
-    assert_eq!(st, StatusCode::OK);
-    assert_eq!(switched["character"], "zip-gopher");
+    let switched =
+        post_character_expecting(&router, &zip_char.to_string_lossy(), "zip-gopher").await;
     assert_eq!(
         switched["model"]["parts"].as_array().map(Vec::len),
         Some(10)

@@ -170,7 +170,24 @@ silhouette; hair invented outside the character is removed.
 `layerPrompts`):
 - `iris`: paint the eyelid-occluded rim so each iris is a full circle or ellipse, never a crescent or a flat lid cut.
 - `back_hair`: when the hair ends at the shoulder line, continue it behind the torso. Do not lengthen a short cut that ends above the shoulders.
+- `back_hair` under headwear: a hat/cap/headband/headphones hides the crown, so the reference cannot show that hair. Paint the whole hidden scalp anyway — a continuous cap of hair from the crown over the back of the skull down to the nape, then merge it into the visible hair — so `back_hair` is a complete head of hair on its own. Otherwise hiding the headwear extra leaves a bald patch (skin-coloured `head_base` shows through). Never leave the area empty, and never cut the hair along the brim or band outline.
+- `head_base`: the skull top stays plain smooth skin under headwear (no painted hair, headwear removed).
+- `front_hair`: the headwear sits above this layer; keep the visible bangs/crown/side locks, but do not paint the hair the headwear covers — that belongs to `back_hair`.
 - `front_hair`: treat back hair in the master as `back_hair`. When the ears and jaw are fully visible, do not add strands or a hair outline that would cover them while the front hair swings.
+
+### Headwear (hat, cap, beret, headphones, hood)
+
+The headwear is an `accessory_head` extra, so it can be toggled off in the Part Checklist. The user must end up
+with a full head of hair when it is off:
+- `extras[]`: `role: "accessory_head"`, `z: "above_front_hair"` (a hat/cap covers the bangs; `71`–`73` for a
+  ribbon or ahoge), `removeFrom: ["back_hair", "front_hair", "head_base"]`, and a `removeHint` naming the item
+  ("the red knit santa hat and its white fur trim"). `plan` appends the amodal fill rule to `back_hair` automatically
+  whenever a `removeHint`/extra applies there.
+- `back_hair`: must be generated with the hat removed *and* the hidden hair painted in; check the garment-free
+  layer still shows a closed hairline-to-nape shape before you run `clean`.
+- `front_hair`: only the bangs and locks that are visible outside the brim.
+- Silhouette clip: painted hair under the hat sits inside the `cutout` alpha (which includes the hat), so it
+  survives the clip; hair invented outside the character is removed.
 
 ## Why face layers are generated on a zoomed crop
 

@@ -73,6 +73,13 @@ const LAYERS = {
       'below the face and behind the shoulders. Remove the face, ears, the bangs and the side locks that hang in ' +
       'front of the face, the neck, the body and clothes, and the background. Amodally complete the back hair: ' +
       'paint it solidly and continuously behind where the face and neck were, so no hole appears when the head turns. ' +
+      'Do the same under any headwear (hat, cap, beret, headband, headphones, hood): the reference hides the skull ' +
+      'top and the hair there, so paint the full scalp of hair underneath — a continuous cap of hair from the ' +
+      'crown down over the back of the skull, in the same colour, strand direction and shading — so this layer is a ' +
+      'complete head of hair on its own and shows no bald patch when the headwear is hidden. Hair that only the ' +
+      'headwear hides (pulled-back hair, a bun, short strands at the nape) must be painted in full as well, following ' +
+      'the length and volume of the visible hair around the face; never leave the area under the headwear empty, ' +
+      'skin-coloured, or cut along the headwear brim. ' +
       'If the visible back hair ends at the shoulder line, continue those same strands downward behind the torso to ' +
       'the natural lowest point the hair would reach, matching colour, strand direction and shading, and keep that ' +
       'extension inside the body silhouette. Do not stop the hair in a straight cut at the shoulders: a hard shoulder ' +
@@ -99,7 +106,7 @@ const LAYERS = {
       'eyes with lashes and eyebrows, the mouth, the neck, the clothes and the background. Paint clean continuous face ' +
       'skin where the eyes, brows, mouth and bangs were, matching the exact skin tone, blush and shading of the ' +
       'reference; preserve soft cheek blush and subtle eyelid/under-eye eyeshadow shading naturally on the skin where the eyes were (with no lash lines, eye outlines, or sclera); keep the forehead complete up to a natural hairline; keep the jaw and chin line exactly like the ' +
-      'reference. The forehead and everything that was under the bangs must be plain smooth skin: no hair strands, ' +
+      'reference. If headwear hides the top of the head, keep the skull top plain smooth skin — never paint hair there, and never leave the headwear in place. The forehead and everything that was under the bangs must be plain smooth skin: no hair strands, ' +
       'no sketch lines, no outlines of the removed bangs, eyes or mouth. Do not invent a nose line if the reference has none.',
   },
   eye_white: {
@@ -167,7 +174,9 @@ const LAYERS = {
       'and must not be copied onto this layer. If the ears and the chin/jawline are fully visible in the reference, ' +
       'keep both ears and the entire jaw and chin completely uncovered. Do not draw side strands, a hair curtain, or ' +
       'a hair outline over the ears, the cheeks beside the ears, or the chin. Leave those regions clear so that when ' +
-      'the front hair swings, no hair line slides onto the ears or the jaw. Include only hair that actually overlaps ' +
+      'the front hair swings, no hair line slides onto the ears or the jaw. Headwear sits above this layer: keep the ' +
+      'visible bangs, crown hair and side locks exactly as in the reference, and do NOT paint hair that the headwear ' +
+      'covers (that hidden hair belongs to back_hair). Include only hair that actually overlaps ' +
       'the face in the reference.',
   },
 };
@@ -605,7 +614,16 @@ async function cmdPlan(v) {
     if (id === 'head_base' && notes.jaw) prompt += ` Jawline style: ${notes.jaw}.`;
     // extras live in their own layer, so part layers must leave them out; the silhouette (cutout)
     // and full-image edits (edit-cut) must keep them.
-    if (removeExtra.length && !LAYERS[id].utility && !LAYERS[id].strategy) prompt += ` Also remove: ${removeExtra.join('; ')}.`;
+    if (removeExtra.length && !LAYERS[id].utility && !LAYERS[id].strategy) {
+      const hint = ` Also remove: ${removeExtra.join('; ')}.`;
+      // Removing headwear uncovers the skull: the hidden hair must be painted in, not left empty.
+      const amodal = id === 'back_hair'
+        ? ' Fill every pixel this removal uncovers with the same continuous hair (crown, back of the skull, nape),'
+          + ' following the colour, strand direction and shading of the hair beside it; never leave a bald,'
+          + ' skin-toned or empty patch and never cut the hair along the removed item\'s outline.'
+        : (id === 'front_hair' ? ' Keep the hair that was visible around the removed item; do not invent hair under it.' : '');
+      prompt += `${hint}${amodal}`;
+    }
     if (profile.layerNotes?.[id]) prompt += ` ${profile.layerNotes[id]}`;
     return {
       id, role: id, z: Z[id], rest: LAYERS[id].rest, prompt,
