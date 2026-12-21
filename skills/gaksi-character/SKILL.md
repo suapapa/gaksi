@@ -16,7 +16,7 @@ license: Apache-2.0
 metadata:
   based_on: EvoLinkAI/Awesome-Nano-Banana-3-prompt-library (nano-banana-live2d)
   target: gaksi
-  version: "1.2.0"
+  version: "1.2.1"
   models: gemini-nano-banana-3 via Google Gemini API
 ---
 
@@ -246,6 +246,10 @@ Include a concise hand-off note: character package path, tier, call count & cost
   looking fully down. The `iris` prompt asks for a full circle or ellipse by painting the rim hidden behind the lids.
 - Shoulder-length `back_hair` that stops at the shoulder line shows a clipped edge while swinging; the prompt continues that hair behind the torso.
 - When the ears and jaw are fully visible, `front_hair` must leave them clear and must not copy `back_hair`, or a swing can slide a hair line over the ears or chin.
+- Headwear (hat, cap, headband, headphones) hides the crown in the master, so the split has to *paint in* the hair
+  under it: the `back_hair` prompt asks for a continuous scalp cap down to the nape, and `plan` appends an amodal
+  fill rule whenever a `removeHint` removes headwear from `back_hair`. Check `layers/raw/back_hair.png` with the
+  hat removed — a bald patch means regenerate that layer, not a rig fix.
 - An accessory layer draws at one `z` depth, so hair strands crossing in front of headphones/hats would
   require splitting the accessory into front and back layers.
 - The 2.5D head turns about ±20 degrees; no side-profile views or full body rotation.

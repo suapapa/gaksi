@@ -111,7 +111,7 @@ bundle: build
 	@cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(BIN_NAME)"
 	@chmod +x "$(APP_BUNDLE)/Contents/MacOS/$(BIN_NAME)"
 	@cp "$(APP_ICON)" "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"
-	@for char in $(BUNDLED_CHARACTERS); do \
+	@for char in $$(printf '%s' "$(BUNDLED_CHARACTERS)" | tr ',' ' '); do \
 		test -f "assets/characters/$$char/model.yaml" || (echo "Missing character assets/characters/$$char/model.yaml" >&2; exit 1); \
 		ditto "assets/characters/$$char" "$(APP_BUNDLE)/Contents/Resources/assets/characters/$$char"; \
 	done
