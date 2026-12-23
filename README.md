@@ -41,6 +41,10 @@ npx skills add suapapa/gaksi --skill gaksi-character
    gaksi --character /path/to/<slug>   # or /path/to/<slug>.gaksi
    ```
 
+![Example custom characters created with the gaksi-character skill](docs/images/custom-characters.webp)
+
+*Examples of custom characters you can create with `gaksi-character`.*
+
 ## Avatar Interactions & Shortcuts
 
 - **Left Click**: Hop impulse + temporary reaction expression
