@@ -26,10 +26,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-14 was retired 2026-11-02; arm64 -> macos-latest, intel -> macos-15-intel
+          # macos-14 was retired 2026-11-02; arm64 -> macos-latest, intel -> macos-26-intel
           - os: macos-latest
             arch: arm64
-          - os: macos-15-intel
+          - os: macos-26-intel
             arch: x86_64
     steps:
       - name: Checkout
