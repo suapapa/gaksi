@@ -26,8 +26,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-14 was retired 2026-11-02; arm64 -> macos-15, intel -> macos-15-intel
-          - os: macos-15
+          # macos-14 was retired 2026-11-02; arm64 -> macos-latest, intel -> macos-15-intel
+          - os: macos-latest
             arch: arm64
           - os: macos-15-intel
             arch: x86_64
